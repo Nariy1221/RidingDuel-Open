@@ -1,0 +1,29 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><link rel="icon" href="data:,"><title>逐光环道 · 本地双人</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#cde5fb;background:#040916;font:15px "Microsoft YaHei",sans-serif}
+nav,main{display:flex;align-items:center;justify-content:center;gap:12px}nav{height:64px;background:linear-gradient(120deg,#0e2237,#0a1226);border-bottom:1px solid #314865}main{height:calc(100vh - 64px);gap:2px}iframe{width:50%;height:100%;border:none}button,a{cursor:pointer;background:#0c1b30;color:white;border:1px solid #355370;padding:7px 13px;border-radius:6px;text-decoration:none}button:hover,button.on{background:#8ef3ff;color:#082239}strong{color:#84faff}b{color:#ffb584}main.single iframe{width:100%}iframe[hidden]{display:none}small{color:#8ba4bf}@media(max-width:1050px){small{display:none}nav{font-size:12px;gap:4px}}
+</style>
+<nav>逐光环道　/　双人训练　<button onclick="view(0)"><strong>左侧</strong>　WASD</button><button class="on" onclick="view(2)">双屏</button><button onclick="view(1)"><b>右侧</b>　方向键</button><small>1 / 2 放大　0 双屏</small><a href="/play?seat=0&solo">左侧 vs 电脑</a><a href="/play?seat=1&solo">右侧 vs 电脑</a><a href="/decks" target="_blank" rel="noopener">组卡</a></nav>
+<main><iframe title="左侧" src="/play?seat=0"></iframe><iframe title="右侧" src="/play?seat=1"></iframe></main>
+<script>
+const frames2=[...document.querySelectorAll('iframe')]
+function view(s){
+ document.querySelector('main').className=s===2?'':'single'
+ frames2.forEach((f,i)=>f.hidden=s!==2&&s!==i)
+ document.querySelectorAll('button').forEach((b,i)=>b.classList.toggle('on',[0,2,1][i]===s))
+}
+function route(code,down){
+ if(/^Digit[012]$/.test(code)&&down)return view([2,0,1][+code.at(-1)])
+ frames2[+code.startsWith('Arrow')].contentWindow.driveKey?.(code,down)
+}
+let perf=false
+function togglePerf(){
+ perf=!perf
+ frames2.forEach(f=>f.contentWindow.showPerf?.(perf))
+}
+onkeydown=e=>{
+ if(e.code==='F3'){e.preventDefault();if(!e.repeat)togglePerf();return}
+ route(e.code,true)
+};onkeyup=e=>route(e.code,false)
+onblur=()=>frames2.forEach(f=>f.contentWindow.clearDrive?.())
+</script></html>

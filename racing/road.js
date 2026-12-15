@@ -1,0 +1,284 @@
+import {winglight} from '../effects/winglight.js'
+import {firstBend} from './race.mjs'
+import {reaction,damageOverlay} from '../effects/recoil.js'
+import {paintStrike} from '../effects/strike.js'
+import {rider} from './rider.js'
+import {formation} from '../effects/formation.js'
+import {warmEffects} from '../effects/warmup.js'
+import {performancePanel} from '../client/performance.js'
+import {adapt,graphicsContext} from './quality.js'
+import * as T from 'three'
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(55,16/9,.1,380)
+const {canvas,gl,software}=graphicsContext(document.querySelector('#world'))
+const renderer=new T.WebGLRenderer({canvas,context:gl,alpha:true,powerPreference:'high-performance',antialias:!!gl.getContextAttributes()?.antialias})
+renderer.localClippingEnabled=true
+export const meter=performancePanel(renderer)
+const updateResolution=adapt(renderer,software)
+scene.fog=new T.FogExp2(0xffac93,.0105)
+scene.add(new T.HemisphereLight(0xf8efff,0x7682bc,1.8))
+const light=new T.DirectionalLight(0xffddbb,2.3);light.position.set(6,9,-7);scene.add(light)
+const cube=new T.BoxGeometry(), mats=new Map()
+function part(parent,x,y,z,w,h,d,c,lit=false,g=cube){
+ const id=c+'_'+lit
+ if(!mats.has(id))mats.set(id,lit?new T.MeshBasicMaterial({color:c}):new T.MeshStandardMaterial({color:c,roughness:.48}))
+ const a=new T.Mesh(g,mats.get(id));a.scale.set(w,h,d);a.position.set(x,y,z);parent.add(a);return a
+}
+function group(p){const g=new T.Group();p.add(g);return g}
+const sun=part(scene,0,23,-230,27,27,1,0xffefb6,true,new T.CircleGeometry(1,64))
+sun.material.fog=false
+let seed=119
+const rand=()=> (seed=seed*16807%2147483647)/2147483647
+const sections=[]
+for(let i=0;i<60;i++){
+ const s=group(scene);sections.push(s)
+ part(s,0,-.22,0,18,.44,6.08,0x20263d)
+ for(const k of [-1,1]){
+ part(s,8.6*k,.56,0,.45,1.15,6.1,0x303651)
+ part(s,8.6*k,1.18,0,.49,.09,6.12,0x68faff,true)
+ part(s,8*k,.015,0,.16,.03,6.1,0xffaf66,true)
+ part(s,2.8*k,.02,0,.14,.03,3,0xb1bfd8,true)
+ part(s,6.3*k,.022,0,.14,.035,2.6,0x7792b2,true).rotation.y=.16*k
+ part(s,8.3*k,.68,0,.14,.68,1.7,i%3?0x66749b:0xff724d,true)
+ if(i%2===0){
+ const h=rand()*46+8,x=k*(21+rand()*34)
+ part(s,x,h/2-9,0,10,h,10,rand()>.5?0x332958:0x202b52)
+ for(let j=1;j<h;j+=3)part(s,x,h-9-j,5.02,8,.24,.03,rand()>.5?0xe589a8:0x70bbdc,true)
+ part(s,x-5*k,h/2-9,3,.12,h,.27,0x6f96cf,true)
+ }
+ if(i%6===0){
+ part(s,8.6*k,4.5,0,.25,9,.35,0x192341)
+ part(s,7.65*k,8.9,0,2.25,.18,.38,0x81ffff,true)
+ }
+ }
+ if(i%12===0){
+ part(s,0,9.3,0,18,.8,.6,0x181833)
+ part(s,0,9,0,17,.12,.65,0xff588d,true)
+ for(let j=-2;j<=2;j++)part(s,j*1.4,9.4,.31,.85,.25,.03,0x83fffa,true).rotation.z=.35
+ }
+}
+// Batch the repeated road pieces by material.
+const pools=new Map()
+for(const s of sections){
+ for(const child of s.children){
+  const mat=child.material
+  if(!pools.has(mat))pools.set(mat,[])
+  child.updateMatrix();pools.get(mat).push([s,child.matrix])
+ }
+ s.clear();s.matrixAutoUpdate=false
+}
+const batches=Array.from(pools,([mat,parts])=>{
+ const obj=new T.InstancedMesh(cube,mat,parts.length)
+ obj.frustumCulled=false;obj.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(obj)
+ return {obj,parts}
+})
+const tmp=new T.Matrix4(),flatShadow=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-Math.PI/2)
+const seat=Number(document.documentElement.dataset.seat)||0,me=rider(seat),foe=rider(1-seat)
+scene.add(me,foe)
+for(const b of [me,foe]){
+ const shadow=new T.Mesh(new T.CircleGeometry(1,32),new T.MeshBasicMaterial({color:0x06091c,transparent:true,opacity:.72}))
+ shadow.rotation.x=-Math.PI/2;shadow.position.y=.052;shadow.scale.set(.73,2.3,1);b.add(shadow);b.shadow=shadow
+}
+const {ride,showCards,cards}=formation(scene)
+export {showCards}
+const pointerRay=new T.Raycaster()
+export function fieldAnchor({p,i}){
+ const o=cards.children.find(o=>o.visible&&o.userData.p===p&&o.userData.i===i)
+ if(!o)return null
+ const v=o.getWorldPosition(new T.Vector3())
+ v.y+=i<5?Math.max(.95,(o.height??1)*o.scale.x*.8):.53
+ v.project(cam)
+ if(v.z>1||v.z< -1)return null
+ return {x:(1+v.x)*800,y:(1-v.y)*450}
+}
+export function pickField(x,y){
+ pointerRay.setFromCamera({x,y},cam)
+ const hits=[]
+ for(const root of cards.children){
+  if(!root.visible)continue
+  const {p,i}=root.userData
+  const meshes=i<5?[...root.children[0].children,root.tag]:root.children.slice(0,2)
+  for(const m of meshes){
+   if(!m?.visible)continue
+   if(m.isMesh&&i<5)m.geometry.computeBoundingSphere()
+   const hit=pointerRay.intersectObject(m,false)[0]
+   if(hit)hits.push({p,i,d:hit.distance})
+  }
+ }
+ return hits.sort((a,b)=>a.d-b.d)[0]
+}
+let dist=0,t=0,offset=0,speed=0,focus=0,side=0,foeLane=2.45
+const wind=document.querySelector('#wind').getContext('2d')
+const arch=group(scene)
+for(const d of [-1,1]){
+ part(arch,d*8,3.4,0,.26,6.8,.3,0x8bfcff,true)
+ for(let i=0;i<14;i++)part(arch,d*7.8,.09,-3+i*3,.45,.05,1.8,0xffb550,true)
+}
+for(let i=0;i<32;i++)for(let j=0;j<2;j++)part(arch,-7.75+.5*i,.064,j*.5,.5,.03,.5,(i+j)%2?0xffffff:0x141a34,true)
+part(arch,0,6.6,0,16,.27,.4,0x85f5ff,true)
+// The finish gate is rigid. Upload its parts once, then move only the parent.
+const gateParts=arch.children.slice()
+arch.clear()
+for(const material of new Set(gateParts.map(o=>o.material))){
+ const parts=gateParts.filter(o=>o.material===material)
+ const instances=new T.InstancedMesh(cube,material,parts.length)
+ parts.forEach((o,i)=>{o.updateMatrix();instances.setMatrixAt(i,o.matrix)})
+ arch.add(instances)
+}
+const step=(x,y,k)=>x+(y-x)*(1-Math.exp(-k))
+export function road(dt,state){
+ const {phase,drawTime,action,steer}=state
+ const race=phase==='race',stand=phase==='ready',r=state.race
+ // raceStep already advanced the bike on the frame that awards first turn.
+ const grid=stand||race||state.finishFrame
+ if(stand){offset=state.startX??-2.4;side=0;focus=0;foeLane=2.45;if(!state.rev)t=0}
+ t+=dt
+ if(state.motion?.meters!=null){
+  dist=state.motion.meters;speed=state.motion.v
+ }else if(grid){
+  dist=r.meters;speed=r.speed
+ }else{
+  const cruise=state.motion?.v??(145+state.sp[0]*6+state.throttle*24-Math.max(0,state.stun)*45)
+  const prev=speed
+  speed=state.motion?cruise:step(speed,cruise,dt*(state.stun>0?3:1.18))
+  dist+=dt*(speed+prev)/7.2
+ }
+ const boost=T.MathUtils.smoothstep(speed,175,220)
+ const bend=-.0025*T.MathUtils.smoothstep(dist,85,firstBend)*Math.cos(Math.max(0,dist-firstBend)/126)
+ const curve=z=>bend*z*z
+ sections.forEach((s,i)=>{
+  const z=32-((i*6+360-dist%360)%360)
+  s.position.set(curve(z),0,z);s.rotation.y=Math.atan(2*bend*z)
+ })
+ for(const s of sections)s.updateMatrix()
+ for(const {obj,parts} of batches){
+  parts.forEach(([s,m],i)=>obj.setMatrixAt(i,tmp.multiplyMatrices(s.matrix,m)))
+  obj.instanceMatrix.needsUpdate=true
+ }
+ const z=dist-firstBend
+ arch.visible=z<18;arch.position.set(curve(z),0,z);arch.rotation.y=Math.atan(2*bend*z)
+ const goal=stand?(state.startX??-2.4):state.motion?.x??(race?r.x:state.x)
+ side=step(side,T.MathUtils.clamp((offset-goal)*.15-steer*.16,-.38,.38),dt*8)
+ offset=state.motion?goal:step(offset,goal,dt*8)
+ me.position.x=offset;me.rotation.z=side-bend*56
+ const formationMix=T.MathUtils.smoothstep(dist,firstBend+4,firstBend+120)
+ const motion=state.motion
+ const delta=motion?.gap??(r.meters-r.enemyMeters)
+ state.duelMix=step(state.duelMix??0,state.focusDuel?1:0,dt*6)
+ const tracking=state.seat!=null
+ const freeGap=T.MathUtils.clamp(delta,-150,45)
+ const follow=tracking?T.MathUtils.smoothstep(Math.abs(freeGap),4,13)*(1-state.duelMix):0
+ // Keep normal riding and every overtake at full scale. Only frame distant
+ // combatants together during a card action.
+ const shotGap=Math.sign(delta)*(6+1.8*Math.tanh((Math.abs(delta)-6)/1.8))
+ const separation=!tracking?T.MathUtils.clamp(delta,-27,3.5):Math.abs(delta)<6?delta:T.MathUtils.lerp(freeGap,shotGap,state.duelMix)
+ const cruiseGap=-6.8+(state.sp[0]-state.sp[1])*.15
+ foe.position.z=motion?separation:T.MathUtils.lerp(separation,cruiseGap,formationMix)
+ const rearGap=foe.position.z
+ foeLane=motion?.otherX??T.MathUtils.lerp(state.foeX??2.45,2.7+Math.cos(t*.65)*.46,formationMix)
+ foe.position.x=foeLane+curve(foe.position.z)
+ // Camera easing and compressed attack shots must also respect the bike bodies.
+ if(tracking&&Math.abs(rearGap)<4.05&&Math.abs(foe.position.x-me.position.x)<1.85){
+  const dir=Math.sign(foeLane-goal)||(state.seat?-1:1)
+  const center=T.MathUtils.clamp((me.position.x+foe.position.x)/2,-5.77,5.77)
+  me.position.x=center-dir*.925;foe.position.x=center+dir*.925
+ }
+ // Ease the pair into passing lanes for the two inner escorts.
+ if(state.wide>0&&!tracking){
+  const sign=state.seat===1?1:-1
+  const center=(me.position.x+foe.position.x)*.5
+  const width=T.MathUtils.clamp(sign*(me.position.x-foe.position.x)*.5,2.9,3.8)
+  const rowCenter=center*.38
+  me.position.x=T.MathUtils.lerp(me.position.x,rowCenter+sign*width,state.wide)
+  foe.position.x=T.MathUtils.lerp(foe.position.x,rowCenter-sign*width,state.wide)
+ }
+ foe.rotation.z=-bend*50
+ // Follow the other rider's actual steering, even in a compressed battle shot.
+ foe.bank=T.MathUtils.damp(foe.bank??0,(motion?.other?.steer||0)*-.16,8,dt)
+ foe.rotation.z+=foe.bank
+ // Keep the world-space camera path independent of the impulse on either bike.
+ for(const [p,b] of [me,foe].entries()){
+  const hit=b.recoil=reaction(state.hits[p])
+  if(!p)b.position.z=0
+  b.rotation.x=hit?.pitch??((state.rev||0)*(.055+.012*Math.sin(t*58)))
+  const braking=(p?motion?.other:motion?.own)?.brake
+  b.dive=T.MathUtils.damp(b.dive??0,braking?-.038:0,braking?12:7,dt)
+  b.rotation.x+=b.dive
+  b.rotation.y=hit?.yaw??0
+  if(hit){
+   b.position.x=T.MathUtils.clamp(b.position.x+hit.dx,-7.1,7.1)
+   b.position.z+=hit.dz
+   b.rotation.z=T.MathUtils.clamp(b.rotation.z+hit.roll,p?-.436:-.698,p?.436:.698)
+  }
+  if(state.bounce){
+   const {age,dir,rear,push}=state.bounce
+   const spring=Math.sin(age*13)*Math.exp(-age*4.2)
+   const roll=(p?1:-1)*dir*spring
+   b.rotation.z+=roll*(rear?.32:.56)
+   b.rotation.y+=roll*.2
+   b.rotation.x+=(p?-1:1)*push*spring*(rear?.34:.10)
+   b.position.y=.17*Math.max(0,spring)
+  }else b.position.y=0
+  b.shadow.quaternion.copy(b.quaternion).invert().multiply(flatShadow)
+ }
+ const cast=state.cast
+ const hand=p=>{
+  if(!cast||cast.p!==p)return [state.active===p?frame:0,false]
+  const t=cast.age
+  return [Math.round(t<.56?140*t/.56:Math.min(195,140+55*(t-.56)/.38)),t>=.56]
+ }
+ const frame=drawTime<0?0:Math.round(Math.min(195,drawTime*78))
+ const spin=(state.rev||0)*12
+ const control=(p,bike)=>({
+  stand,countdown:state.countdown,brake:bike?.brake,
+  turn:T.MathUtils.clamp((bike?.steer??(p?0:steer))+bend*185,-1,1),
+  cast:cast?.p===p?cast:null,draw:state.drawOwner===p&&drawTime>=0?state.drawId:null
+ })
+ me.step(dt,speed/3.6,...hand(0),spin,control(0,motion?.own))
+ foe.step(dt,(motion?.otherV??(race?r.enemySpeed:speed))/3.6,...hand(1),spin,control(1,motion?.other))
+ ride(me,foe,t,state,dt)
+ focus=step(focus,stand?0:1-formationMix,dt*4)
+ const rear=tracking?Math.min(4,Math.max(0,rearGap)):0
+ const bias=state.seat===1?-1:1
+ cam.position.set(offset*(.80-.24*focus)+2.25*bias,4.05+.55*focus+rear*.14,9.25+.8*focus+rear*.94)
+ cam.lookAt(offset*(.70-.24*focus)+.33*bias,1.48,-3.9+rear*.64)
+ cam.fov=56+focus*6
+ if(state.wide>0){
+  const mix=state.wide,depth=tracking?T.MathUtils.clamp(rearGap,-6,4)*.5:rearGap*.5
+  cam.position.lerp(new T.Vector3(state.mid*.92,6.15+state.rackMix*.75-state.flight*1.4,12.5+state.flight*.48+state.rackMix*2.17+depth+Math.abs(depth)*.91),mix)
+  const target=new T.Vector3(offset*(.70-.24*focus)+.33*bias,1.48,-3.9+rear*.64)
+  cam.lookAt(target.lerp(new T.Vector3(state.mid*.92,2.12-state.rackMix*.62+state.flight*.39,depth-2.25),mix))
+ }
+ if(tracking){
+  const farBehind=rearGap>8
+  foe.visible=!farBehind
+  if(farBehind)for(const o of cards.children)if(o.userData.p===1)o.visible=false
+  if(follow>0){
+   const aim=cam.getWorldDirection(new T.Vector3()).multiplyScalar(14).add(cam.position)
+   cam.position.lerp(new T.Vector3(offset*.84+bias*.95,5.3,10.9+(state.rackMix??0)*2),follow)
+   cam.lookAt(aim.lerp(new T.Vector3(offset*.8,1.6,-4),follow))
+  }
+ }
+ if(state.closeup){
+  const jack=state.closeup==='jack'
+  cam.position.set(jack?-4.5:4.7,2.08,jack?-4.65:2.15)
+  cam.lookAt(jack?3:-1.85,1.18,jack?-6.32:.48)
+  cam.fov=jack?34:35
+ }
+ cam.updateProjectionMatrix()
+ updateResolution(state.frameSeconds??dt,grid)
+ meter.beforeDraw()
+ renderer.render(scene,cam)
+ meter.afterDraw()
+ wind.clearRect(0,0,1600,900)
+ for(let j=0;j<(stand||state.closeup?0:55+61*boost);j++){
+  const a=j*2.4,u=(j*.618+dist*.026)%1,x=Math.cos(a)*990,y=Math.sin(a)*546,r=.54+.62*u
+  wind.strokeStyle='rgba(197,240,255,'+((.27+.33*boost)*Math.sin(u*Math.PI))+')'
+  wind.lineWidth=1+j%3*.5;wind.beginPath();wind.moveTo(800+x*r,355+y*r);wind.lineTo(800+x*(r+.05+u*.17),355+y*(r+.05+u*.17));wind.stroke()
+ }
+ if(state.flight>.1)winglight(wind,cam,cards,state,t)
+ if(state.action>=0)paintStrike(wind,cam,state,cards,me,foe)
+ state.hits.forEach((h,p)=>damageOverlay(wind,cam,p?foe:me,h,p))
+ return Math.round(speed)
+}
+foe.position.z=-8
+export const prepared=warmEffects(renderer,scene)

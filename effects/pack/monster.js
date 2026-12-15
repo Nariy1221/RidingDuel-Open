@@ -1,0 +1,155 @@
+import * as T from 'three'
+import db from './monsters.json'
+export async function loadModel(n){
+ const id=n+10
+ if(!db[id]){
+  const r=await fetch('/assets/m'+String(n).padStart(2,'0')+'.json',{signal:AbortSignal.timeout(4000)})
+  if(!r.ok)throw Error('Model '+n)
+  const data=await r.json()
+  if(!data?.parts?.length||!data.tex||!data.center||!data.size||
+     !['Wait','Attack','Summon','Death'].every(key=>data[key]?.length))throw Error('模型数据不完整 '+n)
+  for(const url of Object.values(data.tex))textured(url)
+  db[id]=data
+ }
+ return id
+}
+const maps=new Map()
+function textured(url){
+ if(!maps.has(url)){
+  const t=new T.TextureLoader().load(url);t.colorSpace=T.SRGBColorSpace;t.flipY=false;t.wrapS=t.wrapT=T.RepeatWrapping;maps.set(url,t)
+ }
+ return maps.get(url)
+}
+export function preloadMonsters(){
+ return db.slice(0,5).flatMap(model=>Object.values(model.tex).map(textured))
+}
+function generic(body,id){
+ const panels=[]
+ function piece(x,y,z,a,b,c,color,angle=0,geo=new T.OctahedronGeometry()){
+  const mesh=new T.Mesh(geo,new T.MeshStandardMaterial({color,metalness:.3,roughness:.45,emissive:color,emissiveIntensity:.18}))
+  mesh.position.set(x,y,z);mesh.scale.set(a,b,c);mesh.rotation.z=angle;body.add(mesh);return mesh
+ }
+ const wing=id===6,main=wing?0xff6b35:0x38c5ac
+ piece(0,1,0,.58,.72,.5,0x242951)
+ piece(0,1.55,0,.33,.39,.29,0xe6edff)
+ piece(0,1.55,.2,.26,.09,.16,main)
+ piece(0,1,.35,.32,.47,.24,main)
+ for(const d of [-1,1]){
+  piece(d*.26,.36,0,.2,.5,.22,0x707caf,-d*.2)
+  piece(d*.54,1.18,0,.3,.5,.31,0xdce7ff,d*.5)
+  piece(d*.65,.72,0,.23,.38,.29,0x42547b)
+  for(let j=0;j<3;j++){
+   const m=piece(d*(.73+.19*j),wing?1.17+.1*j:.86,-.18,.23,wing?.92-j*.09:.85-j*.13,.22,j===1?0xffdf91:main,-d*(wing?.66+j*.11:.1))
+   panels.push([m,m.rotation.z,d])
+  }
+ }
+ return t=>{for(const [m,r,d] of panels)m.rotation.z=r+d*Math.sin(t*4)*.14}
+}
+// Skin each authored idle frame once, shared by all copies of that model.
+// Linear blending commutes with skinning. Keep attack/summon blends dynamic.
+const idleFrames=new WeakMap()
+function skin({x,weights},mat,center,p){
+ for(let j=0,h=0;j<weights.length;j++,h+=3){
+  const w=weights[j]
+  for(let r=0;r<3;r++){
+   let v=-center[r]
+   for(let b=0;b<w.length;b+=2){
+    const l=mat[w[b]][r];v+=(l[0]*x[h]+l[1]*x[h+1]+l[2]*x[h+2]+l[3])*w[b+1]
+   }
+   p[h+r]=v
+  }
+ }
+}
+function idlePose(track,frame,center){
+ let poses=idleFrames.get(track.x)
+ if(!poses){poses=new WeakMap();idleFrames.set(track.x,poses)}
+ let p=poses.get(frame)
+ if(!p){
+  p=new Float32Array(track.x.length)
+  skin(track,frame,center,p)
+  poses.set(frame,p)
+ }
+ return p
+}
+export function monster(id){
+ const body=new T.Group(),root=new T.Group();root.add(body)
+ if(!db[id])root.pose=generic(body,id)
+ else{
+  const a=db[id],scale=Math.min(id===3||id===4?4.65/a.size[0]:2.8/a.size[0],2.4/a.size[1])
+  body.scale.setScalar(scale)
+  const tracks=[]
+  for(const [k,x,uv,tr,weights] of a.parts){
+   const geo=new T.BufferGeometry(),pos=new T.Float32BufferAttribute(x,3)
+   geo.setAttribute('position',pos);geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(tr)
+   const mesh=new T.Mesh(geo,new T.MeshBasicMaterial({map:textured(a.tex[k]),side:T.DoubleSide,alphaTest:.22}))
+   mesh.frustumCulled=false;body.add(mesh);tracks.push({x,pos,weights})
+  }
+  let mat
+  root.pose=(t,u,clip)=>{
+   const motion=clip?a[clip]:u==null?a.Wait:a.Attack
+   const f=u==null?t*14%motion.length:u*(motion.length-1)
+   const i=Math.floor(f),m=motion[i],next=motion[(i+1)%motion.length]
+   const mix=f-i
+   if(!clip&&u==null){
+    for(const track of tracks){
+     const from=idlePose(track,m,a.center),to=idlePose(track,next,a.center)
+     const out=track.pos.array
+     for(let j=0;j<out.length;j++)out[j]=from[j]+(to[j]-from[j])*mix
+     track.pos.needsUpdate=true
+    }
+    return
+   }
+   // Reuse the interpolated pose instead of rebuilding nested arrays every frame.
+   mat??=m.map(bone=>bone.map(row=>new Float64Array(row.length)))
+   for(let j=0;j<m.length;j++){
+    for(let k=0;k<m[j].length;k++){
+     const from=m[j][k],to=next[j][k],out=mat[j][k]
+     for(let l=0;l<from.length;l++)out[l]=from[l]+(to[l]-from[l])*mix
+    }
+   }
+   if((clip==='Summon'&&u>.8)||(!clip&&u!=null&&(u>.87||u<.13))){
+    const a0=t*14%a.Wait.length,j0=Math.floor(a0),m0=a.Wait[j0],m1=a.Wait[(j0+1)%a.Wait.length]
+    const f0=a0-j0,b=clip?Math.min(1,(u-.8)*5):Math.max(0,1-Math.min(u,1-u)/.13),blend=b*b*(3-2*b)
+    mat.forEach((bone,j)=>bone.forEach((row,k)=>row.forEach((v,l)=>{
+     const end=m0[j][k][l]*(1-f0)+m1[j][k][l]*f0
+     row[l]=v+(end-v)*blend
+    })))
+   }
+   for(const track of tracks){
+    skin(track,mat,a.center,track.pos.array)
+    track.pos.needsUpdate=true
+   }
+  }
+ }
+ // Normalize the idle silhouette once. Wing beats must not change the scale.
+ const size=db[id]?new T.Vector3(...db[id].size).multiplyScalar(body.scale.x)
+                :new T.Box3().setFromObject(body,true).getSize(new T.Vector3())
+ root.span=size.x**.32*size.y**.68
+ root.height=size.y
+ const halo=new T.Mesh(new T.RingGeometry(.91,.97,48),new T.MeshBasicMaterial({side:T.DoubleSide,transparent:true,opacity:.78,depthWrite:false}))
+ halo.rotation.x=-Math.PI/2;root.add(halo)
+ const shield=new T.Mesh(new T.IcosahedronGeometry(1.28,1),new T.MeshBasicMaterial({color:0x58bcff,wireframe:true,transparent:true,opacity:.24,depthWrite:false}))
+ shield.position.y=.92;root.add(shield)
+ root.fade=(amount,light=0)=>{
+  for(const part of body.children){
+   const m=part.material
+   if(m.transparent!==(amount<1)){m.transparent=amount<1;m.needsUpdate=true}
+   m.opacity=amount;m.depthWrite=amount>=.5
+   m.color.copy(m.userData.base).lerp(glow,light)
+  }
+  halo.material.opacity=.78*amount;shield.material.opacity=.24*amount
+ }
+ const glow=new T.Color(0xb9faff)
+ const materials=body.children.map(m=>[m.material,m.material.color.clone()])
+ root.status=(p,def,guard=def?1:0)=>{
+  shield.visible=def
+  halo.material.color.setHex(def?0x3ca8ff:p?0xff845e:0x5dffea)
+  for(const [m,c] of materials){
+   m.color.copy(c)
+   m.color.lerp(new T.Color(0x67bcff),guard)
+   if(m.emissive)m.emissive.copy(c).lerp(new T.Color(0x144bff),guard)
+   m.userData.base=m.color.clone()
+  }
+ }
+ return root
+}

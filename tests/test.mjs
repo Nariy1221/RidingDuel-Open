@@ -1,0 +1,97 @@
+import {spawn} from 'node:child_process'
+import assert from 'node:assert/strict'
+import {setTimeout as sleep} from 'node:timers/promises'
+import {script} from './path.mjs'
+import {Duel} from '../engine/engine.mjs'
+const port=5197,origin='http://127.0.0.1:'+port
+import WebSocket from 'ws'
+const srv=spawn(process.execPath,['--no-warnings','--import','./fixture.mjs','../server/server.mjs'],{env:{...process.env,PORT:port},stdio:['ignore','pipe','inherit']})
+const peers=[],messages=[],tokens=[],shared=[new Map(),new Map()]
+const send=(p,type,body={})=>peers[p].send(JSON.stringify({type,...body}))
+async function until(fn){
+ for(let i=0;i<1700;i++){if(fn())return;await sleep(15)}
+ throw Error('timeout '+fn+' '+messages.map(m=>m?.stage+' '+m?.seq))
+}
+function join(p){
+ const ws=peers[p]=new WebSocket('ws://127.0.0.1:'+port,{origin})
+ ws.on('open',()=>send(p,'join',{seat:p,token:tokens[p]}))
+ ws.on('message',data=>{
+  const m=JSON.parse(data)
+  if(m.type==='welcome')tokens[p]=m.token
+  if(m.type==='state')messages[p]=m
+  if(m.type==='pace')shared[p].set(m.race[0].meters,m)
+ })
+}
+try{
+ await new Promise(r=>srv.stdout.once('data',r))
+ join(0);join(1)
+ await until(()=>messages[0]?.online[1]&&messages[1]?.online[0])
+ send(0,'ready');send(1,'ready');send(0,'keys',{gas:true})
+ await until(()=>messages.every(m=>m.stage==='duel'))
+ assert.equal(messages[0].game.first,0)
+ send(1,'keys',{manual:true,gas:true})
+ await until(()=>Array.from(shared[0].values()).some(m=>m.leader===1&&shared[1].has(m.race[0].meters)))
+ const passes=[...shared[0]].filter(([meters,m])=>m.leader===1&&shared[1].has(meters))
+ for(const [meters,m] of passes){
+  assert.deepEqual(m,shared[1].get(meters))
+  assert(m.race[1].meters>m.race[0].meters)
+ }
+ assert.equal(messages[0].game.first,0)
+ console.log('PASS both seats receive identical pass without changing first turn')
+ const events=[]
+ for(const label of [...script.slice(0,-2),'不发动','结束回合',...Array(2).fill(['发动 红莲','结束回合','战斗阶段','攻击 红莲','不发动','结束回合']).flat().slice(0,-1)]){
+  const {seq,game:{actor:p}}=messages[0]
+  const {game:g}=messages[p]
+  assert.equal(messages[1-p].game.prompt,undefined)
+  assert.deepEqual(g.sides[1-p].hand,[])
+  assert.deepEqual(g.sides[1-p].extra,[])
+  const index=g.prompt.rows.findIndex(r=>r.label.includes(label))
+  assert(index>=0,label)
+  if(label==='敌怪1'){
+   assert.equal(g.sides[0].field[5].code,0)
+   assert(g.history.some(r=>r.p===0&&r.text.includes('盖放一张魔陷')))
+   assert(!JSON.stringify(g.history).includes('攻击无力化'))
+   peers[1].close()
+   await until(()=>!messages[0].online[1])
+   join(1);await until(()=>messages[0].online[1]&&messages[1].seq===seq&&peers[1].readyState===1)
+   assert.equal(messages[1].game.sides[0].field[5].code,0)
+  }
+  send(1-p,'answer',{seq,index});send(p,'answer',{seq:seq-1,index})
+  send(p,'answer',{seq,index});send(p,'answer',{seq,index})
+  await until(()=>messages.every(m=>m.seq===seq+1))
+  const a=messages[0].game,b=messages[1].game
+  assert.deepEqual(a.events,b.events)
+  assert.deepEqual(a.lines,b.lines)
+  assert.deepEqual(a.history,b.history)
+  assert.deepEqual(a.sides.map(x=>x.lp),b.sides.map(x=>x.lp))
+  events.push(...a.events)
+ }
+ assert.equal(messages[0].stage,'end')
+ assert.equal(messages[0].game.winner,1)
+ for(const phase of [8,512])assert(events.some(e=>e.kind==='phase'&&e.phase===phase))
+ assert.deepEqual(events.filter(e=>e.kind==='damage').map(e=>e.n),[500,3000,3000])
+ assert.equal(messages[0].game.sides[0].lp,0)
+ assert.deepEqual(messages[0].game.history.filter(r=>r.p===0&&r.text.startsWith('LP')).map(r=>r.text.split('　')[1]),['4000 → 3500','3500 → 500','500 → 0'])
+ send(0,'reset');send(1,'reset');await until(()=>messages.every(m=>m.stage==='wait'))
+ console.log('PASS WebSocket race, two synchros, secret set, reconnect, decline, destruction, direct damage, win, rematch')
+ const d=new Duel(0,1,true)
+ let blocked=false
+ for(const label of script){
+  const i=d.prompt.rows.findIndex(r=>r.label.includes(label))
+  assert(d.answer(d.actor,i),label)
+  if(d.events.some(e=>e.kind==='block'))blocked=true
+ }
+ assert(blocked);assert.deepEqual(d.view(1).sides.map(x=>x.lp),[4000,4000]);d.destroy()
+ const j=new Duel(1,2,true)
+ assert.equal(j.actor,1);assert.equal(j.view(1).sides[1].hand[1],97021916)
+ for(let i=0;i<14;){
+  const q=j.prompt
+  const index=q.rows.findIndex(r=>r.label==='结束回合')
+  if(index>=0){assert(!q.rows.some(r=>r.label.includes('10 点')));j.answer(j.actor,index);i++}
+  else j.answer(j.actor,q.multi?[0]:0)
+ }
+ assert.deepEqual(j.sp,[12,12]);j.destroy()
+ console.log('PASS World I trap, Jack first, World II permanent fields excluded, cap')
+}finally{
+ peers.forEach(w=>w.close());srv.kill()
+}

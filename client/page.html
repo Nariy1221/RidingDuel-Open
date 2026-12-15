@@ -1,0 +1,97 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>逐光环道 · 双车对决</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#030813;color:#effaff;font:21px "Microsoft YaHei",sans-serif;user-select:none;overflow:hidden}
+#app{width:1600px;height:900px;position:absolute;top:50%;left:50%;transform-origin:0 0;overflow:hidden;background:linear-gradient(#201646,#914887 22%,#ff9c7e 37%,#ffe6ae 47%,#1c2547 57%)}
+#world,#wind,#shade{position:absolute;inset:0;pointer-events:none}#shade{background:linear-gradient(#060b23cb,transparent 20%,transparent 63%,#020b1aff 100%);box-shadow:inset 0 0 110px #0809246b}
+button{cursor:pointer;border:1px solid #8aa3c355;background:#0b192ff0;color:#eefaff;border-radius:6px;font:inherit;padding:10px 18px;touch-action:manipulation}
+button:hover,button.on{border-color:#7df6ff;color:#74fbff;background:#124460}button:disabled{cursor:default;opacity:.5}
+button.main{color:#021d2c;background:#73f5ff;font-weight:800;border:0}button.main:hover{background:#c7ffff}
+header{position:absolute;top:24px;left:34px;right:34px;display:flex;justify-content:space-between;align-items:start}
+.player{width:430px;border-left:5px solid var(--c);padding:12px 20px;background:linear-gradient(100deg,#06102bf7,#0c1634cb);border-radius:4px}
+.player.r{text-align:right;border-left:none;border-right:5px solid var(--c)}
+.hp{display:flex;align-items:baseline;justify-content:space-between;font-size:23px;font-weight:bold}.hp b{font:italic 800 36px Arial;color:var(--c)}
+.r .hp{flex-direction:row-reverse}
+.meter{height:7px;background:#172941;margin:8px 0 11px;transform:skew(-24deg)}
+.meter div{height:100%;width:100%;background:var(--c);transition:.35s}
+.r .meter div{margin-left:auto}
+.stat{color:#c9dbeb;font-size:18px}.stat strong{color:var(--c)}
+#center{text-align:center;background:#09122aee;border-top:3px solid #ffdca6;padding:10px 33px 13px;clip-path:polygon(0 0,100% 0,94% 100%,6% 100%);min-width:340px}
+#round{font:700 17px Arial;letter-spacing:3px;color:#ffd59a}#phase{margin:5px 0 0;font-size:25px;font-weight:bold}
+#msg{position:absolute;top:156px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#06142de8;padding:11px 25px;border-radius:5px;border-bottom:2px solid #5fdfee;font-weight:600;pointer-events:none}
+#tools{position:absolute;right:34px;top:163px;display:flex;gap:7px}#tools button{font-size:17px;padding:8px 12px}
+#speedbox{position:absolute;bottom:251px;left:43px;font:italic bold 18px Arial;color:#a6c9df;text-shadow:0 2px 7px #08102a}
+#speed{font-size:58px;color:#fff}#auto{font:18px "Microsoft YaHei";color:#7ffff4}
+#foe{position:absolute;top:218px;right:34px;text-align:right;font-size:18px;color:#ffd5af}
+#foe div{background:#190e23cd;margin:5px 0;padding:7px 13px;border-right:3px solid #ff985f}
+#controls{position:absolute;bottom:19px;left:34px;right:34px;display:flex;gap:18px;align-items:flex-end}
+#info,#ops{width:300px;background:#08152eee;border:1px solid #678ba480;padding:16px 19px;border-radius:9px;min-height:162px}
+#info{font-size:18px;line-height:1.55}#info b,#ops b{font-size:23px;color:#8afaff}
+#ops{text-align:center;font-size:18px}#ops button{display:block;width:100%;margin:8px 0 0;font-size:21px}#ops small{font-size:16px;color:#b6cbe1}
+#hand{display:flex;flex:1;gap:8px;justify-content:center;align-items:end;min-height:188px}
+.card{padding:0;border:none;background:none!important;transition:.15s;position:relative;box-shadow:0 8px 18px #03081877}
+.card canvas{display:block;width:119px;height:166px;border-radius:5px}
+.card:hover,.card.on{transform:translateY(-18px);box-shadow:0 0 0 3px white,0 0 23px #51faff88}
+.card span{position:absolute;right:4px;top:24px;background:#030921dd;padding:2px 6px;color:white;font:16px Arial}
+#slots{position:absolute;bottom:217px;left:50%;transform:translateX(-50%);display:flex;gap:6px;white-space:nowrap}
+#slots button{font-size:17px;padding:10px 14px;min-width:108px;border-color:#6bfaff;color:#83faff}
+#modal{position:absolute;inset:0;background:#030819ad;display:grid;place-items:center;z-index:9}
+article{width:690px;background:#0b1730;border:1px solid #83d5ef;padding:32px 42px;line-height:1.7;border-radius:12px}
+article h2{margin:0;color:#74faff}article p{font-size:20px}article button{width:100%}
+#impact{position:absolute;inset:0;pointer-events:none}#impact.hit{animation:flash .45s ease-out}
+@keyframes flash{from{box-shadow:inset 0 0 230px var(--hit)}to{box-shadow:none}}
+[hidden]{display:none!important}
+
+#slots button:disabled{opacity:1;color:#baf6ff;border-color:#5791aa}
+#app[data-phase="battle"] #speedbox{bottom:40px}
+#impact.burst{animation:boost .65s ease-out}
+@keyframes boost{from{box-shadow:inset 0 0 135px #71f6ff}to{box-shadow:none}}
+
+#start{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);background:#08142bf0;padding:12px 17px;border:1px solid #60839a;border-radius:10px;display:flex;align-items:stretch;gap:12px}
+#start button{width:345px;text-align:left;padding:10px 14px;line-height:1.5;font-weight:bold}
+#start small{display:block;font-size:17px;color:#c6d8e6;font-weight:normal}
+#start #go{width:208px;text-align:center}
+#speedbox{bottom:190px}#auto{margin-top:4px;border:1px solid #7bcde388;padding:7px 10px}
+#race{position:absolute;bottom:32px;left:50%;transform:translateX(-50%);background:#061330ea;padding:13px 23px;border-radius:8px;min-width:620px;text-align:center}
+#race strong{color:#7af8ff}#race button{margin:10px 4px 0;touch-action:none}
+#race button:active{background:#19748b}
+#app[data-phase=plan] #speedbox{bottom:236px}
+#slots{bottom:211px}#slots button{min-width:88px;padding:8px 11px}
+#hand{gap:6px}#hand .card canvas{width:112px;height:157px}
+#info{font-size:17px;width:290px}
+#ops{padding:10px;width:285px}
+#ops button{font-size:18px;padding:9px;margin-top:6px}
+#ops small{font-size:16px}
+#field{position:absolute;left:35px;top:161px;max-width:255px;font-size:17px;background:#061328ee;padding:9px;border-radius:5px}
+#field button{font-size:17px;display:block;margin-top:7px;padding:7px 12px;width:100%;text-align:left}
+#field b{color:#97e9ff}
+#panel button{margin-top:7px;padding:7px}
+article{max-height:825px;overflow:auto}
+#app[data-phase=ready] #speedbox{bottom:152px}
+#app[data-phase=ready] #auto{display:none}
+#app[data-phase=plan] #auto{cursor:default}
+#msg{max-width:900px;text-align:center;font-size:20px}
+#foe{font-size:16px}
+</style>
+<div id="app">
+<canvas id="world"></canvas><canvas id="wind" width="1600" height="900"></canvas><div id="shade"></div><div id="impact"></div>
+<header><div id="p0" class="player" style="--c:#72f4ff"></div><div id="center"><div id="round"></div><div id="phase"></div></div><div id="p1" class="player r" style="--c:#ffab73"></div></header>
+<div id="msg"></div><div id="tools"><button id="settingsOpen" aria-haspopup="dialog">⚙ 设置</button><button id="help">规则</button><button id="reset">重开</button></div>
+<dialog id="settings" aria-labelledby="settingsTitle">
+<div class="settingsHead"><strong id="settingsTitle">设置</strong><button id="settingsClose" aria-label="关闭设置" autofocus>×</button></div>
+<label class="graphics">画质<select id="quality" aria-label="画质">
+<option value="auto">自动</option><option value="low">流畅 · 540p</option><option value="medium">均衡 · 720p</option>
+<option value="high">高清 · 900p</option><option value="fullhd">全高清 · 1080p</option>
+<option value="ultra">超清 · 1440p</option><option value="max">4K · 2160p</option>
+</select></label>
+<div class="pref">快捷出牌<button id="quick" role="switch"></button></div>
+<div class="pref">语音与音效<button id="sound" role="switch"></button></div>
+<div class="pref">背景音乐<small id="noMusic">未找到 MP3</small><button id="music" role="switch" hidden>开</button></div>
+<label class="musicLevel" hidden>音乐音量<input type="range" id="musicVolume" aria-label="背景音乐音量" min="0" max="100" value="30"><output for="musicVolume">30%</output></label>
+<footer>调整即时生效，打开设置时对局仍在进行。</footer>
+</dialog>
+<div id="field" hidden></div><div id="foe"></div>
+<div id="speedbox"><span id="speed">165</span> KM/H<br><button id="auto"></button></div>
+<div id="controls"><div id="info"></div><div id="hand"></div><div id="ops"></div></div><div id="slots"></div>
+<div id="start"><button id="w1">高速世界 Ⅰ<small>每次受伤每满 1000 点 −1 SPC</small></button><button id="w2">高速世界 Ⅱ<small>保留 SPC · 4 烧血 / 7 抽卡 / 10 破坏</small></button><button id="go" class="main" disabled>连接中…</button></div>
+<div id="race" hidden><div id="raceInfo"></div><div id="pedals"><button data-key="KeyA">←　A</button><button data-key="KeyW">加速　W</button><button data-key="KeyS">减速　S</button><button data-key="KeyD">D　→</button></div></div>
+<div id="modal" hidden><article id="panel"></article></div></div><script>/*bundle*/</script></html>
