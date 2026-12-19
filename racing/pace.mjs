@@ -1,15 +1,10 @@
+import {beats} from './beats.mjs'
+import {cruiseInsideBonus} from './track-physics.mjs'
 const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x))
-export function recordPlay(race,game){
+export function recordPlay(race,game,timing=beats(game)){
  let delay=0
- for(const e of game.events){
-  if(e.kind==='strike'||e.kind==='block'){
-   const code=game.sides[e.p].field[e.i]?.code
-   delay+=[44508094,70902743].includes(code)?1.48:.81
-  }
-  if(e.kind==='draw')delay+=.69
-  if(e.kind==='phase')delay+=1
-  if(e.kind==='chain')delay+=e.zone===8&&e.i<10?1.2:.65
-  if(e.kind==='reveal')delay+=1.35
+ for(const [j,e] of game.events.entries()){
+  delay+=timing[j]/1000
   if(e.kind==='damage'&&e.n>0){
    const factor={effect:.48,battle:.8,direct:1}[e.hit]??.5
    race[e.p].impulses.push({delay,loss:factor*(23+40*Math.min(1,e.n/3000))})
@@ -68,17 +63,17 @@ export function moveBikes(race,dt,integrate){
   }
  }
 }
-export function advance(race,keys,dt){
- moveBikes(race,dt,h=>cruise(race,keys,h))
+export function advance(race,keys,dt,route=null){
+ moveBikes(race,dt,h=>cruise(race,keys,h,route))
 }
-function cruise(race,keys,dt){
+function cruise(race,keys,dt,route=null){
  const gap=race[0].meters-race[1].meters
- const bend=Math.cos(((race[0].meters+race[1].meters)*.5-230)/126)
+ const fallbackBend=route?0:Math.cos(((race[0].meters+race[1].meters)*.5-230)/126)
  const desired=race.map((r,p)=>{
   const k=keys[p],behind=p?gap:-gap
   r.x=k.manual?clamp(r.x+(k.steer||0)*dt*6.4,-6.7,6.7):r.x+((p?1.85:-1.85)-r.x)*(1-Math.exp(-dt*1.25))
   const pedal=k.manual?Number(!!k.gas)-Number(!!k.brake):0
-  const inside=-clamp(r.x/2,-1,1)*bend*4.5
+  const inside=route?cruiseInsideBonus(route,r.meters,r.x):-clamp(r.x/2,-1,1)*fallbackBend*4.5
   // A short tow builds behind the other bike and fades as the riders pass.
   const tow=clamp((behind-1.5)*1.6,0,10)*clamp((24-behind)/10,0,1)
   r.tow+=(tow-r.tow)*(1-Math.exp(-dt*1.7))
