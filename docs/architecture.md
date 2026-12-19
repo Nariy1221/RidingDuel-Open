@@ -2,7 +2,7 @@
 
 | 目录 | 入口与职责 |
 | --- | --- |
-| client | client.js 管理房间状态与输入。interaction.js 管理选牌，hud.js 管理仪表与声音。 |
+| client | client.js 管理房间状态与输入。room-connection.js 管理入座、重连、回答回执和连接提示。track-picker.js 管理赛道选择、自定义导入与房间赛道确认。presentation.js 调度决斗演出和中断恢复。interaction.js 管理选牌，hud.js 管理仪表与声音。 |
 | server | server.mjs 提供本机 HTTP、WebSocket 和房间服务，pack.mjs 读取外部素材。 |
 | engine | engine.mjs 对接决斗内核，decks.mjs 管理牌组，chinese.mjs 处理中文文本，field.mjs 提供场上显示数据。 |
 | racing | road.js 驱动三维场景。race.mjs 负责抢先，pace.mjs 计算追赶与碰撞，motion.mjs 处理表现，quality.js 控制分辨率。 |
@@ -15,4 +15,10 @@
 
 从仓库根目录执行 npm start。setup.mjs 校验依赖，服务器按选用的素材编译客户端。浏览器发送输入，服务器运行规则与电脑决策，再将可见状态和演出事件发给两个座位。渲染模块不决定对局结果。
 
-新版沿用 [Pack v1](../PACKS.md) 的 local 和 sprint 数据路径。请勿按源码新目录改动素材包。默认端口 5210，素材版端口 5211，测试房间端口 5197。
+新版沿用 [Pack v1](../PACKS.md) 的 local 和 sprint 数据路径。可选 maps 目录独立提供路线和场景。server/map-pack.mjs 校验整组文件，服务端与客户端共享同一份路线目录，场景仅编入带包客户端。默认端口 5210，素材版端口 5211，测试房间由系统分配临时端口。
+
+## 故障定位与复盘
+
+客户端以房间序号和请求编号跟踪回答。四秒没有回执时只查询状态，收到拒绝后交回手动选择。旧演出失效后不能解除新演出的输入锁。渲染连续三帧出错后暂停，可手动恢复画面。
+
+普通诊断只在浏览器内保存最近 400 条事件。复盘是单独的服务器选项，包含双方隐藏信息，使用方法和验证范围见[本机检查](local-checks.md)。

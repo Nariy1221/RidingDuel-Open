@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "start": "node setup.mjs && node --no-warnings server/server.mjs",
-    "test": "node tests/database-test.mjs && node tests/quality-test.mjs && node tests/voice-test.mjs && node tests/driving-test.mjs && node tests/pack-test.mjs && node setup.mjs && cd tests && node --no-warnings port-test.mjs && node --no-warnings models-test.mjs && node --no-warnings library-test.mjs && node --no-warnings pace-test.mjs && node --no-warnings trishula-test.mjs && node --no-warnings world-guard-test.mjs && node --no-warnings no-target-probe.mjs && node --no-warnings support-test.mjs && node --no-warnings shuffle-test.mjs && node --no-warnings test.mjs"
+    "check": "node tools/check.mjs && npm test",
+    "stress": "node tests/resource-lifecycle-test.mjs --stress && node --no-warnings --expose-gc tests/soak.mjs 50",
+    "test": "node tests/database-test.mjs && node tests/quality-test.mjs && node tests/response-test.mjs && node tests/recovery-test.mjs && node tests/storage-test.mjs && node tests/media-test.mjs && node tests/beats-test.mjs && node tests/track-picker-test.mjs && node tests/route-test.mjs && node tests/track-physics-test.mjs && node tests/resource-lifecycle-test.mjs && node tests/voice-test.mjs && node tests/driving-test.mjs && node tests/map-pack-test.mjs && node tests/pack-test.mjs && node setup.mjs && cd tests && node --no-warnings port-test.mjs && node --no-warnings models-test.mjs && node --no-warnings library-test.mjs && node --no-warnings pace-test.mjs && node --no-warnings trishula-test.mjs && node --no-warnings world-effects-test.mjs && node --no-warnings world-guard-test.mjs && node --no-warnings no-target-probe.mjs && node --no-warnings support-test.mjs && node --no-warnings replay-test.mjs && node --no-warnings shuffle-test.mjs && node --no-warnings test.mjs"
   },
   "dependencies": {
     "ocgcore-wasm": "0.1.7",
