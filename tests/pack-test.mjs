@@ -1,4 +1,4 @@
-import {openPack} from '../server/pack.mjs'
+import {openPack,loadPack} from '../server/pack.mjs'
 import {cardFiles} from '../server/pictures.mjs'
 import assert from 'node:assert/strict'
 import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs'
@@ -22,6 +22,18 @@ try{
  assert.equal(cardFiles({123:{}},p.files).files.get('/pics/123.jpg'),join(root,'local/pics/123.jpg'))
  put('pack.json','{"names":["<x>","乙"]}')
  assert.throws(()=>openPack(root),/队名/)
+ assert.deepEqual(loadPack(root).skipped,['pack'])
+ put('pack.json','{}')
+ put('sprint/riders.json','[{}]')
+ put('sprint/monsters.json','[')
+ put('sprint/portraits.json','{"bad":true}')
+ put('sprint/tiles.json','{}')
+ const partial=openPack(root)
+ assert.deepEqual(partial.skipped,['riders','monsters','tiles','portraits'])
+ assert.equal(partial.embeddedCount,0)
+ assert.deepEqual(partial.sounds,['start1'])
+ put('sprint/rider-joints.json','[]')
+ assert(openPack(root).skipped.includes('riders'))
  assert.equal(openPack().files.size,0)
  console.log('Partial pack, name validation, allowlist and fallback passed')
 }finally{rmSync(root,{recursive:true,force:true})}

@@ -1,5 +1,9 @@
 /RidingDuel.exe
 /Pack/
+/local/
+/sprint/
+/maps/
+/replays/
 node_modules/
 .runtime/
 engine/cache/

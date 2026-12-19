@@ -1,5 +1,25 @@
+import {readMaps,baseCatalog} from './map-pack.mjs'
 import {existsSync,readFileSync,readdirSync,realpathSync} from 'node:fs'
 import {join,relative,isAbsolute,basename,resolve} from 'node:path'
+
+const array=a=>Array.isArray(a)&&a.length>0
+const image=s=>typeof s==='string'&&s.startsWith('data:image/')
+const fields=(d,keys)=>keys.every(k=>array(d?.[k]))
+function validGroup(key,data){
+ if(!data||typeof data!=='object'||!Object.keys(data).length)return false
+ if(key==='tiles'||key==='attack-tiles'){
+  return !Array.isArray(data)&&Object.values(data).every(image)&&
+   (key!=='tiles'||['normal','seal','flare','column','break'].every(k=>image(data[k])))
+ }
+ if(!array(data))return false
+ if(key==='portraits')return data.every(image)
+ if(key==='joints')return data.length>=5&&data.every((d,i)=>fields(d,[i===3||i===4?'Jaw':'EFF_CNT']))
+ if(key!=='monsters'&&data.length!==2)return false
+ if(key==='rider-joints')return data.every(d=>fields(d,['Head','Neck','RHand','LHand']))
+ if(key==='driving')return data.every(d=>fields(d,['parents','bind','Stop','Move','Right','Left','Start']))
+ return data.every(d=>fields(d,key==='riders'?['parts','anim','card']:['parts','center','size','Wait','Attack','Summon','Death'])&&
+  d.parts.every(array)&&d.tex&&Object.values(d.tex).every(image))
+}
 
 // Only this repository supplies code. Pack authors supply data files.
 export function openPack(path){
@@ -12,6 +32,7 @@ export function openPack(path){
   if(rel.startsWith('..')||isAbsolute(rel))throw Error('素材路径越界 '+name)
   return real
  }
+ const skipped=[]
  let embeddedCount=0
  const files=new Map(),json=new Map(),modules=new Set()
  function scan(dir,pattern){
@@ -33,27 +54,39 @@ export function openPack(path){
  ]){
   const names=keys.map(k=>k+'.json'),paths=names.map(n=>get('sprint/'+n))
   if(!paths.some(Boolean))continue
-  if(!paths.every(Boolean)){console.warn('跳过不完整的素材组',names);continue}
-  for(const [i,p] of paths.entries()){
-   const data=readFileSync(p,'utf8').replace(/^\uFEFF/,'')
-   const value=JSON.parse(data)
-   if(!value||typeof value!=='object'||!Object.keys(value).length)throw Error('无效素材 '+names[i])
-   if(names[i]==='monsters.json'&&Array.isArray(value))embeddedCount=value.length
-   json.set(names[i],data)
+  if(!paths.every(Boolean)){skipped.push(keys[0]);console.warn('跳过不完整的素材组',names);continue}
+  const staged=new Map()
+  try{
+   for(const [i,p] of paths.entries()){
+    const data=readFileSync(p,'utf8').replace(/^\uFEFF/,'')
+    const value=JSON.parse(data)
+    if(!validGroup(keys[i],value))throw Error('无效素材 '+names[i])
+    if(names[i]==='monsters.json'&&Array.isArray(value))embeddedCount=value.length
+    staged.set(names[i],data)
+   }
+  }catch{
+   skipped.push(keys[0]);console.warn('跳过损坏的素材组',names);continue
   }
+  for(const [name,data] of staged)json.set(name,data)
   for(const name of group)modules.add(name+'.js')
  }
  if(!embeddedCount&&[...files.keys()].some(key=>/^assets\/m\d+\.json$/.test(key))){
   json.set('monsters.json','[]')
-  modules.add('monster')
+  modules.add('monster.js')
  }
- if(root&&!files.size&&!json.size&&!get('local/cache/cn.json'))throw Error('未找到可用素材，请选择包含 local 或 sprint 的目录')
+ const maps=readMaps(get,skipped)
+ const catalog=maps?.catalog??baseCatalog
+ if(root&&!maps&&!files.size&&!json.size&&!get('local/cache/cn.json'))throw Error('未找到可用素材，请选择包含 local 或 sprint 的目录')
  if(root)console.log('已启用本地素材',root,files.size,'个文件',json.size,'份模型和贴图数据')
  const manifest=get('pack.json')
  const names=manifest?JSON.parse(readFileSync(manifest,'utf8').replace(/^\uFEFF/,'')).names:null
  if(names!=null&&(!Array.isArray(names)||names.length!==2||names.some(n=>typeof n!=='string'||!/^[\p{L}\p{N} ·_-]{1,10}$/u.test(n))))throw Error('pack.json 需要两个简短的队名')
  const sounds=[...files.keys()].filter(n=>n.endsWith('.wav')).map(n=>basename(n,'.wav'))
- return {files,sounds,embeddedCount,cn:get('local/cache/cn.json'),names:names??['青队','橙队'],plugin:{name:'local-media',setup(build){
+ return {catalog,files,sounds,skipped,embeddedCount,cn:get('local/cache/cn.json'),names:names??['青队','橙队'],plugin:{name:'local-media',setup(build){
+  build.onLoad({filter:/[\\/]racing[\\/]map-data\.mjs$/},()=>({contents:JSON.stringify(catalog),loader:'json'}))
+  if(maps)build.onLoad({filter:/[\\/]racing[\\/]map-themes\.js$/},args=>({
+   contents:maps.source,loader:'js',resolveDir:resolve(args.path,'..')
+  }))
   build.onLoad({filter:/[\\/](?:racing|effects)[\\/][a-z]+\.js$/},args=>{
    const name=basename(args.path)
    if(modules.has(name))return {contents:readFileSync(resolve('../effects/pack',name),'utf8'),resolveDir:resolve('../effects/pack'),loader:'js'}
@@ -65,4 +98,12 @@ export function openPack(path){
  }}}
 }
 
-export const currentPack=openPack(process.env.RD_PACK)
+export function loadPack(path){
+ try{return openPack(path)}catch{
+  console.warn('无法读取素材包，使用内置资源')
+  const fallback=openPack()
+  fallback.skipped.push('pack')
+  return fallback
+ }
+}
+export const currentPack=loadPack(process.env.RD_PACK)
