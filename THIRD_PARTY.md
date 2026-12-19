@@ -8,9 +8,9 @@
 
 - [Three.js](https://github.com/mrdoob/three.js)、[esbuild](https://github.com/evanw/esbuild)、[ws](https://github.com/websockets/ws) 使用 MIT 许可证。具体版本和完整性记录见 package-lock.json。
 - [ocgcore-wasm 0.1.7](https://github.com/n1xx1/ocgcore-wasm) 的 npm 包标注 MIT。其包含的 [EDOPro core](https://github.com/edo9300/ygopro-core) 另有 AGPL 要求。此源码包不附带二进制。若另行打包 WASM，请先确认构建它的对应源码及许可，不能仅引用包装层许可证。
-- [Project Ignis CardScripts](https://github.com/ProjectIgnis/CardScripts/tree/35c181d29d86d0cb9b457069ba466c88dab3d20f) 由 Project Ignis 贡献者提供，AGPL-3.0-or-later。原始脚本、作者信息与 COPYING 保留于首次下载的 `.runtime/scripts.tar.gz` 中。engine/engine.mjs 在加载时对两张常驻场地添加保护，不改磁盘上的上游文件。
+- [Project Ignis CardScripts](https://github.com/ProjectIgnis/CardScripts/tree/35c181d29d86d0cb9b457069ba466c88dab3d20f) 由 Project Ignis 贡献者提供，AGPL-3.0-or-later。原始脚本、作者信息与 COPYING 保留于首次下载的 `.runtime/scripts.tar.gz` 中。engine/engine.mjs 在加载时对两张常驻场地添加保护。engine/printed-rules.mjs 针对上述固定版本的高速魔法脚本，在内存中匹配并替换部分 Lua 片段以适配印刷规则。两者均不改磁盘上的上游文件。
 - [BabelCDB](https://github.com/ProjectIgnis/BabelCDB/tree/59c0a67a6b774af3bd43e506d31ab6946c01124e) 提供 cards.cdb 和 cards-unofficial.cdb。自动安装时从上游或镜像获取，未随源码仓库提供或另行授予数据库再分发权。
-- 卡号和卡名用于与决斗引擎及 YDK 互操作。牌池索引整理自原型阶段的卡片资料，包括百鸽、YGOPRODeck 及 Project Ignis 数据。高速魔法采用项目整理的中文摘要。缺少中文资料时，首次启动默认从[百鸽](https://ygocdb.com/api)同步文字，可设 `RD_CN=0` 关闭同步，缓存不进仓库。大规模再发布前请核对索引数据和各来源的使用条件。
+- 卡号和卡名用于与决斗引擎及 YDK 互操作。牌池索引整理自原型阶段的卡片资料，包括百鸽、YGOPRODeck 及 Project Ignis 数据。engine/pool/speed-cn.txt 收录项目整理的高速魔法中文摘要。缺少中文资料时，首次启动默认从[百鸽](https://ygocdb.com/api)同步文字，可设 `RD_CN=0` 关闭同步，缓存不进仓库。大规模再发布前请核对索引数据和各来源的使用条件。
 
 ## 本地离线依赖包
 

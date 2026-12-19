@@ -11,7 +11,7 @@ export function decide(view){
  }
  const pick=re=>rows.findIndex(r=>re.test(r.label))
  const best=score=>rows.reduce((a,r,i)=>score(r)>score(rows[a])?i:a,0)
- if(multi)return Array.from({length:multi.min},(_,i)=>i)
+ if(multi)return multi.pick??Array.from({length:multi.min},(_,i)=>i)
  if(kind==='SELECT_PLACE'){
   for(const n of [1,2,5,3,4]){
    const i=rows.findIndex(r=>r.place===n-1)

@@ -1,8 +1,14 @@
+import {printedRules} from './printed-rules.mjs'
+import {levels,validSum,sumChoice} from './material-sum.mjs'
 import {read} from './card-data.mjs'
 import {openScripts} from '../tools/scripts.mjs'
-import {randomBytes} from 'node:crypto'
+import {readFileSync} from 'node:fs'
+import {createHash,randomBytes} from 'node:crypto'
 import createCore,{OcgDuelMode as D,OcgMessageType as M,OcgProcessResult as P,OcgResponseType as R,SelectIdleCMDAction as A,SelectBattleCMDAction as B} from 'ocgcore-wasm'
 import {deck,catalog,shuffled} from './decks.mjs'
+const hash=value=>createHash('sha256').update(value).digest('hex')
+export const rulesVersion=hash(['engine.mjs','material-sum.mjs','printed-rules.mjs','card-data.mjs','../package-lock.json'].map(f=>hash(readFileSync(new URL(f,import.meta.url)))).join())
+export const stateHash=d=>hash(JSON.stringify([d.view(0),d.view(1)]))
 const source=openScripts()
 const cache=new Map()
 function lua(name){
@@ -15,6 +21,29 @@ function lua(name){
    const init='function s.initial_effect(c)'
    if(!text.includes(init))throw Error('Speed World initialization changed')
    text=text.replace(init,init+`
+    -- Each field observes only its own player's newly set non-Speed Spells.
+    local penalty=Effect.CreateEffect(c)
+    penalty:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS)
+    penalty:SetCode(EVENT_SSET)
+    penalty:SetRange(LOCATION_FZONE)
+    penalty:SetOperation(function(e,tp,eg)
+     local n=eg:FilterCount(function(tc)
+      return tc:IsControler(tp) and tc:IsType(TYPE_SPELL) and not tc:IsSetCard(0x500)
+     end,nil)
+     for i=1,n do Duel.Damage(tp,2000,REASON_EFFECT) end
+    end)
+    c:RegisterEffect(penalty)
+    -- Global spell negation must not disable the race field or erase its counters.
+    local immunity=Effect.CreateEffect(c)
+    immunity:SetType(EFFECT_TYPE_SINGLE)
+    immunity:SetCode(EFFECT_IMMUNE_EFFECT)
+    immunity:SetProperty(EFFECT_FLAG_CANNOT_DISABLE|EFFECT_FLAG_UNCOPYABLE|EFFECT_FLAG_SINGLE_RANGE)
+    immunity:SetRange(LOCATION_FZONE)
+    immunity:SetValue(function(e,re)
+     local code=re:GetCode()
+     return code==EFFECT_DISABLE or code==EFFECT_DISABLE_EFFECT
+    end)
+    c:RegisterEffect(immunity)
     for _,code in ipairs({EFFECT_INDESTRUCTABLE,EFFECT_CANNOT_BE_EFFECT_TARGET,EFFECT_CANNOT_TO_GRAVE_AS_COST,
       EFFECT_CANNOT_REMOVE,EFFECT_CANNOT_TO_HAND,EFFECT_CANNOT_TO_DECK,EFFECT_CANNOT_TO_GRAVE,
       EFFECT_CANNOT_TURN_SET,EFFECT_CANNOT_CHANGE_CONTROL,EFFECT_CANNOT_USE_AS_COST}) do
@@ -27,12 +56,19 @@ function lua(name){
      c:RegisterEffect(guard)
     end`)
   }
+  if(name==='c511600373.lua'){
+   // RemoveCounter is all-or-nothing. Saturate each damage event at the available balance.
+   const loss='local ct=math.floor(ev/1000)'
+   if(text.split(loss).length!==2)throw Error('Speed World I script changed')
+   text=text.replace(loss,'local ct=math.min(c:GetCounter(0x91),math.floor(ev/1000)) if ct==0 then return end')
+  }
   if(name==='c511600374.lua'){
    // Both the availability check and selection exclude the permanent field zones.
    const key='aux.TRUE,tp,LOCATION_ONFIELD,LOCATION_ONFIELD'
    if(text.split(key).length!==3)throw Error('Speed World II script changed')
    text=text.replaceAll(key,'function(c) return not c:IsLocation(LOCATION_FZONE) end,tp,LOCATION_ONFIELD,LOCATION_ONFIELD')
   }
+  text=printedRules(name,text)
   cache.set(name,text);return text
  }
  return null
@@ -93,10 +129,18 @@ function menu(m){
   title='选择表示形式 · '+name(m.code)
   for(const [i,t] of ['表侧攻击','里侧攻击','表侧守备','里侧守备'].entries())if(m.positions&(1<<i))add(t,{position:1<<i})
   break
+ case M.SELECT_SUM:{
+  const values=m.selects.map(c=>c.amount),required=m.selects_must.map(c=>c.amount)
+  multi={sum:m.amount,values,required,min:m.min,max:Math.min(m.max,values.length),count:values.length}
+  multi.pick=sumChoice(multi)
+  title='选择等级合计 '+m.amount+' 的素材'+(required.length?'（已含 '+required.map(v=>levels(v).join('/')).join(' + ')+'）':'')
+  m.selects.forEach((c,i)=>add('★'+levels(c.amount).join('/')+' '+show(c),{indicies:[i]},c))
+  break
+ }
  case M.SELECT_PLACE:
   title='选择放置位置'
-  for(const location of [4,8])for(let sequence=0;sequence<5;sequence++){
-   if(!(m.field_mask&(1<<(sequence+(location===4?0:8)))))add((location===4?'怪兽区 ':'魔陷区 ')+(sequence+1),{places:[{player:m.player,location,sequence}]})
+  for(const side of [0,1])for(const location of [4,8])for(let sequence=0;sequence<5;sequence++){
+   if(!(m.field_mask&(1<<(sequence+16*side+(location===4?0:8)))))add((side?'对方':'')+(location===4?'怪兽区 ':'魔陷区 ')+(sequence+1),{places:[{player:m.player^side,location,sequence}]})
   }
   break
  case M.SELECT_EFFECTYN:title='发动 '+name(m.code)+' 的效果？';add('发动效果',{yes:true},m);add('不发动',{yes:false});break
@@ -120,21 +164,25 @@ function menu(m){
  return {title,kind:M[m.type],multi,rows}
 }
 export class Duel{
- constructor(first,world,fixed,choices=[]){
+ constructor(first,world,fixed,choices=[],options={}){
   this.first=first;this.world=world;this.turn=0;this.sp=[0,0];this.errors=[]
   // Reject field cards before allocating a duel, including direct engine callers.
   for(const d of choices)if(d&&[...d.main,...d.extra,...(d.side??[])].some(id=>read(id)?.type&0x80000))
    throw Error('高速世界占用场地区，不能携带场地卡')
-  const h=this.h=lib.createDuel({flags:D.MODE_MR1&~D.ONE_FACEUP_FIELD,seed:Array.from({length:4},()=>randomBytes(8).readBigUInt64LE()),team1:team,team2:team,cardReader:read,scriptReader:lua,errorHandler:(t,s)=>this.errors.push(s)})
+  const seed=options.setup?options.setup.seed.map(BigInt):Array.from({length:4},()=>randomBytes(8).readBigUInt64LE())
+  if(options.record)this.recording={schema:1,rulesVersion,first,world,cpu:options.cpu??-1,seed:seed.map(String),decks:[],steps:[],winner:null}
+  const h=this.h=lib.createDuel({flags:D.MODE_MR1&~D.ONE_FACEUP_FIELD,seed,team1:team,team2:team,cardReader:read,scriptReader:lua,errorHandler:(t,s)=>this.errors.push(s)})
   for(const f of ['constant.lua','utility.lua'])if(!lib.loadScript(h,f,lua(f)))throw Error(f)
   for(const p of [0,1]){
    function add(code,location=1,sequence=0,position=8){lib.duelNewCard(h,{team:p,duelist:0,controller:p,code,location,sequence,position})}
    add(511600372+world,8,5,1)
    const choice=choices[p^first]
-   const d=choice?shuffled(choice):deck(p^first,fixed)
+   const d=options.setup?.decks[p^first]??(choice?shuffled(choice):deck(p^first,fixed))
+   if(this.recording)this.recording.decks[p^first]={main:[...d.main],extra:[...d.extra]}
    d.main.forEach(id=>add(id));d.extra.forEach(id=>add(id,64))
   }
   lib.startDuel(h);this.step()
+  if(this.recording)this.recording.initial=stateHash(this)
  }
  destroy(){if(this.h)lib.destroyDuel(this.h);this.h=null}
  answer(seat,i){
@@ -143,7 +191,8 @@ export class Duel{
   let a
   if(Array.isArray(i)&&multi){
    if(i.length<multi.min||i.length>multi.max||new Set(i).size!==i.length||!i.every(x=>Number.isInteger(x)&&x>=0&&x<multi.count))return false
-   a={...rows[0].data,indicies:i}
+   if(!validSum(multi,i))return false
+   a={...rows[0].data,indicies:multi.sum?[...multi.required.map(()=>0),...i]:i}
   }else if(Number.isInteger(i)&&(!multi||i>=multi.count))a=rows[i]?.data
   if(!a)return false
   if(this.prompt.kind==='SELECT_IDLECMD'){
@@ -152,6 +201,10 @@ export class Duel{
   }
   lib.duelSetResponse(this.h,a);this.step()
   if(!['SELECT_UNSELECT_CARD','SELECT_CARD','SELECT_PLACE','SELECT_POSITION'].includes(this.prompt?.kind))this.summoning=false
+  if(this.recording){
+   this.recording.steps.push({seat,index:structuredClone(i),state:stateHash(this)})
+   this.recording.winner=this.winner??null
+  }
   return true
  }
  step(){
