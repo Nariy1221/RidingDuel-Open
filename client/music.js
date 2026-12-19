@@ -9,11 +9,14 @@ function player(owner){
   let enabled=true, started=false, list=[], index=0, failed=0, token=0
   try{enabled=owner.localStorage.getItem('music')!=='off'}catch{}
   const refresh=()=>owner.dispatchEvent(new owner.Event('musicchange'))
+  let timer
   function play(){
     if(!enabled || !started || !list.length)return
     const id=++token
     if(audio.getAttribute('src')!==list[index])audio.src=list[index]
-    audio.play().catch(error=>{
+    owner.clearTimeout(timer)
+    timer=owner.setTimeout(()=>{if(id===token)skip()},10000)
+    audio.play().then(()=>{if(id===token)owner.clearTimeout(timer)}).catch(error=>{
       if(id!==token)return
       if(error.name==='NotAllowedError')return stop()
       skip()
@@ -21,6 +24,7 @@ function player(owner){
   }
   function stop(){
     ++token
+    owner.clearTimeout(timer)
     enabled=false
     audio.pause()
     refresh()
@@ -38,8 +42,9 @@ function player(owner){
   }
   // Before playback starts, play() rejects on failure. Handle mid-stream errors separately.
   audio.onerror=()=>{if(enabled && audio.currentTime>0)skip()}
-  owner.fetch('/music.json').then(r=>r.json()).then(data=>{
-    list=data
+  owner.fetch('/music.json',{signal:AbortSignal.timeout(5000)}).then(r=>r.json()).then(data=>{
+    if(!Array.isArray(data))return
+    list=data.filter(src=>typeof src==='string'&&src.startsWith('/music/'))
     refresh()
     play()
   }).catch(()=>{})

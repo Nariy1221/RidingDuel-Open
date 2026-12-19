@@ -95,7 +95,7 @@ export function preload(ctx,key){
    const t=i/ctx.sampleRate,u=start?t%.55:t
    v[i]=.18*Math.sin(2*Math.PI*(start?(t>1.65?880:440):hz)*u)*Math.exp(-u*22)
   }
-  const sound=PACK_SOUNDS.includes(key)?fetch('/assets/'+key+'.wav').then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b)).then(b=>balanceIntro(key,b)).catch(()=>buf):Promise.resolve(buf)
+  const sound=PACK_SOUNDS.includes(key)?fetch('/assets/'+key+'.wav',{signal:AbortSignal.timeout(4000)}).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b)).then(b=>balanceIntro(key,b)).catch(()=>buf):Promise.resolve(buf)
   buffers.set(key,sound)
  }
  return buffers.get(key)
@@ -120,7 +120,25 @@ export async function playBump(ctx,key){
  }catch{buffers.delete(key)}
  finally{if(version===generation)loadingBump=false}
 }
+// Draw speech follows the rider, independent of the dialogue queue.
+let drawSource=null
+export async function playDraw(ctx,key,lead,valid){
+ const version=generation,start=ctx.currentTime+lead
+ try{
+  const buffer=await preload(ctx,key)
+  const late=Math.max(0,ctx.currentTime-start)
+  if(version!==generation||!valid()||late>=buffer.duration||late>.12)return
+  if(drawSource)drawSource.stop()
+  if(optionalSource){optionalSource.stop();optionalSource=null}
+  const source=drawSource=ctx.createBufferSource(),gain=ctx.createGain()
+  source.buffer=buffer;gain.gain.value=.76
+  source.connect(gain);gain.connect(ctx.destination)
+  source.onended=()=>{if(drawSource===source)drawSource=null;source.disconnect();gain.disconnect()}
+  source.start(Math.max(ctx.currentTime,start),late)
+ }catch{buffers.delete(key)}
+}
 export function silence(){
+ if(drawSource){drawSource.stop();drawSource=null}
  loadingBump=false
  if(bump){bump.stop();bump=null}
  generation++;pending=0;optionalSource=null
@@ -128,7 +146,7 @@ export function silence(){
  current=null
  queue=Promise.resolve()
 }
-export function callout(ctx,key,optional=false,onStart,volume=1){
+export function callout(ctx,key,optional=false,onStart,volume=1,valid){
  if(!ctx||!key)return
  if(optional&&pending)return
  if(!optional&&optionalSource){optionalSource.stop();optionalSource=null}
@@ -137,7 +155,7 @@ export function callout(ctx,key,optional=false,onStart,volume=1){
  const clip=preload(ctx,key).catch(()=>{buffers.delete(key);return null})
  queue=queue.then(async()=>{
   const buffer=await clip
-  if(!buffer||version!==generation||optional&&pending>1)return
+  if(!buffer||version!==generation||optional&&pending>1||valid&&!valid())return
   const source=current=ctx.createBufferSource()
   if(optional)optionalSource=source
   source.buffer=buffer

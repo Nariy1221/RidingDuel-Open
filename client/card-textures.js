@@ -15,7 +15,10 @@ function fetchPrint(key){
    const im=new Image()
    im.src=url
    try{
-    await im.decode()
+    let timer
+    try{
+     await Promise.race([im.decode(),new Promise((_,reject)=>{timer=setTimeout(()=>{im.removeAttribute('src');reject(Error('图片超时'))},4000)})])
+    }finally{clearTimeout(timer)}
     if(im.naturalWidth<32||im.naturalHeight<=im.naturalWidth)continue
     ready.set(key,im)
     break
