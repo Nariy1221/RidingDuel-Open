@@ -28,7 +28,7 @@ export function loadout(seat,solo){
      const url=new URL(location.href)
      url.searchParams.set('seat',p)
      url.searchParams.set('world',world)
-     location.replace(url)
+     window.stageCurtain.switchTo(url)
     }
     buttons.push(b);box.append(b)
    }

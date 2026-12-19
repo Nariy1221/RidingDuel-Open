@@ -1,4 +1,4 @@
-import {zones,zoneNames,category,section,blank,problems,saved,storeKey,parseYdk,serialize} from './deck-format.mjs'
+import {zones,zoneNames,category,section,blank,problems,library,writeLibrary,parseLibrary,storeKey,parseYdk,serialize} from './deck-format.mjs'
 const $=id=>document.getElementById(id)
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
 function btn(label,action,off=false){const b=el('button',label);b.onclick=action;b.disabled=off;return b}
@@ -98,10 +98,11 @@ function modify(id,z,delta){
  checkpoint();if(delta>0)a.push(id);else a.splice(a.lastIndexOf(id),1)
  focus=id;render()
 }
+let state=library()
 function options(){
  const sel=$('library');sel.replaceChildren()
  if(!current)sel.add(new Option('未保存牌组',''))
- for(const x of [...presets,...saved()])sel.add(new Option(x.name,x.id))
+ for(const x of [...presets,...state.list])sel.add(new Option(x.name,x.id))
  sel.value=current
 }
 function load(d){
@@ -111,18 +112,20 @@ function load(d){
 }
 const discard=()=>!dirty||confirm('放弃尚未保存的修改？')
 $('library').onchange=e=>{
- const x=[...presets,...saved()].find(d=>d.id===e.target.value)
+ const x=[...presets,...state.list].find(d=>d.id===e.target.value)
  if(x&&discard())load(x);else options()
 }
 $('deckName').oninput=()=>dirty=true
 $('undo').onclick=()=>{deck=history.pop();render()}
 $('clear').onclick=()=>{if(confirm('清空所有分区？可以撤销。')){checkpoint();deck=blank();render()}}
 $('new').onclick=()=>{if(discard())load({...blank(),name:'我的牌组'})}
-function persist(list){try{localStorage.setItem(storeKey,JSON.stringify(list));return true}catch{note('无法写入浏览器，请先导出 YDK');return false}}
+function persist(list){
+ try{state=writeLibrary(state,list);return true}catch(e){note(e.message);return false}
+}
 function save(copy=false){
  const errors=problems(deck,db)
  if(errors.length){note('无法保存 · '+errors[0]);return}
- const list=saved(),id=current&&!copy&&!preset()?current:crypto.randomUUID()
+ const list=state.list,id=current&&!copy&&!preset()?current:crypto.randomUUID()
  let name=$('deckName').value.trim()||'我的牌组',n=2,base=name
  const taken=v=>[...presets,...list].some(x=>x.id!==id&&x.name===v)
  while(taken(name))name=base+' ('+(n++)+')'
@@ -131,7 +134,7 @@ function save(copy=false){
  load(d);note('已保存到此浏览器');return id
 }
 $('save').onclick=()=>save();$('copy').onclick=()=>save(true)
-$('delete').onclick=()=>{if(confirm('删除当前存档？')&&persist(saved().filter(x=>x.id!==current)))load(presets[2])}
+$('delete').onclick=()=>{if(confirm('删除当前存档？')&&persist(state.list.filter(x=>x.id!==current)))load(presets[2])}
 $('play').onclick=e=>{
  e.preventDefault()
  const id=dirty||!current?save():current
@@ -157,5 +160,33 @@ $('export').onclick=()=>{
  a.download=($('deckName').value.trim()||'deck').replace(/[\\/:*?"<>|]/g,'_')+'.ydk'
  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
-window.addEventListener('storage',e=>{if(e.key===storeKey)options()})
+window.addEventListener('storage',e=>{if(!e.key||e.key===storeKey)note('其他页面已修改存档，请先导出 YDK 再刷新')})
 load(presets[4]||presets[2]);search()
+if(state.error)note('存档异常或不可读，已保护原数据，请先备份')
+$('backup').onclick=()=>{
+ try{
+  const raw=localStorage.getItem(storeKey)??'[]'
+  const a=el('a')
+  a.href=URL.createObjectURL(new Blob([raw],{type:'application/json'}))
+  a.download='riding-decks-v1.json'
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
+ }catch{note('存档不可读取，请导出当前 YDK')}
+}
+$('restore').onclick=()=>$('archive').click()
+$('archive').onchange=async e=>{
+ const file=e.target.files[0];e.target.value=''
+ if(!file)return
+ try{
+  if(file.size>10485760)throw Error('文件过大')
+  const list=parseLibrary(await file.text())
+  if(!list.length)throw Error('备份为空')
+  const names=new Set([...presets,...state.list].map(d=>d.name))
+  const added=list.map(d=>{
+   let name=d.name,i=2
+   while(names.has(name))name=d.name+' ('+(i++)+')'
+   names.add(name)
+   return {...d,id:crypto.randomUUID(),name}
+  })
+  if(persist([...state.list,...added])){options();note('已新增 '+added.length+' 副牌组，原牌组未修改')}
+ }catch(err){note('导入失败 · '+err.message)}
+}

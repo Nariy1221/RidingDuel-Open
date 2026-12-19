@@ -47,6 +47,31 @@ export function problems(d,db){
  return [...new Set(issues)]
 }
 export const storeKey='riding-decks-v1'
-export function saved(){
- try{return JSON.parse(localStorage.getItem(storeKey)||'[]').filter(d=>d?.id&&d?.name&&zones.every(z=>Array.isArray(d[z])))}catch{return []}
+export function parseLibrary(raw){
+ const list=JSON.parse(raw??'[]'),ids=new Set()
+ if(!Array.isArray(list))throw Error('存档不是牌组列表')
+ return list.map(item=>{
+  const d={side:[],...item}
+  if(typeof d.id!=='string'||!d.id||ids.has(d.id)||typeof d.name!=='string'||!d.name||
+    !zones.every(z=>Array.isArray(d[z])&&d[z].length<=200&&d[z].every(n=>Number.isSafeInteger(n)&&n>0)))
+   throw Error('存档含异常牌组')
+  ids.add(d.id)
+  return d
+ })
+}
+export function library(){
+ try{
+  const raw=localStorage.getItem(storeKey)
+  return {raw,list:parseLibrary(raw)}
+ }catch{return {list:[],error:true}}
+}
+export function saved(){return library().list}
+export function writeLibrary(previous,list){
+ const state=library()
+ if(state.error||previous.error)throw Error('存档异常或不可读，已保护原数据，请先导出备份或 YDK')
+ if(previous.raw!==state.raw)throw Error('存档已在其他页面变更，请先导出 YDK 再刷新')
+ const raw=JSON.stringify(list)
+ parseLibrary(raw)
+ try{localStorage.setItem(storeKey,raw)}catch{throw Error('无法写入浏览器，请先导出 YDK')}
+ return {raw,list}
 }
