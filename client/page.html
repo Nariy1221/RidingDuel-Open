@@ -1,7 +1,7 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>逐光环道 · 双车对决</title>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="preload" href="/client.js" as="script"><link rel="icon" href="data:,"><title>逐光环道 · 双车对决</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#030813;color:#effaff;font:21px "Microsoft YaHei",sans-serif;user-select:none;overflow:hidden}
-#app{width:1600px;height:900px;position:absolute;top:50%;left:50%;transform-origin:0 0;overflow:hidden;background:linear-gradient(#201646,#914887 22%,#ff9c7e 37%,#ffe6ae 47%,#1c2547 57%)}
+#app{width:1600px;height:900px;position:absolute;top:50%;left:50%;transform-origin:0 0;transform:scale(var(--stage-scale,1)) translate(-50%,-50%);overflow:hidden;background:linear-gradient(#201646,#914887 22%,#ff9c7e 37%,#ffe6ae 47%,#1c2547 57%)}
 #world,#wind,#shade{position:absolute;inset:0;pointer-events:none}#shade{background:linear-gradient(#060b23cb,transparent 20%,transparent 63%,#020b1aff 100%);box-shadow:inset 0 0 110px #0809246b}
 button{cursor:pointer;border:1px solid #8aa3c355;background:#0b192ff0;color:#eefaff;border-radius:6px;font:inherit;padding:10px 18px;touch-action:manipulation}
 button:hover,button.on{border-color:#7df6ff;color:#74fbff;background:#124460}button:disabled{cursor:default;opacity:.5}
@@ -72,7 +72,17 @@ article{max-height:825px;overflow:auto}
 #msg{max-width:900px;text-align:center;font-size:20px}
 #foe{font-size:16px}
 </style>
-<div id="app">
+<script>
+// Fit before the stage is parsed, even while the game bundle is downloading.
+{
+ document.documentElement.dataset.seat=new URLSearchParams(location.search).get("seat")==="1"?1:0
+ const fit=()=>document.documentElement.style.setProperty('--stage-scale',Math.min(innerWidth/1600,innerHeight/900))
+ fit()
+ window.addEventListener('resize',fit)
+}
+</script>
+<!--curtain-->
+<div id="app" inert>
 <canvas id="world"></canvas><canvas id="wind" width="1600" height="900"></canvas><div id="shade"></div><div id="impact"></div>
 <header><div id="p0" class="player" style="--c:#72f4ff"></div><div id="center"><div id="round"></div><div id="phase"></div></div><div id="p1" class="player r" style="--c:#ffab73"></div></header>
 <div id="msg"></div><div id="tools"><button id="settingsOpen" aria-haspopup="dialog">⚙ 设置</button><button id="help">规则</button><button id="reset">重开</button></div>
@@ -83,10 +93,13 @@ article{max-height:825px;overflow:auto}
 <option value="high">高清 · 900p</option><option value="fullhd">全高清 · 1080p</option>
 <option value="ultra">超清 · 1440p</option><option value="max">4K · 2160p</option>
 </select></label>
+<label class="graphics">赛道<select id="track" aria-label="赛道"></select></label>
+<div class="pref" hidden>自定义路线<button type="button" id="exportTrack">导出</button><button id="importTrack" type="button">导入 JSON</button></div>
 <div class="pref">快捷出牌<button id="quick" role="switch"></button></div>
 <div class="pref">语音与音效<button id="sound" role="switch"></button></div>
 <div class="pref">背景音乐<small id="noMusic">未找到 MP3</small><button id="music" role="switch" hidden>开</button></div>
 <label class="musicLevel" hidden>音乐音量<input type="range" id="musicVolume" aria-label="背景音乐音量" min="0" max="100" value="30"><output for="musicVolume">30%</output></label>
+<div class="pref">本机诊断<small>最近 400 条，不含手牌</small><button id="diagnostics">导出记录</button></div>
 <footer>调整即时生效，打开设置时对局仍在进行。</footer>
 </dialog>
 <div id="field" hidden></div><div id="foe"></div>
@@ -94,4 +107,4 @@ article{max-height:825px;overflow:auto}
 <div id="controls"><div id="info"></div><div id="hand"></div><div id="ops"></div></div><div id="slots"></div>
 <div id="start"><button id="w1">高速世界 Ⅰ<small>每次受伤每满 1000 点 −1 SPC</small></button><button id="w2">高速世界 Ⅱ<small>保留 SPC · 4 烧血 / 7 抽卡 / 10 破坏</small></button><button id="go" class="main" disabled>连接中…</button></div>
 <div id="race" hidden><div id="raceInfo"></div><div id="pedals"><button data-key="KeyA">←　A</button><button data-key="KeyW">加速　W</button><button data-key="KeyS">减速　S</button><button data-key="KeyD">D　→</button></div></div>
-<div id="modal" hidden><article id="panel"></article></div></div><script>/*bundle*/</script></html>
+<div id="modal" hidden><article id="panel"></article></div></div><script>window.stageCurtain.start()</script></html>

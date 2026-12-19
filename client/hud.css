@@ -157,7 +157,7 @@ header .player.r{flex-direction:row}
 #actionNote span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 #large,#hand,#speedbox{will-change:transform}
 
-#tools.lobby button:not(#settingsOpen),#settings [hidden]{display:none}
+#tools.lobby button:not(#settingsOpen):not(#retryRender),#settings [hidden]{display:none}
 #settings .musicLevel:not([hidden]){display:flex;align-items:center;gap:7px;padding:0 10px;background:#0e2030d9;color:var(--ice);font:16px Arial}
 #settings .musicLevel output{width:42px;text-align:right;font-variant-numeric:tabular-nums}
 #musicVolume{width:110px;cursor:pointer;accent-color:var(--ice)}
@@ -188,5 +188,7 @@ header .player.r{flex-direction:row}
 #app #settings button[role=switch]{min-width:66px;background:#385065;color:white}
 #app #settings button[aria-checked=true]{color:#062328;background:var(--ice)}
 #app #settings button:hover{filter:brightness(1.15);outline:1px solid white}
-#settings #quality{padding:7px 10px;background:#203d53;border-radius:5px}
+#settings #quality,#settings #track{padding:7px 10px;background:#203d53;border-radius:5px;color:#eefaff;border:none;font:inherit;cursor:pointer;color-scheme:dark}
+#settings #track:focus-visible{outline:2px solid var(--ice)}
 #settings #musicVolume{width:0;flex:1;min-width:0}
+#app .pref[hidden]{display:none}

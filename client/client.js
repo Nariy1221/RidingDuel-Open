@@ -1,40 +1,44 @@
+import {validSum} from '../engine/material-sum.mjs'
+import {diagnostics,guardedFrames} from './diagnostics.js'
+import {roomConnection} from './room-connection.js'
+import {createPresentation} from './presentation.js'
 import {loadout} from './loadout.js'
 import {loadCards,fillLater,decodedPrint,printedCard,frameFallback} from './card-textures.js'
 import {graveUI} from './grave.js'
 import {timeline,closingLabel,collisionVoice} from '../racing/motion.mjs'
-import {prepareReadout,preload,announce,display,callout,playBump,silence} from './hud.js'
+import {prepareReadout,preload,announce,display,callout,playDraw,playBump,silence} from './hud.js'
 import {loadModel} from '../effects/monster.js'
 import {interaction} from './interaction.js'
-import {prepared,meter,fieldAnchor,pickField,road,showCards} from '../racing/road.js'
+import {prepared,meter,fieldAnchor,pickField,road,showCards,setTrack} from '../racing/road.js'
+import {trackPicker} from './track-picker.js'
 import {strike} from '../effects/strike.js'
 import {deck} from '../engine/field.mjs'
 import images from './portraits.json'
 import {art} from './cockpit-art.js'
 const $=id=>document.getElementById(id),seat=+document.documentElement.dataset.seat,other=1-seat
 const solo=new URLSearchParams(location.search).has('solo')
-let quick=localStorage.ridingQuick!=='off',materials=null
+let quick=true
+try{quick=localStorage.ridingQuick!=='off'}catch{}
 const names=PACK_NAMES,split=parent!==window
 const kits=loadout(seat,solo)
 const pics=images.map(src=>{const im=new Image();im.src=src;return im})
 import {baseCodes} from '../engine/model-cards.mjs'
 const codes=[...baseCodes,0,54343893,100100023,14315573,76103675]
-let db={},models={},ws,msg,game,selected=-1,multi=new Set(),busy=false,fold=false,manual=false,enabled=!split||seat===0,audio,seq=-1
-const keys=new Set(),lobby='本地双人 · 先到首弯者获得先攻'
+let db={},models={},msg,game,selected=-1,multi=new Set(),busy=false,fold=false,manual=false,enabled=!split||seat===0,audio,seq=-1
+const keys=new Set()
 const name=id=>db[id]?.name||'盖卡'
 const arr=f=>[0,1].map(f)
 function initial(){return {seat,phase:'ready',hits:[null,null],departures:new Map(),active:0,sp:[0,0],fields:arr(()=>Array(10).fill(null)),def:arr(()=>new Set()),buffs:arr(()=>Array(5).fill(0)),levels:[[],[]],values:[[],[]],models,action:-1,drawTime:-1,attackTime:0,x:-1.65,startX:seat?2.4:-2.4,foeX:seat?-2.4:2.4,steer:0,throttle:0,stun:0,race:{meters:0,enemyMeters:0,speed:0,enemySpeed:0,x:0}}}
 let s=initial()
-window.onresize=()=>$('app').style.transform='scale('+Math.min(innerWidth/1600,innerHeight/900)+') translate(-50%,-50%)'
-window.onresize()
 function btn(parent,label,fn,cl=''){
  const b=document.createElement('button');b.textContent=label;b.onclick=fn;b.className=cl;$(parent).append(b);return b
 }
 function say(text){$('msg').textContent=text}
-function voice(key,optional=false,onStart){
+function voice(key,optional=false,onStart,valid){
  if(!enabled||!key)return onStart?.(0)
  audio??=new AudioContext()
  if(audio.state==='suspended')audio.resume()
- callout(audio,key,optional,onStart)
+ callout(audio,key,optional,onStart,1,valid)
 }
 
 function tone(f=550){
@@ -95,56 +99,70 @@ function setDB(data,index){
  }
  deck[5]=['里侧守备',0,0,0];models[5]=5
 }
-function send(type,args={}){if(ws.readyState===1)ws.send(JSON.stringify({type,...args}))}
-function connect(){
- ws=new WebSocket('ws://'+location.host+(solo?'/?cpu='+other:''))
- const key=(solo?'solo-':'riding-')+seat
- ws.onopen=()=>send('join',{seat,token:sessionStorage.getItem(key)})
- let blocked=false
- ws.onmessage=e=>{
-  const a=JSON.parse(e.data)
-  if(a.type==='busy'){blocked=true;$('start').hidden=true;say('此座位已占用，请返回原窗口或从另一侧重开');return}
-  if(a.type==='welcome'){sessionStorage.setItem(key,a.token);if(solo&&new URLSearchParams(location.search).get('world')==='1')send('configure',{world:1});return}
-  if(a.type==='deckError'){say(a.error);return}
-  if(a.type==='pace'){stream.add(a,performance.now());if(a.pass&&!busy)voice(a.pass,true);return}
-  if(a.type==='race'){
-   if(a.stage==='count'&&settings.open)settings.close()
-   msg.stage=a.stage;track(a);if(a.stage==='race')stream.add(a,performance.now());s.phase=a.stage==='race'?'race':'ready'
-   $('app').dataset.phase=s.phase
-   s.countdown=a.stage==='count'?a.left/20:null
-   s.rev=a.stage==='count'&&a.left<=37?Math.min(1,(38-a.left)/9):0
-   say(a.stage==='race'?'首弯决胜 · 贴左侧弯心加速':a.left>68?'高速世界 Ⅱ 设置':a.left>14?'骑乘决斗！':'加速！')
-   if(a.stage==='count')$('raceInfo').textContent='起跑倒计时　'+Math.ceil(a.left/20)
-   return
-  }
-  if(a.stage==='count'&&msg?.stage!=='count')voice('start'+a.world)
-  const change=a.seq!==seq||(!game&&a.game)
-  if(!msg)$('go').disabled=false
-  msg=a;seq=a.seq
-  if(a.stage==='wait'){
-   grave.close();ui.update(null);ui.show();inspected=null;lastContact=0;s.rev=0;s.countdown=null;$('contact').hidden=$('actionNote').hidden=true
-   document.querySelectorAll('.summon-readout').forEach(el=>el.remove())
-   silence()
-   $('interval').hidden=true
-   if(msg.ready[seat]===false)window.clearDrive()
-   if(s.phase!=='ready'||game){s=initial();showCards(s,draw);game=null;manual=fold=false}
-   stream=timeline(seat);delete s.motion;delete s.bounce;track(a);busy=false;materials=null
-  }
-  if(a.stage==='error'){busy=false;game=null}
-  if(a.game&&change){
-   if(!game){track(a);s.x=s.race.x;s.finishFrame=true}
-   stream.add(a,performance.now())
-   if(a.game.prompt&&a.game.prompt.kind!=='SELECT_IDLECMD'&&settings.open)settings.close()
-   if(a.game.prompt||a.game.winner!=null){grave.close();$('modal').hidden=true}
-   const old=game;game=a.game;ui.update(game);inspected=null;selected=-1;multi.clear()
-   if(!game.events.some(e=>e.onSummon))updateAction(old,game)
-   else $('actionNote').hidden=true
-   if(game.prompt)fold=false
-   transmit();if(!old&&game.turn===1)say(names[game.first]+'率先过弯，获得先攻')
-   present(old,game,a.seq)
-  }else render()
+const diag=diagnostics(BUILD_INFO)
+const connection=roomConnection({
+ seat,solo,say,record:diag.record,track:()=>tracks.payload(),state:()=>msg,receive,
+ occupied:()=>{globalThis.stageCurtain?.hide();$('start').hidden=true},
+ offline:()=>{
+  msg.online[seat]=false
+  $('go').disabled=true
+  render()
  }
- ws.onclose=()=>{if(!blocked){say('本机连接中断，正在重连…');setTimeout(connect,1200)}}
+})
+const {send,connect}=connection
+function receive(a){
+ if(a.type==='deckError'){say(a.error);return}
+ if(a.type==='trackError'){say('赛道配置无效 · '+a.error);return}
+ if(a.type==='trackMismatch'){
+  if(a.roomTrack&&!tracks.apply(a.roomTrack,true))return
+  say(a.message||'当前赛道与房间锁定赛道不一致，请确认后再准备')
+  return
+ }
+ if(!tracks.room&&(a.type==='pace'||a.type==='race'))return
+ if(a.type==='pace'){stream.add(a,performance.now());if(a.pass&&!busy)voice(a.pass,true);return}
+ if(a.type==='race'){
+  if(a.stage==='count'&&settings.open)settings.close()
+  msg.stage=a.stage;track(a);if(a.stage==='race')stream.add(a,performance.now());s.phase=a.stage==='race'?'race':'ready'
+  $('app').dataset.phase=s.phase
+  s.countdown=a.stage==='count'?a.left/20:null
+  s.rev=a.stage==='count'&&a.left<=37?Math.min(1,(38-a.left)/9):0
+  const raceHint=a.sprint?.hint||tracks.room?.sprint?.hint||'全速冲刺 · 率先过线者先攻'
+  say(a.stage==='race'?raceHint:a.left>68?'高速世界 Ⅱ 设置':a.left>14?'骑乘决斗！':'加速！')
+  if(a.stage==='count')$('raceInfo').textContent='起跑倒计时　'+Math.ceil(a.left/20)
+  return
+ }
+ if(a.stage==='count'&&msg?.stage!=='count')voice('start'+a.world)
+ if(a.track&&!tracks.apply(a.track,false))return
+ tracks.update(a.stage)
+ const change=a.seq!==seq||(!game&&a.game)
+ if(!msg||!msg.online[seat])$('go').disabled=!a.online[seat]
+ connection.sync(a,change)
+ msg=a;seq=a.seq
+ if(a.stage==='wait'){
+  handFaces.length=0;selected=-1;multi.clear()
+  $('hand').replaceChildren();$('ops').replaceChildren();$('info').replaceChildren()
+  delete $('ops').prompt
+  grave.close();ui.update(null);inspected=null;lastContact=0;s.rev=0;s.countdown=null;$('contact').hidden=$('actionNote').hidden=true
+  document.querySelectorAll('.summon-readout').forEach(el=>el.remove())
+  silence()
+  $('interval').hidden=true
+  if(msg.ready[seat]===false)window.clearDrive()
+  if(s.phase!=='ready'||game){s=initial();showCards(s,draw);game=null;manual=fold=false}
+  stream=timeline(seat);delete s.motion;delete s.bounce;track(a);busy=false;presentation.reset()
+ }
+ if(a.stage==='error'){busy=false;presentation.reset();game=null}
+ if(a.game&&change){
+  if(!game){track(a);s.x=s.race.x;s.finishFrame=true}
+  stream.add(a,performance.now())
+  if(a.game.prompt&&a.game.prompt.kind!=='SELECT_IDLECMD'&&settings.open)settings.close()
+  if(a.game.prompt||a.game.winner!=null){grave.close();$('modal').hidden=true}
+  const old=game;game=a.game;ui.update(game);inspected=null;selected=-1;multi.clear()
+  if(!game.events.some(e=>e.onSummon))updateAction(old,game)
+  else $('actionNote').hidden=true
+  if(game.prompt)fold=false
+  transmit();if(!old&&game.turn===1)say(names[game.first]+'率先过线，获得先攻')
+  presentation.present(s,old,game,a.seq).catch(()=>showRecovery())
+ }else render()
 }
 $('speedbox').insertAdjacentHTML('afterbegin','<div id="interval" hidden></div>')
 $('app').insertAdjacentHTML('beforeend','<div id="contact" hidden></div><div id="actionNote" hidden></div>')
@@ -202,7 +220,10 @@ function sampleMotion(frameTime){
  const side=Math.abs(b.gap)<.45?'并行':b.gap>0?'领先':'追赶'
  const distance=side+'　'+Math.abs(b.gap).toFixed(1)+' m'
  if(s.phase==='race'){
-  const info='距首弯 '+Math.max(0,Math.ceil(230-b.meters))+' m　·　'+distance
+  const sprint=tracks.room?.sprint
+  if(!sprint)return
+  const remaining=Math.max(0,Math.ceil(sprint.gateMeters-b.meters))
+  const info='距先攻线 '+remaining+' m　·　'+distance
   if($('raceInfo').textContent!==info)$('raceInfo').textContent=info
   return
  }
@@ -240,126 +261,50 @@ function board(g){
  }
  showCards(s,draw)
 }
-const wait=ms=>new Promise(r=>setTimeout(r,ms))
-async function present(old,g,version){
- busy=true;s.phase='plan';render()
- let duration=0
- const valid=()=>seq===version
- // Only a revealed monster can delay the entrance. Never fetch hidden opponents.
- const visible=g.sides.flatMap(row=>row.field.slice(0,5).filter(c=>c?.position&5).map(c=>c.code))
- const needed=visible.map(ensureModel).filter(Boolean)
- for(const code of g.sides[seat].hand)ensureModel(code)
- if(needed.length)await Promise.all(needed)
- if(!valid())return
- const lines=g.lines
- for(const [j,e] of g.events.entries()){
-  if(!valid())return
-  const p=e.p^seat,i=e.i
-  if(e.onSummon)continue
-  voice(lines?.events[j])
-  if(e.kind==='phase'){
-   const battle=e.phase===8
-   say(names[e.p]+(battle?' · 战斗阶段':' · 回合结束'))
-   await wait(battle?1000:1160)
-   if(!valid())return
+const presentation=createPresentation({
+ seat,names,current:(g,version)=>seq===version&&game===g,
+ assets:{loadCards,ensureModel,name,codes,draw,level:code=>db[code]?.level,
+  strike:(id,blocked)=>strike(models[id],blocked)},
+ sound:{
+  voice,tone,
+  prepare(cue,create=false){
+   if(!enabled)return
+   if(create)audio??=new AudioContext()
+   if(audio)preload(audio,cue).catch(()=>{})
+  },
+  draw(cue,lead,valid){
+   if(!enabled)return
+   audio??=new AudioContext()
+   playDraw(audio,cue,lead,valid)
   }
-  if(e.kind==='draw'){s.active=p;s.drawOwner=p;s.drawId=(s.drawId||0)+1;s.drawTime=0;tone();await wait(690)}
-  if(e.kind==='reveal'){say('公开手牌 · '+e.codes.map(name).join(' / '));await wait(1350)}
-  if(e.kind==='declare'){
-   say(names[e.p]+' 宣言攻击')
-  }
-  if(e.kind==='chain'){
-   await loadCards([e.code])
-   if(!valid())return
-   info(e.code)
-   say(names[e.p]+' 发动 '+name(e.code));tone(800)
-   if(e.zone===8&&i<10&&s.fields[p][i]===8){
-    s.flip={p,i,age:0,face:codes.indexOf(e.code),draw}
-    await wait(1200)
-   }else if(e.zone===8&&i<10){
-    s.cast={p,i,age:0,id:codes.indexOf(e.code),spell:true}
-    showCards(s,draw);await wait(1280)
-    }else{
-    const cue=lines?.events[j]
-    const ms={JAKfx1:1770,YOUfx1:875,YOUfx2:1290,YOUfx3:780}
-    await wait(ms[cue]??650)
-   }
-  }
-  if(e.kind==='strike'||e.kind==='block'){
-   const id=s.fields[p][i]
-   if(id!=null){
-
-    s.strike=strike(models[id],e.kind==='block');s.action=p*10+i;s.attackTime=0;s.target=e.j<0?-1:(1-p)*10+e.j
-    say(name(codes[id])+(e.kind==='block'?' · 攻击被无效':e.j<0?' · 直接攻击':' · 攻击'))
-    tone(275);await wait(s.strike.impact*1000)
-    if(!valid())return
-    s.attackTime=Math.max(s.attackTime,s.strike.impact);s.strike.hit=true;duration=900
-   }
-  }
-  if(e.kind==='damage'){
-   const kind=e.hit,n=e.n,force=({direct:1,battle:.59,effect:.36})[kind]*(.52+.55*Math.min(1,n/3000))
-   s.hits[p]={amount:n,age:0,kind,force,side:p?1:-1};if(!p)s.stun=1.35
+ },
+ view:{
+  say,info,announce,showCards:scene=>showCards(scene,draw),
+  lock(value){
+   busy=value
+   diag.record(value?'presentation-start':'presentation-end',seq)
+   render()
+  },
+  failed(error){
+   diag.record('presentation-error',seq)
+   console.error('演出中断',error)
+   say('演出已中断，请核对场面。若无法操作请点重开')
+  },
+  commit(g){board(g);header()},
+  trigger(code,old,g){ui.show(code);updateAction(old,g)},
+  hit(p,owner,side){
    const b=$('impact');b.style.setProperty('--hit',p?'#77eeff99':'#ff5d5599');b.className='';void b.offsetWidth;b.className='hit'
-   tone(125);duration=1450
-  }
-  if(e.kind==='leave'){
-   s.departures.set(10*p+i,e.why)
-   if(e.why==='material'&&g.summoning&&!materials)materials=old
+   display($('p'+p),names[owner]+(p?(solo?' · 电脑':' · 对方'):' · 我方'),side)
   }
  }
- if(!valid())return
- if(lines?.tuning){
-  const ms=await new Promise(resolve=>voice(lines.tuning,false,resolve))
-  if(ms>1490)await wait(ms-1490)
-  if(!valid())return
- }
- if(materials&&g.summoning){
-  busy=false;render();return
- }
- if(materials){old=materials;materials=null}
- s.cast=null;s.flip=null
- if(old)for(let p=0;p<2;p++){
-  const row=g.sides[p^seat]
-  row.field.forEach((c,i)=>{
-   const was=old.sides[p^seat].field[i]
-   if(c&&(!was||was.code!==c.code&&s.departures.has(10*p+i))){
-    const sync=i<5&&g.events.some(e=>e.kind==='arrival'&&e.extra&&e.p===(p^seat)&&e.i===i)
-    const cue=lines?.field[p^seat][i]
-    if(sync&&cue){
-     if(enabled&&audio)preload(audio,cue).catch(()=>{})
-     setTimeout(()=>{if(valid())voice(cue)},1490)
-    }else voice(cue)
-    if(i<5&&(c.position&5)){
-     announce(c,name(c.code),c.level??db[c.code]?.level,sync?1490:510,sync?1780:1460)
-    }
-    s.cast={p,i,age:0,id:i>=5?8:codes.indexOf(c.code),sync}
-    duration=Math.max(duration,sync?3300:i>=5?1150:2010)
-    say(names[p^seat]+(i>=5?' 盖放卡片':sync?' 同调召唤 '+name(c.code):c.position&5?' 召唤 '+name(c.code):' 里侧守备'))
-   }else if(was&&(!c||c.position!==was.position)){
-    const reveal=i<5&&c&&(c.position&5)
-    if(reveal)announce(c,name(c.code),c.level??db[c.code]?.level,0,1230,was)
-    duration=Math.max(duration,reveal?1250:900)
-   }
-  })
- }
- board(g);header()
- for(const key of lines?.finale??[])voice(key)
- if(duration)await wait(duration)
- if(!valid())return
- const triggered=g.events.find(e=>e.onSummon)
- if(triggered){
-  ui.show(triggered.code)
-  updateAction(old,g)
- }
- s.cast=null;s.action=-1;s.drawTime=-1;busy=false;render()
-}
+})
 function header(){
  for(let p=0;p<2;p++){
   const a=seat^p,d=game?.sides[a]
   display($('p'+p),names[a]+(p?(solo?' · 电脑':' · 对方'):' · 我方'),d)
  }
  $('round').textContent='高速世界 '+(msg.world===2?'Ⅱ':'Ⅰ')+'　/　'+(game?'TURN '+game.turn:solo?'CPU':'LOCAL 02')
- $('phase').textContent=game?names[game.active]+' · '+({1:'抽牌',2:'准备',4:'主要 Ⅰ',8:'战斗开始',16:'战斗',32:'伤害',64:'计算',128:'战斗结束',256:'主要 Ⅱ',512:'结束'}[game.phase]||'结算'):msg.stage==='wait'?'等待起跑':'首弯争夺'
+ $('phase').textContent=game?names[game.active]+' · '+({1:'抽牌',2:'准备',4:'主要 Ⅰ',8:'战斗开始',16:'战斗',32:'伤害',64:'计算',128:'战斗结束',256:'主要 Ⅱ',512:'结束'}[game.phase]||'结算'):msg.stage==='wait'?'等待起跑':'争夺先攻'
 }
 let inspected=null
 function focusCode(){
@@ -371,7 +316,7 @@ function info(code){
  $('info').innerHTML=d?'<b>'+d.name+'</b><br>'+(d.desc||'通常怪兽')+'<br><small>'+(d.type&1?'★ '+d.level+'　ATK '+d.attack+'　DEF '+d.defense:'')+'</small>':'<b>驾驶辅助</b><br>W 加速 · S 刹车 · A / D 转向<br>松开自动驾驶 · 空格收起手牌'
 }
 const ui=interaction({seat,names,card:preview,lookup:code=>db[code],clear:()=>{inspected=null},pick:pickField,fieldAnchor,inspect({p,i},event){
- if(!game||busy)return
+ if(!game||busy||connection.pending)return
  const c=game.sides[p^seat].field[i]
  if(!c)return
  if(fold){fold=false;render()}
@@ -385,21 +330,21 @@ const ui=interaction({seat,names,card:preview,lookup:code=>db[code],clear:()=>{i
   if(r.zone!==(i<5?4:8)||r.enemy!==!!p||r.slot!==i%5)return
   choices.push([r.label,()=>choose(q,j)])
  })
- if(choices.length&&q?.multi&&multi.size>=q.multi.min)choices.push(['确定选择',()=>answer([...multi])])
+ if(choices.length&&q?.multi&&validSum(q.multi,[...multi]))choices.push(['确定选择',()=>answer([...multi])])
  ui.menu({p,i},name(code),choices)
 }})
 function answer(index){
- if(busy||!game?.prompt)return
+ if(busy||connection.pending||!game?.prompt||!msg.online.every(Boolean))return
  grave.close();ui.hideMenu()
  window.clearDrive()
- busy=true;$('slots').hidden=$('controls').hidden=true
- send('answer',{seq,index})
+ if(!connection.submit(seq,index))return
+ $('slots').hidden=$('controls').hidden=true
 }
 function choose(q,i){
- if(q!==game?.prompt||busy)return
+ if(q!==game?.prompt||busy||connection.pending||!msg.online.every(Boolean))return
  if(!q.multi||i>=q.multi.count)return answer(i)
  if(multi.has(i))multi.delete(i);else if(multi.size<q.multi.max)multi.add(i)
- if(multi.size===q.multi.max)return answer([...multi])
+ if(multi.size===q.multi.max&&validSum(q.multi,[...multi]))return answer([...multi])
  render()
 }
 const handFaces=[]
@@ -413,19 +358,20 @@ function render(){
  const waitRoom=stage==='wait',q=game?.prompt
  $('app').dataset.phase=s.phase
  $('table').hidden=waitRoom||stage==='count'
- $('tools').hidden=stage==='count'
+ $('tools').hidden=stage==='count'&&!$('retryRender')
  $('tools').classList.toggle('lobby',waitRoom)
  $('start').hidden=!waitRoom;$('race').hidden=!['race','count'].includes(stage)
  $('reset').textContent=reset[seat]?'等待重开':reset[other]?'同意重开':'重开'
  $('auto').hidden=!game
  $('auto').textContent=manual?'手动驾驶 · 松开自动':fold?'展开手牌':'收起手牌 · 驾驶'
- $('controls').hidden=!game||fold||busy||stage!=='duel'||!online.every(Boolean)
+ $('controls').hidden=!game||fold||busy||connection.pending||stage!=='duel'||!online.every(Boolean)
  $('foe').replaceChildren()
  if(!busy)header()
  if(stage==='error'){say(msg.notice);return}
+ if(!online[seat]){say(connection.disconnectHint());return}
  if(waitRoom){
   header()
-  say(solo?'电脑已就绪 · 按住 W 加速，抢先通过首弯':!online[other]?'等待另一位骑手加入':ready[seat]?'已准备，等待对手':ready[other]?'对手已准备 · 点击准备起跑':lobby)
+  say(connection.lobbyHint(msg))
   for(const w of [1,2]){
    $('w'+w).className=w===world?'on':''
    $('w'+w).disabled=!!seat&&!solo
@@ -437,13 +383,14 @@ function render(){
   return
  }
  if(!online.every(Boolean)){say('对手掉线 · 等待重连，可点重开释放座位');return}
- if(busy)return
+ if(busy||connection.pending)return
  if(!game)return
  if(stage==='end'){say((game.winner===2?'平局':game.winner===seat?'决斗胜利':'决斗落败')+(solo?' · 点击重开再战':' · 双方点击重开再战'));return}
  const declare=game.events.find(e=>e.kind==='declare'&&e.p===seat)
  const auto=game.events.find(e=>e.onSummon)
  const tip=auto?name(auto.code)+' · 登场效果自动发动　':declare?names[declare.p]+' 攻击 '+(declare.j<0?'骑手':'怪兽区 '+(declare.j+1))+' · ':game.events.some(e=>e.kind==='chain'&&e.p===seat)?'连锁 · '+name(game.events.filter(e=>e.kind==='chain').at(-1).code)+'　':''
- say(tip+(q?q.kind==='SELECT_CHAIN'?'请选择响应卡片，或不发动':q.title:'等待'+names[game.actor]+'操作')+(fold?'　空格展开':''))
+ if(connection.rejected&&q)say('回答未确认，请重新选择 · '+q.title)
+ else say(tip+(q?q.kind==='SELECT_CHAIN'?'请选择响应卡片，或不发动':q.title:'等待'+names[game.actor]+'操作')+(fold?'　空格展开':''))
  const foe=game.sides[other]
  $('foe').innerHTML=foe.field.slice(0,5).map((c,i)=>c?'<div>'+(i+1)+'　'+name(c.code)+(c.code?' ★'+(c.level??db[c.code]?.level):'')+'　'+(!c.code?'里侧守备':c.position&12?'守 '+c.defense:'攻 '+c.attack)+'</div>':'').join('')
  const scroll=$('ops').prompt===q?$('ops').querySelector('.actionList')?.scrollTop:0
@@ -452,13 +399,13 @@ function render(){
  const hand=game.sides[seat].hand
  handFaces.length=hand.length
  const idle=q?.kind==='SELECT_IDLECMD'
- if(q?.kind==='SELECT_PLACE'){
+ if(!connection.rejected&&q?.kind==='SELECT_PLACE'){
   for(const n of [0,1,4,2,3]){
    const i=q.rows.findIndex(r=>r.place===n)
    if(i>=0)return answer(i)
   }
  }
- if(q&&quick){
+ if(q&&quick&&!connection.rejected){
   const ids=q.rows.map((_,i)=>i)
   if(q.kind==='SELECT_POSITION'){
    const i=q.rows.findIndex(r=>r.label==='表侧攻击')
@@ -513,8 +460,8 @@ function render(){
   else list.append(b)
  })
  if(q.multi){
-  const confirm=btn('ops','确认选择　'+multi.size+' / '+q.multi.max,()=>answer([...multi]),'main')
-  confirm.disabled=multi.size<q.multi.min
+  const confirm=btn('ops',q.multi.sum?'确认素材 · 已选 '+multi.size+' 张':'确认选择　'+multi.size+' / '+q.multi.max,()=>answer([...multi]),'main')
+  confirm.disabled=!validSum(q.multi,[...multi])
   bar.append(confirm)
  }
  if(list.childElementCount>4)list.classList.add('columns')
@@ -527,7 +474,7 @@ function panel(title,body){
  $('modal').hidden=false;$('panel').innerHTML='<h2>'+title+'</h2>'+body
  btn('panel','返回',()=>$('modal').hidden=true,'main')
 }
-$('help').onclick=()=>panel('本地双人 · 骑乘决斗','<p>单人可选场地，双人由左侧玩家选择场地，两人各点准备。倒计时后按住加速，首弯先到者先攻。双屏左侧用 WASD，右侧用方向键。随时按住 WASD 或方向键接管，松开自动驾驶。首弯后，SPC、过弯线路、油门和受击会改变车距。追近后可借尾流超车，顺位不改变回合。<br><br>快捷模式　点手牌，在牌旁选择召唤、盖放或发动。有多种操作时点选其一。点场上怪兽或盖卡即可操作。默认表侧攻击，自动选格，盖怪请点盖怪。切到逐步出牌可选表示形式。玩家可放弃复活。点同调，唯一素材自动确认，有多组时自行选。先攻可以再盖放攻击无力化。<br><br>从第二回合起，双方每个准备阶段各 +1 SPC，上限 12。普通魔法发动者受到 2000 伤害。Ⅰ每次受伤每满千扣 1 点。Ⅱ支付 4 展示全部高速魔法，每张造成 800 伤害，7 抽 1 张，10 破坏 1 张。<br>双方各有 40 张测试预组。每局双方重新洗牌。双方点重开重新比赛。</p>')
+$('help').onclick=()=>panel('本地双人 · 骑乘决斗','<p>单人可选场地，双人由左侧玩家选择场地，两人各点准备。倒计时后按住加速，率先通过黑白格先攻线的一方先攻。双屏左侧用 WASD，右侧用方向键。随时按住 WASD 或方向键接管，松开自动驾驶。过线后，SPC、过弯线路、油门和受击会改变车距。追近后可借尾流超车，顺位不改变回合。<br><br>快捷模式　点手牌，在牌旁选择召唤、盖放或发动。有多种操作时点选其一。点场上怪兽或盖卡即可操作。默认表侧攻击，自动选格，盖怪请点盖怪。切到逐步出牌可选表示形式。玩家可放弃复活。点同调，唯一素材自动确认，有多组时自行选。先攻可以再盖放攻击无力化。<br><br>从第二回合起，双方每个准备阶段各 +1 SPC，上限 12。每次盖放或发动非高速魔法卡，操作者受到 2000 伤害。Ⅰ每次受伤每满千扣 1 点。Ⅱ支付 4 展示全部高速魔法，每张造成 800 伤害，7 抽 1 张，10 破坏 1 张。<br>双方各有 40 张测试预组。每局双方重新洗牌。双方点重开重新比赛。</p>')
 $('tools').insertAdjacentHTML('beforebegin','<div id="table"></div>')
 const settings=$('settings')
 function syncPreferences(){
@@ -538,7 +485,8 @@ function syncPreferences(){
   button.textContent=value?'开':'关'
  }
 }
-$('quick').onclick=()=>{quick=!quick;localStorage.ridingQuick=quick?'on':'off';syncPreferences()}
+$('quick').onclick=()=>{quick=!quick;try{localStorage.ridingQuick=quick?'on':'off'}catch{say('偏好仅本次生效')}syncPreferences()}
+const tracks=trackPicker({$,seat,solo,setTrack,send,say,getStage:()=>msg?.stage})
 $('settingsOpen').onclick=()=>{window.clearDrive();ui.hideMenu();settings.showModal()}
 $('settingsClose').onclick=()=>settings.close()
 settings.onclick=e=>{
@@ -555,10 +503,12 @@ btn('table','场况',()=>{
   return '<h3>'+names[p]+'</h3>'+['怪兽','魔陷'].map((t,k)=>'<div class="line">'+t+'　'+d.field.slice(k*5,k*5+5).map((c,i)=>(i+1)+' '+(c?(c.position&5?'':'盖·')+name(c.code)+(!k&&c.code&&(c.position&5)?' ★'+(c.level??db[c.code]?.level):''):'—')).join('　')+'</div>').join('')+'<div class="line">墓地　'+(d.grave.map(name).join(' / ')||'—')+'</div><small>额外 '+d.extra_size+'　'+d.extra.map(name).join(' / ')+'</small>'
  }).join(''))
 })
-const grave=graveUI({seat,card,choose,answer,get:()=>({game,db,busy,multi,online:msg?.online.every(Boolean)}),clear:()=>{ui.hideMenu();window.clearDrive()}})
+const grave=graveUI({seat,card,choose,answer,get:()=>({game,db,busy:busy||connection.pending,multi,online:msg?.online.every(Boolean)}),clear:()=>{ui.hideMenu();window.clearDrive()}})
 import {musicControl} from './music.js'
 const startMusic=musicControl($('music'))
 $('go').onclick=async()=>{
+ if(!msg?.online[seat]||msg.stage!=='wait')return
+ const request=msg
  if(!msg.ready[seat])startMusic()
  const world=msg.world
  if(enabled&&!msg.ready[seat]){
@@ -568,9 +518,9 @@ $('go').onclick=async()=>{
    for(const n of [1,2,3,4])preload(audio,'JAKBump'+n).catch(()=>{})
    await Promise.all([audio.resume(),preload(audio,'start'+world)])
   }catch{say('开场音频不可用，继续起跑')}
-  finally{$('go').disabled=false}
+  finally{if(request.online[seat]&&tracks.hash)$('go').disabled=false}
  }
- if(msg.stage==='wait'&&msg.world===world){try{send('ready',msg.ready[seat]?{}:kits.options())}catch(e){say(e.message)}}
+ if(request.online[seat]&&msg.stage==='wait'&&msg.world===world){try{send('ready',msg.ready[seat]?{}:{...kits.options(),trackHash:tracks.hash})}catch(e){say(e.message)}}
 }
 syncPreferences()
 $('reset').onclick=()=>{$('modal').hidden=true;send('reset')}
@@ -614,7 +564,16 @@ window.onkeydown=e=>{
 window.onkeyup=e=>split?parent.route(e.code,false):driveKey(e.code,false)
 window.onblur=()=>{if(!split)window.clearDrive()}
 let last=performance.now()
+function showRecovery(){
+ window.stageCurtain.hide()
+ const tools=$('tools')
+ tools.hidden=false
+ $('reset').hidden=false
+ say('画面异常，请导出诊断记录后重开或刷新页面')
+}
+let firstScene=true
 function tick(now){
+ diag.frame(now)
  meter.begin()
  s.frameSeconds=Math.max(0,(now-last)/1000);last=now
  const dt=Math.min(.12,s.frameSeconds)
@@ -635,9 +594,22 @@ function tick(now){
  const speed=String(road(dt,s))
  if($('speed').textContent!==speed)$('speed').textContent=speed
  s.finishFrame=false;ui.position()
+ if(msg&&firstScene){firstScene=false;window.stageCurtain.reveal()}
  meter.end(now)
- requestAnimationFrame(tick)
 }
 $('controls').hidden=$('race').hidden=true
 prepareReadout()
-say('连接本机房间…');Promise.all([loadCards(),fetch('/pool.json').then(r=>r.json()),prepared]).then(([,data])=>{setDB(data.catalog,data.models);kits.init(data);return loadCards(data.presets.flatMap(d=>[...d.main,...d.extra])).then(connect)}).catch(e=>say('卡池载入失败 · '+e.message));requestAnimationFrame(tick)
+say('连接本机房间…');Promise.all([loadCards(),fetch('/pool.json').then(r=>r.json()),prepared]).then(([,data])=>{setDB(data.catalog,data.models);kits.init(data);return loadCards(data.presets.flatMap(d=>[...d.main,...d.extra])).then(connect)}).catch(e=>{window.stageCurtain.hide();say('卡池载入失败 · '+e.message)})
+function startFrames(){guardedFrames(tick,(error,count)=>{
+ diag.record('render-error',count,seq)
+ console.error('绘制中断',error)
+ if(count===3){
+  showRecovery()
+  const retry=document.createElement('button')
+  retry.id='retryRender'
+  retry.textContent='恢复画面'
+  retry.onclick=()=>{retry.remove();startFrames()}
+  $('tools').append(retry)
+ }
+})}
+startFrames()

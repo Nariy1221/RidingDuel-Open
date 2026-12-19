@@ -30,7 +30,10 @@ export function interaction({seat,names,card,lookup,clear,pick,fieldAnchor,inspe
  function update(g){
   popup.hidden=true;show()
   tab.hidden=!g
-  if(!g){drawn=0;lastTurn=-1;entries.replaceChildren();toggle(false);return}
+  if(!g){
+   anchor=null;popup.replaceChildren();large.replaceChildren()
+   drawn=0;lastTurn=-1;entries.replaceChildren();toggle(false);return
+  }
   const nearEnd=entries.scrollTop+entries.clientHeight>=entries.scrollHeight-40
   for(const row of g.history.slice(drawn)){
    if(lastTurn!==row.turn){

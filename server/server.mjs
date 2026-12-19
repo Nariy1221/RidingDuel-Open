@@ -7,21 +7,25 @@ import {once} from 'node:events'
 import {WebSocketServer} from 'ws'
 import {currentPack as pack} from './pack.mjs'
 import {build} from 'esbuild'
+import {join as pathJoin,isAbsolute} from 'node:path'
+import {writeFile} from 'node:fs/promises'
 import {readFileSync,readdirSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {randomInt,randomUUID} from 'node:crypto'
+import {hitRecovery,strikeRecovery} from '../racing/beats.mjs'
 import {recordPlay,advance,frame,moveBikes} from '../racing/pace.mjs'
 import {decide} from '../ai/bot.mjs'
-import {Duel} from '../engine/engine.mjs'
+import {Duel,rulesVersion} from '../engine/engine.mjs'
 import {catalog,presets,resolveChoice} from '../engine/decks.mjs'
-import {raceStep,firstBend} from '../racing/race.mjs'
+import {raceStep} from '../racing/race.mjs'
+import {resolveTrackSpec,wireTrackSpec} from '../racing/track-physics.mjs'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const read=f=>readFileSync(f,'utf8')
 const prints=cardFiles(catalog,pack.files)
-const bundle=(await build({plugins:[pack.plugin],absWorkingDir:process.cwd(),define:{PACK_NAMES:JSON.stringify(pack.names),PACK_SOUNDS:JSON.stringify(pack.sounds),CARD_SOURCES:JSON.stringify(prints.sources)},entryPoints:['../client/client.js'],bundle:true,write:false,minify:true})).outputFiles[0].contents
+const bundle=(await build({plugins:[pack.plugin],absWorkingDir:process.cwd(),define:{BUILD_INFO:JSON.stringify({rules:rulesVersion.slice(0,12),version:JSON.parse(read('../package.json')).version,started:Date.now(),packFiles:pack.files.size,skipped:pack.skipped,models:pack.embeddedCount}),PACK_NAMES:JSON.stringify(pack.names),PACK_SOUNDS:JSON.stringify(pack.sounds),CARD_SOURCES:JSON.stringify(prints.sources)},entryPoints:['../client/client.js'],bundle:true,write:false,minify:true})).outputFiles[0].contents
 const assets=new Set(readdirSync('../assets/media').filter(n=>/^[a-zA-Z0-9]+[.](json|png|wav)$/.test(n)).map(n=>'/assets/'+n))
 for(const name of pack.files.keys())if(name.startsWith('assets/'))assets.add('/'+name)
-const page=()=>read('../client/page.html').replace('</style>',read('../client/local.css')+read('../client/hud.css')+'</style>').replace('<script>/*bundle*/</script>','<script>document.documentElement.dataset.seat=location.search.includes("seat=1")?1:0</script><script src="/client.js"></script>').replace('逐光环道 · 双车对决','骑乘决斗 · 本地双人')
+const page=()=>read('../client/page.html').replace('<!--curtain-->',()=>read('../client/curtain.html')).replace('</style>',read('../client/local.css')+read('../client/hud.css')+'</style>').replace('逐光环道 · 双车对决','骑乘决斗 · 本地双人')
 import {statSync} from 'node:fs'
 import {modelIndex} from '../engine/model-cards.mjs'
 const library=JSON.stringify({presets,catalog,images:prints.sources,models:modelIndex(pack,catalog)})
@@ -84,15 +88,29 @@ for(const candidate of candidates){
 }
 const port=http.address().port
 const wss=new WebSocketServer({server:http,maxPayload:4096,verifyClient:({origin,req})=>['localhost','127.0.0.1'].some(h=>req.headers.host===h+':'+port&&origin==='http://'+req.headers.host)})
+const replayDir=process.env.RD_REPLAY_DIR
+if(replayDir&&!isAbsolute(replayDir))throw Error('复盘目录须为绝对路径')
 function room(cpu=-1){
 const choices=[]
 const players=[null,null],tokens=[null,null],keys=[{},{}]
 
 let stamp=0,startAt=0,nextMove=0,leader=0,ready,world=2,stage,duel,seq=0,race,left,reset,notice
 let record,history,voices,quietAt
+let trackSpec=resolveTrackSpec('classic')
+const trackAck=[null,null]
+function clearReady(){
+ ready.fill(false)
+ trackAck.fill(null)
+ if(cpu>=0){ready[cpu]=true;trackAck[cpu]=trackSpec.hash}
+}
+function invalidateTrack(p){
+ trackAck[p]=null
+ if(ready[p]){ready[p]=false;sync()}
+}
 function init(){
  choices.length=0;stamp=0;record=journal();history=[];voices=director(Math.random,pack.sounds);quietAt=0
  duel?.destroy();duel=null;ready=[false,false];reset=[false,false];stage='wait';notice=''
+ clearReady()
  race=[-2.4,2.4].map(x=>({meters:0,speed:0,x,enemyMeters:0,enemySpeed:0,sp:0,tow:0,loss:0,impulses:[]}))
  keys.fill({});seq++
  if(cpu>=0){players[cpu]={};ready[cpu]=true;keys[cpu]={gas:true,steer:0}}
@@ -105,40 +123,55 @@ function riderFrame(){
  })
 }
 function send(p,data){if(players[p]?.readyState===1)players[p].send(JSON.stringify(data))}
-function sync(replay=false){
+function sync(replay=false,reply=null){
+  if(stage==='end'&&duel?.recording){
+   const record=duel.recording
+   delete duel.recording
+   writeFile(pathJoin(replayDir,randomUUID()+'.json'),JSON.stringify(record),{flag:'wx',mode:0o600})
+    .catch(()=>console.warn('复盘文件写入失败，请检查本地目录'))
+  }
  let lines
  if(replay&&duel){
   const view=duel.view(0)
-  recordPlay(race,view);history=record(view)
   lines=voices.plan(view,duel.syncTarget)
+  recordPlay(race,view,lines.timing);history=record(view)
   quietAt=performance.now()+3400
  }
  if(cpu>=0&&duel&&replay){
   const g=duel.view(cpu)
-  const delay={phase:1180,draw:760,chain:1430,block:2550,strike:2600,damage:1500,reveal:1400,leave:930}
+  const recovery=g.events.some(e=>e.kind==='damage'&&e.n>0)?hitRecovery:
+   g.events.some(e=>e.kind==='strike'||e.kind==='block')?strikeRecovery:0
   // One material batch is a single beat. The bot's place and position
   // answers must not add a destruction pause per monster.
   const tuningLead={YOU63:1690,YOU10:2110,YOU62:3950,JAK51:2280,YOU21:1300,YOU22:3160,YOU23:3170,JAK20:90}
   const placement=g.summoning&&['SELECT_PLACE','SELECT_POSITION'].includes(duel.prompt?.kind)
   nextMove=Date.now()+(placement?100:450)+(tuningLead[lines?.tuning]||0)
-   +g.events.reduce((n,e)=>n+(e.why==='material'?0:delay[e.kind]||0),0)
+   +lines.timing.reduce((n,ms)=>n+ms,0)+recovery
+   +(g.events.some(e=>e.kind==='leave'&&e.why!=='material')?930:0)
  }
  for(const p of [0,1]){
-  if(p===cpu)continue
+  if(p===cpu||reply&&!replay&&p!==reply.seat)continue
   const game=duel?.view(p)
   if(game){if(!replay)game.events=[];game.history=history;game.lines=lines}
-  send(p,{type:'state',cpu,leader,stage,seq,ready,world,left,reset,stamp,online:players.map(Boolean),game,notice,race:riderFrame()})
+  send(p,{type:'state',reply:reply?.seat===p?{id:reply.id,status:reply.status}:undefined,cpu,leader,stage,seq,ready,world,track:wireTrackSpec(trackSpec),left,reset,stamp,online:players.map(Boolean),game,notice,race:riderFrame()})
  }
 }
 function attempt(fn){
  try{fn()}catch(e){console.error(e);stage='error';notice='内核异常，请双方重开 · '+e.message.slice(0,70);duel?.destroy();duel=null;sync()}
 }
 function start(){
- if(stage==='wait'&&ready.every(Boolean)&&players.every(Boolean)){stage='count';const duration=world===2?6870:3400;left=Math.ceil(duration/50);startAt=performance.now()+duration;seq++}
+ if(stage==='wait'&&ready.every(Boolean)&&trackAck.every(hash=>hash===trackSpec.hash)&&players.every(Boolean)){
+  // Warm the selected decks and world before the countdown clock starts.
+  // The actual first seat and shuffle are still decided at the gate.
+  new Duel(0,world,false,choices).destroy()
+  stage='count'
+  const duration=world===2?6870:3400
+  left=Math.ceil(duration/50);startAt=performance.now()+duration;seq++
+ }
  sync()
 }
 function join(ws){
- let p=-1
+ let p=-1,legacy=true
  ws.on('message',bytes=>attempt(()=>{
   let m
   try{m=JSON.parse(bytes)}catch{return}
@@ -149,6 +182,14 @@ function join(ws){
    if(!players.some(Boolean)&&tokens[s]&&tokens[s]!==m.token){init();tokens.fill(null)}
    if(players[s]||tokens[s]&&m.token!==tokens[s]){ws.send(JSON.stringify({type:'busy'}));ws.close();return}
    p=s;players[p]=ws;tokens[p]??=randomUUID()
+   if(stage==='wait'&&(p===0||cpu>=0)&&m.track!=null){
+    try{
+     const next=resolveTrackSpec(m.track)
+     if(next.hash!==trackSpec.hash){
+      trackSpec=next;clearReady();seq++
+     }
+    }catch(e){legacy=false;invalidateTrack(p);send(p,{type:'trackError',error:e.message})}
+   }
    send(p,{type:'welcome',token:tokens[p]});sync();return
   }
   if(m.type==='keys'){
@@ -162,10 +203,43 @@ function join(ws){
    sync();return
   }
   if(stage==='wait'){
-   if((p===0||cpu>=0)&&m.type==='configure'&&[1,2].includes(m.world)){
-    world=m.world;ready.fill(false);if(cpu>=0)ready[cpu]=true;seq++;sync()
+   if(m.type==='trackAck'){
+    legacy=false
+    if(m.hash!==trackSpec.hash)invalidateTrack(p)
+    else trackAck[p]=m.hash
+    return
+   }
+   if(m.type==='configure'){
+    let changed=false
+    if(m.track!=null){
+     let next
+     try{next=resolveTrackSpec(m.track)}catch(e){legacy=false;invalidateTrack(p);send(p,{type:'trackError',error:e.message});return}
+     if(p===0||cpu>=0){
+      if(next.hash!==trackSpec.hash){
+       trackSpec=next;changed=true
+      }
+     }else if(next.hash!==trackSpec.hash){
+      legacy=false;invalidateTrack(p)
+      send(p,{type:'trackMismatch',roomTrack:wireTrackSpec(trackSpec),localHash:next.hash,message:'房主已锁定「'+trackSpec.name+'」，请确认同步房间赛道后再准备'})
+      return
+     }
+    }
+    if((p===0||cpu>=0)&&[1,2].includes(m.world)&&m.world!==world){
+     world=m.world;changed=true
+    }
+    if(changed){
+     clearReady();seq++;sync()
+    }
    }else if(m.type==='ready'){
     if(!ready[p]){
+     // Only classic clients that never sent a track confirmation may omit the hash.
+     if('trackHash' in m)legacy=false
+     if(m.trackHash!==trackSpec.hash&&!(legacy&&trackSpec.id==='classic')){
+      legacy=false;invalidateTrack(p)
+      send(p,{type:'trackMismatch',roomTrack:wireTrackSpec(trackSpec),localHash:m.trackHash,message:'本地赛道与房间锁定赛道「'+trackSpec.name+'」不一致，请确认同步后再准备'})
+      return
+     }
+     trackAck[p]=trackSpec.hash
      try{
       choices[p]=m.choice==null?undefined:resolveChoice(m.choice,p)
       if(cpu>=0)choices[cpu]=m.opponent==null?undefined:resolveChoice(m.opponent,cpu)
@@ -175,14 +249,19 @@ function join(ws){
    }
    return
   }
-  if(stage==='duel'&&players.every(Boolean)&&m.type==='answer'&&m.seq===seq&&duel.answer(p,m.index)){
-   seq++;if(duel.winner!=null)stage='end'
-   sync(true)
+  if(m.type==='answer'||m.type==='answerCheck'){
+   const check=m.type==='answerCheck'
+   const accepted=!check&&stage==='duel'&&players.every(Boolean)&&m.seq===seq&&duel.answer(p,m.index)
+   const reply=Number.isSafeInteger(m.id)?{seat:p,id:m.id,status:accepted?'accepted':m.seq!==seq?'stale':check?'unconfirmed':'rejected'}:null
+   if(accepted){
+    seq++;if(duel.winner!=null)stage='end'
+    sync(true,reply)
+   }else if(reply)sync(false,reply)
   }
  }))
  ws.on('close',()=>{
   if(p<0||players[p]!==ws)return
-  players[p]=null;keys[p]={};ready[p]=false
+  players[p]=null;keys[p]={};ready[p]=false;trackAck[p]=null
   if(stage==='wait'||stage==='end')tokens[p]=null
   sync()
  })
@@ -200,7 +279,7 @@ const clock=setInterval(()=>attempt(()=>{
    sync(true)
    if(prev==='SELECT_POSITION'||prev==='SELECT_PLACE'&&!duel.summoning)nextMove+=3300
   }
-  advance(race,keys,dt);stamp=now
+  advance(race,keys,dt,trackSpec.route);stamp=now
   const bikes=riderFrame()
   if(bikes[0].meters!==bikes[1].meters)leader=Number(bikes[1].meters>bikes[0].meters)
   const pass=voices.pass(bikes,now,now>quietAt&&duel.prompt?.kind==='SELECT_IDLECMD')
@@ -215,18 +294,22 @@ const clock=setInterval(()=>attempt(()=>{
   moveBikes(race,dt,h=>race.forEach((r,p)=>{
    const k=keys[p]
    if(cpu===p)k.gas=r.meters>4
-   raceStep(r,h,k.gas,k.brake,k.steer||0)
+   raceStep(r,h,k.gas,k.brake,k.steer||0,trackSpec)
   }))
   stamp=now
-  const times=race.map((r,p)=>r.meters>=firstBend?(firstBend-before[p])/(r.meters-before[p]):Infinity)
+  const gate=trackSpec.sprint.gateMeters
+  const times=race.map((r,p)=>r.meters>=gate?(gate-before[p])/(r.meters-before[p]):Infinity)
   if(Math.min(...times)<Infinity){
    const first=times[0]===times[1]?randomInt(2):Number(times[1]<times[0])
-   leader=first;stage='duel';duel=new Duel(first,world,false,choices);seq++;sync(true);return
+   leader=first;stage='duel';duel=new Duel(first,world,false,choices,{record:!!replayDir,cpu})
+   const after=performance.now(),extra=Math.min(.15,(after-now)/1000)
+   if(extra>.002)advance(race,keys,extra,trackSpec.route)
+   stamp=tickAt=after;seq++;sync(true);return
   }
  }
  if(stage==='count'||stage==='race'){
   const bikes=riderFrame()
-  for(const p of [0,1])send(p,{type:'race',stamp,race:bikes,stage,left})
+  for(const p of [0,1])send(p,{type:'race',stamp,race:bikes,stage,left,sprint:trackSpec.sprint})
  }
 }),50)
 return {join,dispose(){clearInterval(clock);duel?.destroy()}}

@@ -1,0 +1,181 @@
+<style>
+#curtain{
+ position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;
+ background:radial-gradient(ellipse at 50% 50%,#19314c 0%,#0d192e 40%,#060b18 82%);
+ --paint:#4de9f6;--shadow:#0988bf;--pop:#ff8852;
+}
+#curtain[hidden]{display:none}
+#curtain.prime .track div{animation-play-state:paused}
+[data-seat="1"] #curtain{--paint:#ff9257;--shadow:#df442c;--pop:#55f6fd}
+#curtain .pit{width:min(78vw,60vh,420px);text-align:center}
+/* Rasterize the artwork once. Only transform/opacity run while WebGL is busy. */
+#curtain .track{position:relative;aspect-ratio:420/190}
+#curtain svg{display:block;width:100%;overflow:visible;stroke-linecap:round;stroke-linejoin:round;fill:none}
+#curtain .track div{position:absolute;inset:0;will-change:transform}
+#curtain .machine{transform-origin:49% 65%;animation:rollIn .46s both}
+#curtain .bodywork{transform-origin:49% 68%;animation:suspension .46s ease-in-out both}
+#curtain .rim{animation:spin .46s ease-out both}
+#curtain .rear{transform-origin:35.95238% 66.31579%}
+#curtain .front{transform-origin:64.28571% 66.31579%}
+#curtain .track .streak{overflow:hidden;left:9%;right:9%;mask-image:linear-gradient(90deg,transparent,#000 18% 82%,transparent)}
+#curtain .streak div{background:repeating-linear-gradient(90deg,#7cd5f288 0 17%,transparent 17% 27%,#7cd5f288 27% 31%,transparent 31% 50%) 0 84% / 100% 2px no-repeat;animation:streak .46s ease-out both}
+#curtain .track .streak div{right:-100%}
+#curtain .track .pulse{will-change:opacity;animation:pulse .46s ease-out both}
+#curtain .curtainTitle{font:600 clamp(14px,2.3vmin,18px) system-ui;letter-spacing:.17em;color:#edfaff}
+#curtain .curtainTitle::before,#curtain .curtainTitle::after{content:'';display:inline-block;width:1.5em;height:.48em;margin:0 .9em;transform:skew(-28deg);background:repeating-linear-gradient(90deg,var(--paint) 0 19%,transparent 19% 33%)}
+#curtain.cover{animation:veil .16s ease-out both}
+#curtain.cover .pit{visibility:hidden}
+#curtain.depart{animation:veil .26s .14s ease-in both reverse}
+#curtain.depart .machine{animation:launch .36s both}
+#curtain.depart .rim{animation:accelerate .34s ease-in both}
+@keyframes accelerate{to{transform:rotate(540deg)}}
+#curtain.depart .curtainTitle{animation:veil .18s ease-in both reverse}
+@keyframes veil{from{opacity:0}to{opacity:1}}
+@keyframes rollIn{
+ 0%{transform:translateX(-160px) scale(.65);opacity:.01}
+ 40%{transform:translateX(14px) scale(1.09,.91);opacity:1}
+ 61%{transform:translate(-5px,-10px) scale(.96,1.06) rotate(-4deg)}
+ 80%{transform:translateX(2px) scale(1.02,.98)}
+ 100%{transform:none}
+}
+@keyframes suspension{0%,100%{transform:translateY(1px)}50%{transform:translateY(-4px) rotate(-1.5deg)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes streak{to{transform:translateX(-50%)}}
+@keyframes pulse{from{opacity:.36}to{opacity:.95}}
+@keyframes launch{
+ 0%{transform:none}
+ 28%{transform:translateX(-9px) scale(.96,1.05)}
+ 100%{transform:translateX(340px) scale(1.25,.88);opacity:0}
+}
+@media(prefers-reduced-motion:reduce){
+ #curtain,#curtain *{animation:none!important}
+}
+</style>
+<div id="curtain" class="prime" role="status">
+ <div class="pit">
+  <div class="track" aria-hidden="true">
+   <svg viewBox="0 0 420 190">
+   <defs>
+    <linearGradient id="visor" x2="0" y2="1"><stop stop-color="#b7fbff"/><stop offset=".45" stop-color="#338fb9"/><stop offset="1" stop-color="#092340"/></linearGradient>
+    <g id="tire">
+     <circle r="28" fill="#070f1d" stroke="#385372" stroke-width="3"/>
+     <circle r="20" stroke="var(--paint)" stroke-width="3"/>
+     <path d="M0 -15A15 15 0 0 1 13 7M0 15A15 15 0 0 1 -13 -7" stroke="#e0f5ff" stroke-width="4"/>
+     <circle r="7" fill="#557190" stroke="#0e1b33" stroke-width="3"/>
+    </g>
+   </defs>
+   <ellipse cx="212" cy="157" rx="110" ry="6" fill="#071323"/>
+    <path d="M48 91h82m-55 19h32m-12-42h17" stroke="var(--paint)" opacity=".7" stroke-width="3"/>
+   </svg>
+   <div class="streak"><div></div></div>
+   <div class="pulse"><svg viewBox="0 0 420 190">
+    <path d="M120 44v12m-6-6h12m179 17v16m-8-8h16m20 28v7m-3-3h6" stroke="#fff2bf" stroke-width="3"/>
+   </svg></div>
+   <div class="machine">
+    <div class="rim rear"><svg viewBox="0 0 420 190"><use href="#tire" x="151" y="126"/></svg></div>
+    <div class="rim front"><svg viewBox="0 0 420 190"><use href="#tire" x="270" y="126"/></svg></div>
+    <svg viewBox="0 0 420 190">
+    <path d="M151 126l53-9m66 9-25-46" stroke="#091529" stroke-width="13"/>
+    <path d="M151 126l53-9m66 9-25-46" stroke="#94aec7" stroke-width="5"/>
+    </svg>
+    <div class="bodywork"><svg viewBox="0 0 420 190" stroke="#08152a" stroke-width="4">
+     <path d="M140 106l-45 9 46 3 18-10" fill="var(--pop)" stroke="none"/>
+     <path d="M126 85l52 4 33 10 28-22 37 5 15 20-38-1-28 38h-39l-16-30-33-10z" fill="var(--paint)"/>
+     <path d="M180 107l45 4 26-13-28 39h-35z" fill="var(--shadow)" stroke="none"/>
+     <path d="M252 82l-5-24q26 9 34 27z" fill="#82d2ec"/>
+     <path d="M270 88l12 2 6 9-22-4z" fill="#fff9ba" stroke="none"/>
+     <path d="M224 105l-15 13h10l-9 12 24-18h-11l8-7z" fill="white" stroke="none"/>
+     <path d="M186 63q-26 11-19 31l24 4-7 21 17 3 9-27-18-12 15-12z" fill="#233759"/>
+     <path d="M191 78l23 12 29-8" stroke-width="13"/>
+     <path d="M191 78l23 12 24-7" stroke="#eef9ff" stroke-width="7"/>
+     <path d="M192 64q-29-13-51-4l11 6-23 8q26 4 55-2z" fill="var(--pop)" stroke-width="2"/>
+     <path d="M177 57q-2-36 32-36 34 0 37 35l-4 14-32 5-28-7z" fill="#f6fcff"/>
+     <path d="M178 54q1-26 26-31l-11 20-15 18z" fill="var(--paint)" stroke="none"/>
+     <path d="M208 44q18-6 36-2l4 16-26 8-15-7z" fill="url(#visor)"/>
+     <path d="M219 48l12-2" stroke="#fff" stroke-width="3"/>
+     <circle cx="194" cy="55" r="6" fill="var(--shadow)" stroke-width="3"/>
+    </svg></div>
+   </div>
+  </div>
+  <div class="curtainTitle">骑乘决斗</div>
+ </div>
+</div>
+<script>
+{
+ const cover=document.getElementById('curtain')
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+ // Preload in parallel, but do not let WebGL interrupt the spring.
+ function afterPaint(run){
+  const start=performance.now()
+  let last=start,stable=0
+  function frame(now){
+   stable=now-last<40?stable+1:0
+   last=now
+   if(stable>=6||now-start>1600)return run()
+   requestAnimationFrame(frame)
+  }
+  requestAnimationFrame(frame)
+ }
+ function start(){
+  const script=document.createElement('script')
+  script.src='/client.js'
+  let loaded=false
+  function boot(){
+   if(loaded)return
+   loaded=true
+   cover.classList.remove('prime')
+   document.body.append(script)
+  }
+  // A cold browser can spend its very first frame creating the compositor.
+  // Start the spring only after the background has actually painted.
+  if(reduced.matches||document.hidden){
+   cover.className=''
+   return boot()
+  }
+  afterPaint(()=>{
+   if(loaded)return
+   cover.className=''
+   const entry=cover.querySelector('.machine').getAnimations()[0]
+   if(entry)entry.finished.then(boot,boot)
+   else boot()
+  })
+  setTimeout(boot,2500)
+ }
+ let phase='loading',timer=setTimeout(hide,15000)
+ function hide(){
+  clearTimeout(timer)
+  phase='idle'
+  cover.hidden=true
+  cover.className=''
+  document.getElementById('app')?.removeAttribute('inert')
+ }
+ function reveal(){
+  if(phase!=='loading')return
+  phase='ready'
+  clearTimeout(timer)
+  if(reduced.matches)return hide()
+  // Commit the first game frame behind the curtain before starting the exit.
+  afterPaint(()=>{
+   if(phase!=='ready')return
+   cover.className='depart'
+   timer=setTimeout(hide,400)
+  })
+ }
+ function switchTo(url){
+  if(phase!=='idle')return
+  phase='switching'
+  document.getElementById('app').inert=true
+  cover.className='cover'
+  cover.hidden=false
+  timer=setTimeout(()=>{
+   timer=setTimeout(hide,15000)
+   location.replace(url)
+  },reduced.matches?0:165)
+ }
+ window.stageCurtain={start,reveal,hide,switchTo}
+ addEventListener('error',e=>{
+  if(phase==='loading'&&(e.target===window||e.target instanceof HTMLScriptElement))hide()
+ },true)
+ addEventListener('pageshow',e=>{if(e.persisted)hide()})
+}
+</script>

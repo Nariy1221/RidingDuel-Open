@@ -1,0 +1,135 @@
+import {roomConnection} from '../client/room-connection.js'
+import vm from 'node:vm'
+import {readFileSync} from 'node:fs'
+import assert from 'node:assert/strict'
+
+// Run the production socket callbacks and prompt renderer with a minimal DOM.
+const src=readFileSync(new URL('../client/client.js',import.meta.url),'utf8')
+const section=(a,b)=>src.slice(src.indexOf(a),src.indexOf(b,src.indexOf(a)))
+const socketCode=section('const connection=roomConnection(', "$('speedbox').insert")
+const code=socketCode+section('function answer(', 'function panel(')
+const noop=()=>{}
+const element=()=>({dataset:{},classList:{remove:noop,add:noop,toggle:noop},append:noop,
+ replaceChildren:noop,setAttribute:noop,remove:noop,querySelector:noop})
+for(const mode of ['closed','peer','local','throw','solo']){
+ const sent=[],nodes={go:{disabled:false}},side={hand:[],field:[]}
+ const prompt={kind:'SELECT_CARD',title:'必须选择',rows:[{label:'A'},{label:'B'}]}
+ const ctx={diag:{record:noop},roomConnection:options=>roomConnection(options,ctx),
+  WebSocket:class{
+   constructor(){ctx.ws=this}
+   readyState=1
+   close(){this.readyState=3}
+   send(data){if(mode==='throw')throw Error('closed');sent.push(JSON.parse(data))}
+  },
+  enabled:false,tracks:{room:true,update:noop},location:{},seat:0,other:1,solo:mode==='solo',ws:null,
+  msg:{online:[true,true],stage:'duel',reset:[]},seq:7,busy:false,
+  game:{prompt,events:[],sides:[side,side]},s:{},fold:false,manual:false,quick:true,multi:new Set(),
+  ui:{hideMenu:noop},grave:{close:noop,refresh:noop,prompt:noop},window:{clearDrive:noop},
+  $:id=>nodes[id]??=element(),document:{createElement:element},say:text=>ctx.hint=text,
+  setTimeout:fn=>{ctx.retry=fn},syncPreferences:noop,header:noop,info:noop,focusCode:noop,
+  btn:(id,label,click)=>{ctx[label]=click;return element()},kits:{lock:noop}
+ }
+ vm.runInNewContext(code+'connect();render()',ctx)
+ const first=ctx.ws
+ if(mode==='closed')first.readyState=3
+ ctx.B()
+ const state=(online,seq=7)=>ctx.ws.onmessage({data:JSON.stringify({type:'state',stage:'duel',online,seq,reset:[]})})
+ if(mode==='peer')state([true,false])
+ else {
+  first.onclose()
+  assert.equal(nodes.go.disabled,true)
+  ctx.retry()
+  assert.equal(nodes.go.disabled,true)
+ }
+ assert.equal(nodes.controls.hidden,true)
+ if(mode==='solo'){
+  ctx.msg={stage:'wait',online:[true,true],ready:[false,true],reset:[]}
+  ctx.game=null
+  ctx.render()
+  assert.match(ctx.hint,/进度未保留/)
+  continue
+ }
+ delete ctx.A
+ state([true,true])
+ if(mode!=='peer')assert.equal(nodes.go.disabled,false)
+ assert.equal(nodes.controls.hidden,false)
+ assert.equal(sent.length,Number(mode==='peer'||mode==='local'))
+ ctx.ws.send=data=>sent.push(JSON.parse(data))
+ const count=sent.length
+ ctx.A();ctx.A()
+ assert.equal(sent.length,count+1)
+ assert.deepEqual(sent.at(-1),{type:'answer',seq:7,index:0,id:2})
+ state([true,true],8)
+ assert.equal(vm.runInNewContext("connection.pending",ctx),false)
+ assert.equal(sent.length,count+1)
+ ctx.busy=true
+ state([true,false]);state([true,true])
+ assert.equal(ctx.busy,true)
+ assert.equal(nodes.controls.hidden,true)
+}
+console.log('PASS response recovery, prompt controls, presentation lock and solo notice')
+
+for(const [seat,solo] of [[0,false],[1,false],[0,true],[1,true]]){
+ const sent=[],timers=[],store=new Map(),nodes={}
+ const ctx={diag:{record:noop},roomConnection:options=>roomConnection(options,ctx),seat,other:1-seat,solo,location:{host:'localhost',search:'?world=1'},URLSearchParams,
+  sessionStorage:{getItem:key=>store.get(key)??null,setItem:(k,v)=>store.set(k,v)},
+  tracks:{payload:()=>'classic'},msg:null,
+  $:id=>nodes[id]??=element(),say:t=>ctx.hint=t,setTimeout:(fn,ms)=>timers.push({fn,ms}),
+  WebSocket:class{
+   constructor(url){ctx.socket=this;this.url=url}
+   readyState=1
+   send(data){sent.push(JSON.parse(data))}
+  }}
+ vm.runInNewContext(socketCode+'connect()',ctx)
+ const receive=a=>ctx.socket.onmessage({data:JSON.stringify(a)})
+ const first=ctx.socket
+ assert.equal(first.url,'ws://localhost'+(solo?'/?cpu='+(1-seat):''))
+ first.onopen()
+ const join={type:'join',seat,token:null,...(solo||seat===0?{track:'classic'}:{})}
+ assert.deepEqual(sent.shift(),join)
+ receive({type:'welcome',token:'test-token'})
+ assert.deepEqual(sent.splice(0),solo?[{type:'configure',world:1}]:[])
+ first.onclose()
+ assert.equal(timers.length,1)
+ const timer=timers.shift()
+ assert.equal(timer.ms,1200)
+ timer.fn()
+ first.onclose()
+ first.onmessage({data:JSON.stringify({type:"busy"})})
+ assert.equal(timers.length,0)
+ assert.equal(nodes.start,undefined)
+ ctx.socket.onopen()
+ assert.deepEqual(sent.shift(),{...join,token:'test-token'})
+ receive({type:'busy'})
+ ctx.socket.onclose()
+ assert.equal(timers.length,0)
+ assert.equal(nodes.start.hidden,true)
+ assert.match(ctx.hint,/座位已占用/)
+}
+console.log('PASS join, seat token, solo world, retry delay and occupied seat')
+const lobby=roomConnection({seat:0,solo:false})
+for(const [peer,ownReady,peerReady,expected] of [
+ [false,true,false,/等待另一位/],[true,true,false,/已准备/],
+ [true,false,true,/对手已准备/],[true,false,false,/先攻线/]
+]){
+ assert.match(lobby.lobbyHint({online:[true,peer],ready:[ownReady,peerReady]}),expected)
+}
+
+// An audio preload from a disconnected room must not unlock or ready its successor.
+for(const rejoined of [false,true]){
+ const go={},sent=[]
+ let finish
+ const original={stage:'wait',online:[true,true],world:1,ready:[false,true]}
+ const ctx={msg:original,seat:0,enabled:true,$:()=>go,startMusic:noop,
+  audio:{resume:()=>new Promise(resolve=>{finish=resolve})},preload:async()=>{},
+  send:type=>sent.push(type),say:noop,kits:{options:()=>({})},tracks:{hash:'classic'}}
+ vm.runInNewContext(section("$('go').onclick=async", '\nsyncPreferences()'),ctx)
+ const loading=go.onclick()
+ original.online[0]=false
+ if(rejoined)ctx.msg={...original,online:[true,true]}
+ finish()
+ await loading
+ assert.equal(go.disabled,true)
+ assert.deepEqual(sent,[])
+}
+console.log('PASS disabled during reconnect, no stale ready after audio preload')
