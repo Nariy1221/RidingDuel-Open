@@ -43,3 +43,65 @@ assert.equal(size,1280)
 for(let i=0;i<16;i++)frame(1/20,true)
 assert.equal(size,720)
 console.log('PASS auto resolution, manual override, storage and software renderer ceiling')
+
+import {performancePanel} from '../client/performance.js'
+const details={}
+Object.assign(document,{
+ body:{append(){}},addEventListener(){},
+ createElement:()=>({style:{},append(){}}),createTextNode:()=>details
+})
+Object.assign(gl,{getExtension:()=>null,getContextAttributes:()=>null})
+const info=renderer.info={
+ autoReset:true,memory:{},render:{},reset(){this.render.calls=this.render.triangles=0}
+}
+function pass(calls,triangles){
+ if(info.autoReset)info.reset()
+ info.render.calls+=calls
+ info.render.triangles+=triangles
+}
+const panel=performancePanel(renderer)
+function measure(sky){
+ window.showPerf(true)
+ for(const now of [500,516,532]){
+  pass(100,200) // warmup
+  panel.begin()
+  panel.beforeDraw()
+  if(sky)pass(2,17)
+  pass(7,40)
+  panel.afterDraw()
+  assert.equal(info.autoReset,true)
+  panel.end(now)
+ }
+ return details.data
+}
+assert.match(measure(false),/绘制 7 次 +三角形 40/)
+assert.match(measure(true),/绘制 9 次 +三角形 57/)
+window.showPerf(false)
+panel.beforeDraw()
+assert.equal(info.autoReset,true)
+panel.afterDraw()
+panel.end(1200)
+assert.equal(details.data,'')
+console.log('PASS F3 single and dual passes, warmup exclusion and hidden panel')
+import {trackTimings} from '../client/performance.js'
+let time=200
+const timing=trackTimings(()=>time)
+timing.begin('classic')
+time=250
+timing.submitted()
+assert.equal(timing.firstMs,250)
+assert.equal(timing.last,null)
+time=400
+timing.begin('test-a')
+time=415
+timing.begin('test-b')
+time=480
+timing.submitted()
+assert.deepEqual(timing.last,{id:'test-b',ms:65})
+time=600
+timing.submitted()
+assert.equal(timing.last.ms,65)
+assert.equal(timing.firstMs,250)
+window.__rdStats=()=>({trackId:'test-b',loadedThemes:['sample'],formation:{},timing})
+assert.match(measure(true),/首帧 250 ms.*切图 65 ms/)
+console.log('PASS first frame and latest switch through submission')

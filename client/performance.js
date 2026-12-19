@@ -35,6 +35,7 @@ export function performancePanel(renderer){
  function begin(){
   if(!box.hidden)start=performance.now()
  }
+ let autoReset
  function beforeDraw(){
   if(box.hidden)return
   if(ext&&!gl.isContextLost()){
@@ -49,10 +50,15 @@ export function performancePanel(renderer){
     if(pending){gl.beginQuery(ext.TIME_ELAPSED_EXT,pending);active=true}
    }
   }
+  // Reset once after warmup and accumulate sky and main passes together.
+  autoReset=renderer.info.autoReset
+  renderer.info.autoReset=false
+  renderer.info.reset()
   draw=performance.now()
  }
  function afterDraw(){
   if(box.hidden)return
+  renderer.info.autoReset=autoReset
   draw=performance.now()-draw
   if(active){gl.endQuery(ext.TIME_ELAPSED_EXT);active=false}
  }
@@ -65,12 +71,13 @@ export function performancePanel(renderer){
   frames=frames.filter(f=>now-f.now<3000)
   const avg=k=>frames.reduce((s,f)=>s+f[k],0)/frames.length
   const times=frames.map(f=>f.dt).sort((a,b)=>a-b),worst=times.at(-1)
+  const pct=p=>times[Math.max(0,Math.ceil(times.length*p)-1)]
   const {render,memory}=renderer.info
   const heap=performance.memory?.usedJSHeapSize
-  title.textContent='F3   '+(1000/avg('dt')).toFixed(1)+' FPS · 最低 '+Math.round(1000/worst)
-  details.data=[
+  const rd=window.__rdStats?.()
+  const lines=[
    '近 3 秒 · 动画回调间隔 (ms)',
-   '平均 '+avg('dt').toFixed(1)+'   P95 '+times[Math.ceil(times.length*.95)-1].toFixed(1)+'   峰值 '+worst.toFixed(1),
+   '中位 '+pct(.5).toFixed(1)+'   P95 '+pct(.95).toFixed(1)+'   P99 '+pct(.99).toFixed(1)+'   峰值 '+worst.toFixed(1),
    'CPU 回调 '+avg('cpu').toFixed(2)+' ms  含提交 '+avg('draw').toFixed(2),
    'GPU 3D '+(gpu!=null?gpu.toFixed(2)+' ms':ext?'采样中':'不可用'),
    '绘制 '+render.calls+' 次   三角形 '+render.triangles,
@@ -78,7 +85,33 @@ export function performancePanel(renderer){
    'JS 堆 '+(heap?Math.round(heap/1048576)+' MB':'不可用'),
    gl.drawingBufferWidth+' × '+gl.drawingBufferHeight+'   抗锯齿 '+(gl.getContextAttributes()?.antialias?'开':'关'),
    device
-  ].join('\n')
+  ]
+  if(rd){
+   if(rd.timing?.firstMs!=null){
+    const {firstMs,last}=rd.timing
+    lines.splice(6,0,'提交首帧 '+Math.round(firstMs)+' ms   切图 '+(last?Math.round(last.ms)+' ms':'—'))
+   }
+   lines.splice(6,0,'赛道 '+rd.trackId+' ('+(rd.loadedThemes.join(',')||'classic')+')  对象 '+rd.formation.activeCards+'/'+rd.formation.cachedObjects+' 释'+rd.formation.disposedObjects)
+  }
+  title.textContent='F3   '+(1000/avg('dt')).toFixed(1)+' FPS · 最低 '+Math.round(1000/worst)
+  details.data=lines.join('\n')
  }
  return {begin,beforeDraw,afterDraw,end}
+}
+
+// Navigation start -> first submitted road frame. No GPU fence or per-frame sampling.
+export function trackTimings(now=()=>performance.now()){
+ let pending=null,firstMs=null,last=null
+ return {
+  begin(id){pending={id,start:now()}},
+  submitted(){
+   if(!pending)return
+   const end=now()
+   if(firstMs===null)firstMs=end
+   else last={id:pending.id,ms:end-pending.start}
+   pending=null
+  },
+  get firstMs(){return firstMs},
+  get last(){return last}
+ }
 }

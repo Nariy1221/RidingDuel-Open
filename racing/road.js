@@ -1,3 +1,5 @@
+import {drawRate,castFrame,castRelease} from './beats.mjs'
+import {createThemeLifecycle} from './theme-lifecycle.js'
 import {winglight} from '../effects/winglight.js'
 import {firstBend} from './race.mjs'
 import {reaction,damageOverlay} from '../effects/recoil.js'
@@ -5,17 +7,22 @@ import {paintStrike} from '../effects/strike.js'
 import {rider} from './rider.js'
 import {formation} from '../effects/formation.js'
 import {warmEffects} from '../effects/warmup.js'
-import {performancePanel} from '../client/performance.js'
+import {performancePanel,trackTimings} from '../client/performance.js'
 import {adapt,graphicsContext} from './quality.js'
+import {getTrack} from './tracks.mjs'
+import {computeSprintSpec} from './track-physics.mjs'
+import {integrateLookahead} from './route.mjs'
+import themes from './map-themes.js'
 import * as T from 'three'
-const scene=new T.Scene(),cam=new T.PerspectiveCamera(55,16/9,.1,380)
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(55,16/9,.1,640)
 const {canvas,gl,software}=graphicsContext(document.querySelector('#world'))
 const renderer=new T.WebGLRenderer({canvas,context:gl,alpha:true,powerPreference:'high-performance',antialias:!!gl.getContextAttributes()?.antialias})
 renderer.localClippingEnabled=true
 export const meter=performancePanel(renderer)
+const timing=trackTimings()
 const updateResolution=adapt(renderer,software)
 scene.fog=new T.FogExp2(0xffac93,.0105)
-scene.add(new T.HemisphereLight(0xf8efff,0x7682bc,1.8))
+const hemi=new T.HemisphereLight(0xf8efff,0x7682bc,1.8);scene.add(hemi)
 const light=new T.DirectionalLight(0xffddbb,2.3);light.position.set(6,9,-7);scene.add(light)
 const cube=new T.BoxGeometry(), mats=new Map()
 function part(parent,x,y,z,w,h,d,c,lit=false,g=cube){
@@ -71,20 +78,71 @@ const batches=Array.from(pools,([mat,parts])=>{
  obj.frustumCulled=false;obj.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(obj)
  return {obj,parts}
 })
+// Lazy track theme lifecycle manager: only the active procedural theme is instantiated;
+// switching to a different theme disposes the previous theme's GPU resources cleanly,
+// while switching between routes of the same theme reuses it.
+const themeFactories=Object.fromEntries(Object.entries(themes).map(([key,t])=>[key,()=>t.create(scene)]))
+const {loadedThemes,activateTheme}=createThemeLifecycle(themeFactories,warmTrack)
+let scenery=null,theme=null
+let activeTrack=getTrack('classic')
+let activeSprint=computeSprintSpec(activeTrack.route)
+const _scissorPrev=new T.Vector4()
+function warmTrack(trackObj){
+ if(!trackObj||!trackObj.prepareForWarmup)return
+ trackObj.prepareForWarmup()
+ const prevTest=renderer.getScissorTest()
+ renderer.getScissor(_scissorPrev)
+ try{
+  renderer.setScissor(0,0,1,1)
+  renderer.setScissorTest(true)
+  renderer.render(scene,cam)
+  if(trackObj.skyScene)renderer.render(trackObj.skyScene,cam)
+ }catch{}
+ finally{
+  renderer.setScissor(_scissorPrev)
+  renderer.setScissorTest(prevTest)
+  trackObj.finishWarmup()
+ }
+}
+export function setTrack(id,sprintSpec=null){
+ const track=getTrack(id)
+ timing.begin(track.id)
+ activeTrack=track
+ activeSprint=sprintSpec||computeSprintSpec(track.route)
+ theme=themes[track.theme]??null
+ const isClassic=!theme
+ sun.visible=isClassic
+ for(const b of batches)b.obj.visible=isClassic
+ scenery=activateTheme(track.theme,track.route)
+ const app=document.getElementById('app')
+ if(app)app.style.background=''
+ if(theme){
+  theme.apply(scene,hemi,light,app)
+ }else{
+  scene.fog.color.setHex(0xffac93);scene.fog.density=.0105
+  hemi.color.setHex(0xf8efff);hemi.groundColor.setHex(0x7682bc);hemi.intensity=1.8
+  light.color.setHex(0xffddbb);light.intensity=2.3
+  if(app)delete app.dataset.track
+ }
+ return activeTrack.id
+}
 const tmp=new T.Matrix4(),flatShadow=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-Math.PI/2)
+const _projVec=new T.Vector3(),_camGoal=new T.Vector3(),_camTarget=new T.Vector3(),_camLook=new T.Vector3(),_camAim=new T.Vector3()
 const seat=Number(document.documentElement.dataset.seat)||0,me=rider(seat),foe=rider(1-seat)
 scene.add(me,foe)
+const bikeShadowGeo=new T.CircleGeometry(1,32)
+const bikeShadowMat=new T.MeshBasicMaterial({color:0x06091c,transparent:true,opacity:.72})
 for(const b of [me,foe]){
- const shadow=new T.Mesh(new T.CircleGeometry(1,32),new T.MeshBasicMaterial({color:0x06091c,transparent:true,opacity:.72}))
+ const shadow=new T.Mesh(bikeShadowGeo,bikeShadowMat)
  shadow.rotation.x=-Math.PI/2;shadow.position.y=.052;shadow.scale.set(.73,2.3,1);b.add(shadow);b.shadow=shadow
 }
-const {ride,showCards,cards}=formation(scene)
+const {ride,showCards,cards,stats:formationStats}=formation(scene)
 export {showCards}
 const pointerRay=new T.Raycaster()
 export function fieldAnchor({p,i}){
  const o=cards.children.find(o=>o.visible&&o.userData.p===p&&o.userData.i===i)
  if(!o)return null
- const v=o.getWorldPosition(new T.Vector3())
+ const v=o.getWorldPosition(_projVec)
  v.y+=i<5?Math.max(.95,(o.height??1)*o.scale.x*.8):.53
  v.project(cam)
  if(v.z>1||v.z< -1)return null
@@ -106,7 +164,7 @@ export function pickField(x,y){
  }
  return hits.sort((a,b)=>a.d-b.d)[0]
 }
-let dist=0,t=0,offset=0,speed=0,focus=0,side=0,foeLane=2.45
+let dist=0,t=0,offset=0,speed=0,focus=0,side=0,foeLane=2.45,ebBend=0
 const wind=document.querySelector('#wind').getContext('2d')
 const arch=group(scene)
 for(const d of [-1,1]){
@@ -143,24 +201,35 @@ export function road(dt,state){
   dist+=dt*(speed+prev)/7.2
  }
  const boost=T.MathUtils.smoothstep(speed,175,220)
- const bend=-.0025*T.MathUtils.smoothstep(dist,85,firstBend)*Math.cos(Math.max(0,dist-firstBend)/126)
- const curve=z=>bend*z*z
- sections.forEach((s,i)=>{
-  const z=32-((i*6+360-dist%360)%360)
-  s.position.set(curve(z),0,z);s.rotation.y=Math.atan(2*bend*z)
- })
- for(const s of sections)s.updateMatrix()
- for(const {obj,parts} of batches){
-  parts.forEach(([s,m],i)=>obj.setMatrixAt(i,tmp.multiplyMatrices(s.matrix,m)))
-  obj.instanceMatrix.needsUpdate=true
+ const route=scenery?.route||activeTrack.route
+ const visScale=scenery?1.85:1
+ const la=integrateLookahead(route,dist,firstBend,6,6,94,visScale)
+ if(stand)ebBend=0
+ const bend=ebBend=T.MathUtils.damp(ebBend,la.leanBend,3.5,dt)
+ const curve=la.xAt
+ const yawAt=la.yawAt
+ const trackEnv={app:document.getElementById('app'),fog:scene.fog,hemi,light}
+ if(scenery){
+  scenery.update(dist,t,curve,yawAt,dt,bend,speed,trackEnv)
+ }else{
+  sections.forEach((s,i)=>{
+   const z=32-((i*6+360-dist%360)%360)
+   s.position.set(curve(z),0,z);s.rotation.y=-yawAt(z)
+  })
+  for(const s of sections)s.updateMatrix()
+  for(const {obj,parts} of batches){
+   parts.forEach(([s,m],i)=>obj.setMatrixAt(i,tmp.multiplyMatrices(s.matrix,m)))
+   obj.instanceMatrix.needsUpdate=true
+  }
  }
- const z=dist-firstBend
- arch.visible=z<18;arch.position.set(curve(z),0,z);arch.rotation.y=Math.atan(2*bend*z)
+ const gateMeters=activeSprint?.gateMeters??firstBend
+ const z=(dist-gateMeters)*visScale
+ arch.visible=z<18;arch.position.set(curve(z),0,z);arch.rotation.y=-yawAt(z)
  const goal=stand?(state.startX??-2.4):state.motion?.x??(race?r.x:state.x)
  side=step(side,T.MathUtils.clamp((offset-goal)*.15-steer*.16,-.38,.38),dt*8)
  offset=state.motion?goal:step(offset,goal,dt*8)
  me.position.x=offset;me.rotation.z=side-bend*56
- const formationMix=T.MathUtils.smoothstep(dist,firstBend+4,firstBend+120)
+ const formationMix=T.MathUtils.smoothstep(dist,gateMeters+4,gateMeters+120)
  const motion=state.motion
  const delta=motion?.gap??(r.meters-r.enemyMeters)
  state.duelMix=step(state.duelMix??0,state.focusDuel?1:0,dt*6)
@@ -224,14 +293,14 @@ export function road(dt,state){
  const hand=p=>{
   if(!cast||cast.p!==p)return [state.active===p?frame:0,false]
   const t=cast.age
-  return [Math.round(t<.56?140*t/.56:Math.min(195,140+55*(t-.56)/.38)),t>=.56]
+  return [castFrame(t),t>=castRelease]
  }
- const frame=drawTime<0?0:Math.round(Math.min(195,drawTime*78))
+ const frame=drawTime<0?0:Math.round(Math.min(195,drawTime*drawRate))
  const spin=(state.rev||0)*12
  const control=(p,bike)=>({
   stand,countdown:state.countdown,brake:bike?.brake,
   turn:T.MathUtils.clamp((bike?.steer??(p?0:steer))+bend*185,-1,1),
-  cast:cast?.p===p?cast:null,draw:state.drawOwner===p&&drawTime>=0?state.drawId:null
+  onDraw:state.onDraw,cast:cast?.p===p?cast:null,draw:state.drawOwner===p&&drawTime>=0?state.drawId:null
  })
  me.step(dt,speed/3.6,...hand(0),spin,control(0,motion?.own))
  foe.step(dt,(motion?.otherV??(race?r.enemySpeed:speed))/3.6,...hand(1),spin,control(1,motion?.other))
@@ -239,23 +308,32 @@ export function road(dt,state){
  focus=step(focus,stand?0:1-formationMix,dt*4)
  const rear=tracking?Math.min(4,Math.max(0,rearGap)):0
  const bias=state.seat===1?-1:1
- cam.position.set(offset*(.80-.24*focus)+2.25*bias,4.05+.55*focus+rear*.14,9.25+.8*focus+rear*.94)
- cam.lookAt(offset*(.70-.24*focus)+.33*bias,1.48,-3.9+rear*.64)
- cam.fov=56+focus*6
+ const speedNorm=T.MathUtils.smoothstep(speed,105,235)
+ const rumble=(stand||state.closeup||state.wide>0.3)?0:speedNorm*0.024
+ const rx=rumble?Math.sin(t*37)*rumble:0
+ const ry=rumble?Math.cos(t*49)*rumble*0.8:0
+ cam.position.set(offset*(.80-.24*focus)+2.25*bias+rx,4.05+.55*focus+rear*.14-speedNorm*0.26+ry,9.25+.8*focus+rear*.94)
+ cam.lookAt(offset*(.70-.24*focus)+.33*bias,1.48-speedNorm*0.08,-3.9+rear*.64)
+ const speedFov=speedNorm*11.0
+ cam.fov=56+focus*5+speedFov
  if(state.wide>0){
   const mix=state.wide,depth=tracking?T.MathUtils.clamp(rearGap,-6,4)*.5:rearGap*.5
-  cam.position.lerp(new T.Vector3(state.mid*.92,6.15+state.rackMix*.75-state.flight*1.4,12.5+state.flight*.48+state.rackMix*2.17+depth+Math.abs(depth)*.91),mix)
-  const target=new T.Vector3(offset*(.70-.24*focus)+.33*bias,1.48,-3.9+rear*.64)
-  cam.lookAt(target.lerp(new T.Vector3(state.mid*.92,2.12-state.rackMix*.62+state.flight*.39,depth-2.25),mix))
+  _camGoal.set(state.mid*.92,6.15+state.rackMix*.75-state.flight*1.4,12.5+state.flight*.48+state.rackMix*2.17+depth+Math.abs(depth)*.91)
+  cam.position.lerp(_camGoal,mix)
+  _camTarget.set(offset*(.70-.24*focus)+.33*bias,1.48,-3.9+rear*.64)
+  _camLook.set(state.mid*.92,2.12-state.rackMix*.62+state.flight*.39,depth-2.25)
+  cam.lookAt(_camTarget.lerp(_camLook,mix))
  }
  if(tracking){
   const farBehind=rearGap>8
   foe.visible=!farBehind
   if(farBehind)for(const o of cards.children)if(o.userData.p===1)o.visible=false
   if(follow>0){
-   const aim=cam.getWorldDirection(new T.Vector3()).multiplyScalar(14).add(cam.position)
-   cam.position.lerp(new T.Vector3(offset*.84+bias*.95,5.3,10.9+(state.rackMix??0)*2),follow)
-   cam.lookAt(aim.lerp(new T.Vector3(offset*.8,1.6,-4),follow))
+   _camAim.copy(cam.getWorldDirection(_camLook)).multiplyScalar(14).add(cam.position)
+   _camGoal.set(offset*.84+bias*.95,5.3,10.9+(state.rackMix??0)*2)
+   cam.position.lerp(_camGoal,follow)
+   _camTarget.set(offset*.8,1.6,-4)
+   cam.lookAt(_camAim.lerp(_camTarget,follow))
   }
  }
  if(state.closeup){
@@ -267,18 +345,47 @@ export function road(dt,state){
  cam.updateProjectionMatrix()
  updateResolution(state.frameSeconds??dt,grid)
  meter.beforeDraw()
- renderer.render(scene,cam)
- meter.afterDraw()
+ try{
+  if(scenery){
+   renderer.autoClear=false
+   renderer.clear()
+   scenery.renderSky(renderer,cam)
+   renderer.clearDepth()
+   renderer.render(scene,cam)
+   renderer.autoClear=true
+  }else{
+   renderer.render(scene,cam)
+  }
+  timing.submitted()
+ }finally{meter.afterDraw()}
  wind.clearRect(0,0,1600,900)
- for(let j=0;j<(stand||state.closeup?0:55+61*boost);j++){
-  const a=j*2.4,u=(j*.618+dist*.026)%1,x=Math.cos(a)*990,y=Math.sin(a)*546,r=.54+.62*u
-  wind.strokeStyle='rgba(197,240,255,'+((.27+.33*boost)*Math.sin(u*Math.PI))+')'
-  wind.lineWidth=1+j%3*.5;wind.beginPath();wind.moveTo(800+x*r,355+y*r);wind.lineTo(800+x*(r+.05+u*.17),355+y*(r+.05+u*.17));wind.stroke()
+ const windFade=stand||state.closeup?0:(1-Math.min(0.65,(state.wide||0)*0.7))
+ const windCount=windFade>0?Math.round(52+speedNorm*76+boost*36):0
+ for(let j=0;j<windCount;j++){
+  const a=j*2.39996,u=(j*.618+dist*.038)%1,x=Math.cos(a)*1020,y=Math.sin(a)*570,r=.48+.66*u
+  const alpha=(.24+speedNorm*.28+boost*.22)*Math.sin(u*Math.PI)*windFade
+  wind.strokeStyle=(theme?.wind||'rgba(182,244,255,')+alpha.toFixed(3)+')'
+  wind.lineWidth=1.15+(j%3)*.65;wind.beginPath();wind.moveTo(800+x*r,355+y*r);wind.lineTo(800+x*(r+.06+u*(.18+speedNorm*.09)),355+y*(r+.06+u*(.18+speedNorm*.09)));wind.stroke()
  }
+ if(scenery&&!state.closeup)theme.draw(wind,route,dist,dist-delta)
  if(state.flight>.1)winglight(wind,cam,cards,state,t)
  if(state.action>=0)paintStrike(wind,cam,state,cards,me,foe)
  state.hits.forEach((h,p)=>damageOverlay(wind,cam,p?foe:me,h,p))
  return Math.round(speed)
 }
 foe.position.z=-8
+export function getResourceStats(){
+ return {
+  trackId:activeTrack.id,
+  timing:{firstMs:timing.firstMs,last:timing.last},
+  lighting:{sun:sun.visible,fog:scene.fog.color.getHex(),density:scene.fog.density,
+   sky:hemi.color.getHex(),ground:hemi.groundColor.getHex(),ambient:hemi.intensity,
+   key:light.color.getHex(),intensity:light.intensity},
+  trackTheme:activeTrack.theme,
+  loadedThemes:[...loadedThemes.keys()],
+  renderer:renderer.info,
+  formation:formationStats?.()??null
+ }
+}
+if(typeof window!=='undefined')window.__rdStats=getResourceStats
 export const prepared=warmEffects(renderer,scene)
