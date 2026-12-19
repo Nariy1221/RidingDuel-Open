@@ -1,3 +1,4 @@
+import {drawVisible,drawCue} from './beats.mjs'
 import * as T from 'three'
 
 // Coordinates are in metres, forward is -Z. Use the same chassis for both seats.
@@ -50,7 +51,8 @@ export function rider(index){
  shell(torso,0,.57,-.46,.196,.223,.222,steel)
  shell(torso,0,.56,-.5,.204,.076,.224,light,0,true)
  shell(torso,0,.67,-.46,.19,.132,.22,accent)
- root.step=(dt,v,frame,release,spin=0)=>{
+ root.step=(dt,v,frame,release,spin=0,control)=>{
+  if(control?.draw!=null&&!control.cast&&frame>=drawCue(index)&&drawVisible(index,frame,release))control.onDraw?.(frame)
   for(const wheel of wheels)wheel.rotation.x-=dt*(v+spin)/.425
   torso.rotation.x=(root.recoil?.back||0)*.3
   torso.rotation.z=(root.recoil?.bend||0)*.35+Math.sin(Math.min(1,frame/150)*Math.PI)*.12

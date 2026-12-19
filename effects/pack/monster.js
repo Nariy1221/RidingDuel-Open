@@ -1,17 +1,32 @@
 import * as T from 'three'
 import db from './monsters.json'
+const SHARED_OCTA=new T.OctahedronGeometry()
+const SHARED_HALO=new T.RingGeometry(.91,.97,48)
+const SHARED_SHIELD=new T.IcosahedronGeometry(1.28,1)
+const GLOW_COL=new T.Color(0xb9faff)
+const GUARD_COL=new T.Color(0x67bcff)
+const GUARD_EMISSIVE=new T.Color(0x144bff)
+const pendingLoads=new Map()
 export async function loadModel(n){
  const id=n+10
- if(!db[id]){
-  const r=await fetch('/assets/m'+String(n).padStart(2,'0')+'.json',{signal:AbortSignal.timeout(4000)})
-  if(!r.ok)throw Error('Model '+n)
-  const data=await r.json()
-  if(!data?.parts?.length||!data.tex||!data.center||!data.size||
-     !['Wait','Attack','Summon','Death'].every(key=>data[key]?.length))throw Error('模型数据不完整 '+n)
-  for(const url of Object.values(data.tex))textured(url)
-  db[id]=data
+ if(db[id])return id
+ if(!pendingLoads.has(id)){
+  pendingLoads.set(id,(async()=>{
+   try{
+    const r=await fetch('/assets/m'+String(n).padStart(2,'0')+'.json',{signal:AbortSignal.timeout(4000)})
+    if(!r.ok)throw Error('Model '+n)
+    const data=await r.json()
+    if(!data?.parts?.length||!data.tex||!data.center||!data.size||
+       !['Wait','Attack','Summon','Death'].every(key=>data[key]?.length))throw Error('模型数据不完整 '+n)
+    for(const url of Object.values(data.tex))textured(url)
+    db[id]=data
+    return id
+   }finally{
+    pendingLoads.delete(id)
+   }
+  })())
  }
- return id
+ return pendingLoads.get(id)
 }
 const maps=new Map()
 function textured(url){
@@ -25,7 +40,7 @@ export function preloadMonsters(){
 }
 function generic(body,id){
  const panels=[]
- function piece(x,y,z,a,b,c,color,angle=0,geo=new T.OctahedronGeometry()){
+ function piece(x,y,z,a,b,c,color,angle=0,geo=SHARED_OCTA){
   const mesh=new T.Mesh(geo,new T.MeshStandardMaterial({color,metalness:.3,roughness:.45,emissive:color,emissiveIntensity:.18}))
   mesh.position.set(x,y,z);mesh.scale.set(a,b,c);mesh.rotation.z=angle;body.add(mesh);return mesh
  }
@@ -73,6 +88,7 @@ function idlePose(track,frame,center){
 }
 export function monster(id){
  const body=new T.Group(),root=new T.Group();root.add(body)
+ const ownedGeos=[]
  if(!db[id])root.pose=generic(body,id)
  else{
   const a=db[id],scale=Math.min(id===3||id===4?4.65/a.size[0]:2.8/a.size[0],2.4/a.size[1])
@@ -81,6 +97,7 @@ export function monster(id){
   for(const [k,x,uv,tr,weights] of a.parts){
    const geo=new T.BufferGeometry(),pos=new T.Float32BufferAttribute(x,3)
    geo.setAttribute('position',pos);geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(tr)
+   ownedGeos.push(geo)
    const mesh=new T.Mesh(geo,new T.MeshBasicMaterial({map:textured(a.tex[k]),side:T.DoubleSide,alphaTest:.22}))
    mesh.frustumCulled=false;body.add(mesh);tracks.push({x,pos,weights})
   }
@@ -126,30 +143,41 @@ export function monster(id){
                 :new T.Box3().setFromObject(body,true).getSize(new T.Vector3())
  root.span=size.x**.32*size.y**.68
  root.height=size.y
- const halo=new T.Mesh(new T.RingGeometry(.91,.97,48),new T.MeshBasicMaterial({side:T.DoubleSide,transparent:true,opacity:.78,depthWrite:false}))
+ const halo=new T.Mesh(SHARED_HALO,new T.MeshBasicMaterial({side:T.DoubleSide,transparent:true,opacity:.78,depthWrite:false}))
  halo.rotation.x=-Math.PI/2;root.add(halo)
- const shield=new T.Mesh(new T.IcosahedronGeometry(1.28,1),new T.MeshBasicMaterial({color:0x58bcff,wireframe:true,transparent:true,opacity:.24,depthWrite:false}))
+ const shield=new T.Mesh(SHARED_SHIELD,new T.MeshBasicMaterial({color:0x58bcff,wireframe:true,transparent:true,opacity:.24,depthWrite:false}))
  shield.position.y=.92;root.add(shield)
  root.fade=(amount,light=0)=>{
   for(const part of body.children){
    const m=part.material
    if(m.transparent!==(amount<1)){m.transparent=amount<1;m.needsUpdate=true}
    m.opacity=amount;m.depthWrite=amount>=.5
-   m.color.copy(m.userData.base).lerp(glow,light)
+   m.color.copy(m.userData.base).lerp(GLOW_COL,light)
   }
   halo.material.opacity=.78*amount;shield.material.opacity=.24*amount
  }
- const glow=new T.Color(0xb9faff)
  const materials=body.children.map(m=>[m.material,m.material.color.clone()])
  root.status=(p,def,guard=def?1:0)=>{
   shield.visible=def
   halo.material.color.setHex(def?0x3ca8ff:p?0xff845e:0x5dffea)
   for(const [m,c] of materials){
    m.color.copy(c)
-   m.color.lerp(new T.Color(0x67bcff),guard)
-   if(m.emissive)m.emissive.copy(c).lerp(new T.Color(0x144bff),guard)
-   m.userData.base=m.color.clone()
+   m.color.lerp(GUARD_COL,guard)
+   if(m.emissive)m.emissive.copy(c).lerp(GUARD_EMISSIVE,guard)
+   if(!m.userData.base)m.userData.base=new T.Color()
+   m.userData.base.copy(m.color)
   }
+ }
+ let disposed=false
+ root.dispose=()=>{
+  if(disposed)return
+  disposed=true
+  for(const g of ownedGeos)g.dispose()
+  for(const [m] of materials)m.dispose()
+  halo.material.dispose()
+  shield.material.dispose()
+  root.tag?.dispose?.()
+  root.removeFromParent()
  }
  return root
 }

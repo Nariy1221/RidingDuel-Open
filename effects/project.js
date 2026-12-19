@@ -3,6 +3,7 @@ import * as T from 'three'
 
 const sat=x=>Math.max(0,Math.min(x,1))
 export const ease=x=>sat(x)**2*(3-2*sat(x))
+const unitQuad=new T.PlaneGeometry()
 const maps={}
 function tile(k){
  if(!maps[k]){
@@ -26,7 +27,7 @@ export function projection(scene,draw,id,back,sync,def,broken=false){
  const tint=broken?0xff8245:def?0x459aff:sync?0x88ffdf:back?0xd28bff:id>=7?0x55ffba:0xffd573
  function plane(map,add=true){
   const mat=new T.MeshBasicMaterial({map,color:add?tint:0xffffff,transparent:true,depthWrite:false,side:T.DoubleSide,blending:add?T.AdditiveBlending:T.NormalBlending})
-  const m=new T.Mesh(new T.PlaneGeometry(),mat);obj.add(m);return m
+  const m=new T.Mesh(unitQuad,mat);obj.add(m);return m
  }
  const summon=!broken&&id<7
  const seal=plane(tile(broken?'break':sync?'seal':'normal'))
@@ -41,9 +42,12 @@ export function projection(scene,draw,id,back,sync,def,broken=false){
   if(air>=1)card.visible=false
   if(p)card.scale.multiplyScalar(1.23)
  }
+ let disposed=false
  obj.dispose=()=>{
+  if(disposed)return
+  disposed=true
   if(card)card.material.map.dispose()
-  for(const m of obj.children){m.material.dispose();m.geometry.dispose()}
+  for(const m of obj.children)m.material.dispose()
   scene.remove(obj)
  }
  obj.run=(pos,u,origin,air)=>{

@@ -1,3 +1,4 @@
+import {impactMs} from '../../racing/beats.mjs'
 import * as T from 'three'
 import joints from './joints.json'
 import tiles from './attack-tiles.json'
@@ -11,7 +12,7 @@ const rand=i=>Math.abs(Math.sin(i*431.733+12.17)*4573)%1
 export function strike(id,blocked){
  const dragon=id===3||id===4
  const launch=dragon?1.16:.48
- return {id,dragon,blocked,launch,impact:launch+(dragon?.32:.33),key:dragon?98/(joints[id].Jaw.length-1):.42}
+ return {id,dragon,blocked,launch,impact:impactMs(dragon)/1000,key:dragon?98/(joints[id].Jaw.length-1):.42}
 }
 export function poseTime(d,t){
  if(t<d.launch)return t/d.launch*d.key

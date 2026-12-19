@@ -1,3 +1,4 @@
+import {drawRate,castFrame,castRelease} from '../../racing/beats.mjs'
 import {Matrix4,Vector3,Quaternion,MathUtils} from 'three'
 
 const smooth=MathUtils.smoothstep
@@ -90,9 +91,9 @@ export function drivingRig(data,anim,recoilRig){
   if(c.draw!=null)draw=c.draw
   cast=c.cast
   const playing=action==='cast'
-  const frame=Math.min(195,Math.round(playing?(age<.56?age*250:140+55*(age-.56)/.38):age*78))
+  const frame=playing?castFrame(age):Math.min(195,Math.round(age*drawRate))
   result.frame=action?frame:0
-  result.release=playing&&age>=.56
+  result.release=playing&&age>=castRelease
   if(action){
    localize(anim[frame])
    if(hit>.001&&neck!=null)mix(layer[neck],headReaction,hit)

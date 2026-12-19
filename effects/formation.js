@@ -1,3 +1,4 @@
+import {castRelease} from '../racing/beats.mjs'
 import {equipTrap,shift,shatter} from './card-motion.js'
 import {poseTime} from './strike.js'
 import {passage} from './passage.js'
@@ -31,30 +32,73 @@ function label(){
   g.fillStyle=col;g.font='bold 40px Arial';g.fillText((def?'守 ':'攻 ')+value,221,59,151)
   map.needsUpdate=true
  }
+ b.dispose=()=>{map.dispose();b.material.dispose();b.removeFromParent()}
  return b
 }
 const top=new T.PlaneGeometry(1,1.43)
-function card(draw){
+function card(draw,texture){
  const b=new T.Group()
  for(const [id,r] of [[-1,0],[8,Math.PI]]){
-  const map=printMap(draw(id));map.colorSpace=T.SRGBColorSpace
-  const face=new T.Mesh(top,new T.MeshBasicMaterial({map}));face.rotation.x=r;b.add(face)
+  const face=new T.Mesh(top,new T.MeshBasicMaterial({map:texture(id,draw)}));face.rotation.x=r;b.add(face)
  }
  b.draw=draw;equipTrap(b)
+ let disposed=false
+ b.dispose=()=>{
+  if(disposed)return
+  disposed=true
+  b.traverse(m=>{if(m.material)m.material.dispose()})
+  b.removeFromParent()
+ }
  return b
 }
+const MAX_OFF_FIELD=16
+const MAX_FACES=64
 export function formation(scene){
  const cards=new T.Group();scene.add(cards)
  const cache=new Map()
  const pos=[[-2.22,-.48],[2.2,-1.4],[-4.35,-2.4],[4.35,-3],[0,-5.3],[-1.8,1.15],[1.8,1.15],[-3.4,1.34],[3.4,1.34],[0,2.08]]
  const faces=new Map()
+ let disposedObjects=0
+ const _rackOut=new T.Vector3()
+ const _fxTarget=new T.Vector3()
+ const _fxOrigin=new T.Vector3()
  function texture(id,draw){
   if(!faces.has(id)){
    const map=printMap(draw(id));map.colorSpace=T.SRGBColorSpace;faces.set(id,map)
+  }else{
+   const map=faces.get(id);faces.delete(id);faces.set(id,map)
   }
   return faces.get(id)
  }
  let events=[],lastCast
+ function pruneCache(maxOffField){
+  const live=new Set(cards.children)
+  for(const e of events)if(e.o)live.add(e.o)
+  let offField=0
+  for(const o of cache.values())if(!live.has(o))offField++
+  if(offField>maxOffField){
+   for(const [k,o] of cache){
+    if(offField<=maxOffField)break
+    if(live.has(o))continue
+    o.dispose?.()
+    cache.delete(k)
+    offField--
+    disposedObjects++
+   }
+  }
+  if(faces.size>MAX_FACES){
+   const usedMaps=new Set()
+   for(const o of cache.values()){
+    o.traverse(m=>{if(m.material?.map)usedMaps.add(m.material.map)})
+   }
+   for(const [id,map] of faces){
+    if(faces.size<=MAX_FACES)break
+    if(usedMaps.has(map))continue
+    map.dispose()
+    faces.delete(id)
+   }
+  }
+ }
  function showCards(state,draw){
   if(state.phase==='ready'){
    for(const e of events){e.portal?.dispose();e.fx?.dispose();e.breakup?.dispose();if(e.type==='exit')scene.remove(e.o)}
@@ -89,10 +133,12 @@ export function formation(scene){
    if(id==null)return
    const key=p+'-'+i+'-'+id,def=state.def[p].has(i)
    if(!cache.has(key)){
-    const obj=i<5?monster(state.models?.[id]??id):card(draw)
+    const obj=i<5?monster(state.models?.[id]??id):card(draw,texture)
     if(i<5){obj.tag=label();obj.add(obj.tag)}
     else if(!state.models)obj.children[0].material.color.setHex(p?0xffbb8a:0x8eefff)
     cache.set(key,obj)
+   }else{
+    const hit=cache.get(key);cache.delete(key);cache.set(key,hit)
    }
    const o=cache.get(key)
    if(i<5&&previous.has(o)&&def!==o.userData.def){
@@ -110,6 +156,7 @@ export function formation(scene){
     add(o,p,i,id,'in',primary?0:.27,i<5?(cast.sync?3.26:primary?2.02:1.75):1.1,def)
    }
   }))
+  pruneCache(state.phase==='ready'?0:MAX_OFF_FIELD)
  }
  // Keep bulky monsters out of the narrow gap between bikes.
  const stations=[[3.65,1.78,-1.5],[.96,4.85,-.36],[-1.24,3.15,-7.9],[-1.49,2.08,-1.1],[1.14,1.96,2.97]]
@@ -122,10 +169,10 @@ export function formation(scene){
   if(s.seat!=null){
    const gap=Math.abs(b.position.z-other.position.z)
    const center=T.MathUtils.lerp(s.mid+sign*3.51,b.position.x,T.MathUtils.smoothstep(gap,3,10))
-   return new T.Vector3(center+sign*1.2*(j-2),.42,b.position.z+3.78-.28*Math.abs(j-2))
+   return _rackOut.set(center+sign*1.2*(j-2),.42,b.position.z+3.78-.28*Math.abs(j-2))
   }
   const rear=Math.max(b.position.z,other.position.z)
-  return new T.Vector3(s.mid+sign*(1.11+1.2*j),.42,rear+4.09-.28*Math.abs(j-2)+.10*(b.position.z-rear))
+  return _rackOut.set(s.mid+sign*(1.11+1.2*j),.42,rear+4.09-.28*Math.abs(j-2)+.10*(b.position.z-rear))
  }
  function ride(me,foe,t,s,dt){
   const teams=s.fields.map(row=>row.slice(0,5).map((id,i)=>({id,i})).filter(c=>c.id!=null)
@@ -247,9 +294,9 @@ export function formation(scene){
     if(absorb){o.position.y+=dt*1.5;o.scale.multiplyScalar(Math.exp(-dt*4))}
     e.breakup?.run(o.position,k,p?1.24:1)
    }else{
-    const target=o?o.position:b.position.clone().add(new T.Vector3(x*(p?-1:1),1.34,z))
-    const origin=b.localToWorld(new T.Vector3(...((p^(s.seat||0))?[.92,2.33,.43]:[1.04,1.57,.11])))
-    const air=Math.max(0,Math.min(1,(a-.56)/.37))
+    const target=o?o.position:_fxTarget.copy(b.position).add(_fxOrigin.set(x*(p?-1:1),1.34,z))
+    const origin=b.localToWorld(_fxOrigin.set(...((p^(s.seat||0))?[.92,2.33,.43]:[1.04,1.57,.11])))
+    const air=Math.max(0,Math.min(1,(a-castRelease)/.37))
     const u=Math.max(0,Math.min(1,(a-.88)/Math.max(.2,len-.88)))
     e.fx?.run(target,u,origin,air)
     if(o&&i>=5){o.visible=air>=1;e.fx.finish(air,p)}
@@ -270,8 +317,21 @@ export function formation(scene){
     if(type==='exit'&&i<5)scene.remove(o)
    }
   }
-  events=events.filter(e=>e.age<e.len)
+  const hadFinished=events.some(e=>e.age>=e.len)
+  if(hadFinished){
+   events=events.filter(e=>e.age<e.len)
+   pruneCache(MAX_OFF_FIELD)
+  }
 
  }
- return {cards,showCards,ride}
+ function stats(){
+  return {
+   activeCards:cards.children.length,
+   cachedObjects:cache.size,
+   cachedFaces:faces.size,
+   activeEvents:events.length,
+   disposedObjects
+  }
+ }
+ return {cards,showCards,ride,stats}
 }

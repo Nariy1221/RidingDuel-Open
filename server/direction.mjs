@@ -1,3 +1,4 @@
+import {beats} from '../racing/beats.mjs'
 // Pick once in the room, using public information only. Alternate takes share
 // a memory per speaker and situation, not per browser or per card slot.
 export function director(random=Math.random,sounds=[]){
@@ -104,8 +105,9 @@ export function director(random=Math.random,sounds=[]){
    finale=[pick(1-w,'loss',[4,5,6]),pick(w,'victory',w?(g.sides[w].lp>=3000?[1,7,40,48,53]:[1,2,3,8,9]):[1,2,3,7,8,9,51,60])]
   }
   if(!g.summoning||g.events.some(e=>e.kind==='arrival'&&e.extra))for(const m of materials)m.length=0
+  const timing=beats(g,prior,events)
   prior=g
-  return {field,events,finale,tuning}
+  return {field,events,finale,tuning,timing}
  }
  function pass(race,now,quiet){
   const gap=race[0].meters-race[1].meters

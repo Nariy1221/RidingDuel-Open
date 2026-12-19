@@ -1,3 +1,4 @@
+import {drawVisible,drawCue} from '../../racing/beats.mjs'
 import * as T from 'three'
 import {recoilRig} from '../recoil.js'
 import {drivingRig} from './driving.js'
@@ -24,13 +25,14 @@ export function rider(index){
   for(const wheel of wheels)wheel.rotation.x+=dt*(v+(index||wheel.position.z<0?spin:0))/(index?1.37:.46)
   const motion=drive&&control&&drive(dt,v,control,root.recoil)
   if(motion){frame=motion.frame;release=motion.release}
+  if(control?.draw!=null&&!control.cast&&frame>=drawCue(index)&&drawVisible(index,frame,release))control.onDraw?.(frame)
   const recoil=frame===0?root.recoil:null
   if(!motion&&prev===frame&&held===release&&!recoil&&!wasHit)return
   held=release;wasHit=!!recoil
   const pose=motion?.pose??rig(anim[frame],recoil)
   prev=frame
   for(const {kind,obj,pos,x,weights} of skin){
-   if(kind===2){obj.visible=!release&&frame>=(index?61:54)&&frame<=160;if(!obj.visible)continue}
+   if(kind===2){obj.visible=drawVisible(index,frame,release);if(!obj.visible)continue}
    const mats=kind===1?pose:card[frame],p=pos.array
    for(let j=0,i=0;j<weights.length;j++,i+=3){
     const w=weights[j];p[i]=p[i+1]=p[i+2]=0

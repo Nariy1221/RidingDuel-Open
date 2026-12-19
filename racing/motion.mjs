@@ -2,7 +2,7 @@
 // reserve so that wheel speed, the road and the distance readout agree.
 export function timeline(seat){
  const samples=[]
- let offset=Infinity,time=-Infinity
+ let offset=Infinity,time=-Infinity,lastMeters=-Infinity
  function add({stamp,race},now){
   if(!Number.isFinite(stamp)||!race||samples.at(-1)?.stamp>=stamp)return
   offset=Math.min(offset,now-stamp)
@@ -12,17 +12,23 @@ export function timeline(seat){
  function read(now){
   if(!samples.length)return null
   const latest=samples.at(-1)
-  time=Math.min(latest.stamp,Math.max(time,samples[0].stamp,now-offset-70))
+  const target=Math.max(time,samples[0].stamp,now-offset-70)
+  time=Math.min(latest.stamp,target)
+  const extra=target>latest.stamp?Math.min(.25,(target-latest.stamp)/1000):0
   while(samples.length>1&&samples[1].stamp<=time)samples.shift()
   const [a,b=a]=samples
   const u=(time-a.stamp)/(b.stamp-a.stamp||1)
   const riders=a.race.map((r,i)=>{
    const end=b.race[i]
    const mix=key=>r[key]+(end[key]-r[key])*u
-   return {...r,meters:mix('meters'),speed:mix('speed'),x:mix('x')}
+   const speed=mix('speed')
+   return {...r,meters:mix('meters')+(extra?speed/3.6*extra:0),speed,x:mix('x')}
   })
   const own=riders[seat],other=riders[1-seat]
-  return {meters:own.meters,gap:own.meters-other.meters,v:own.speed,otherV:other.speed,
+  // Never pull own bike backwards if brief extrapolation slightly overshot the incoming server packet.
+  const meters=Math.max(lastMeters,own.meters)
+  lastMeters=meters
+  return {meters,gap:own.meters-other.meters,v:own.speed,otherV:other.speed,
    x:own.x,otherX:other.x,own,other}
  }
  return {add,read}
