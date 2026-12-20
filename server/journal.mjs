@@ -1,3 +1,4 @@
+import {lane,origin} from '../client/card-location.js'
 import {catalog} from '../engine/decks.mjs'
 const label=code=>catalog[code]?.name||'未知卡'
 const publicName=c=>!c?'':c.position&5?label(c.code):'盖卡'
@@ -15,7 +16,7 @@ export function journal(){
    const key=p*10+i
    for(const lost of e.missedEffects||[]){
     const next=e.stack?.at(-1)
-    const where=e.missedEffects.length>1&&lost.zone===4?' · 怪兽区 '+(lost.i+1):''
+    const where=e.missedEffects.length>1&&lost.zone===4?' · '+lane(lost.i):''
     add(lost.p,'◷ '+label(lost.code)+where+' · 错过发动时点',lost.code,
      next?'触发后还需结算'+(' ①②③④⑤⑥⑦⑧⑨⑩'[e.link]||e.link)+label(next.code)+'，连锁结束时已错过发动时点。':'后续处理结束时，已错过该效果的发动时点。')
    }
@@ -55,11 +56,11 @@ export function journal(){
     case 'reveal':add(g.active,(e.adjust?'流星龙 · '+e.count+' 张调整 · '+(e.count?'可攻击 '+e.count+' 次':'无法攻击')+'　':'公开 ')+e.codes.map(label).join('、'));break
     case 'chain':
      links.set(e.link,e)
-     add(p,'连锁 '+e.link+' · 发动 '+label(code)+(e.onSummon?' · 必发':e.zone===4?' · 怪兽区 '+(e.i+1):''),code,e.effect||catalog[code]?.desc)
+     add(p,'连锁 '+e.link+' · 发动 '+label(code)+(e.onSummon?' · 必发':''),code,e.effect||catalog[code]?.desc)
      break
     case 'target':{
      const source=links.get(e.link),d=e.dest
-     if(source)add(source.p,'连锁 '+e.link+' · '+label(source.code)+' → '+(source.p===d.p?'己方':'对方')+({4:'怪兽区',8:'后场',16:'墓地',32:'除外区'}[d.zone])+' '+(d.slot+1)+(e.publicCode?' '+label(e.publicCode):d.zone===8?' 盖卡':''),source.code)
+     if(source)add(source.p,'连锁 '+e.link+' · '+label(source.code)+' → '+origin({enemy:source.p!==d.p,zone:d.zone}).replace('我方','己方')+(e.publicCode?' '+label(e.publicCode):d.zone===8?' · '+lane(d.slot)+'盖卡':''),source.code)
      break
     }
     case 'negate':case 'resolve':{

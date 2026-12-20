@@ -1,3 +1,5 @@
+import {cardMeta,mountList,rememberList} from './card-list.js'
+import {origin,lane} from './card-location.js'
 import {timingHint} from './timing-hint.js'
 const $=id=>document.getElementById(id)
 function node(tag,cls,text=''){
@@ -8,7 +10,7 @@ function button(cls,text,fn){
  b.onclick=e=>{if(e.detail<2)fn()}
  return b
 }
-export function selectionUI({seat,forecastChoice,choose,answer,info,name,card,multi,valid,refresh}){
+export function selectionUI({seat,forecastChoice,choose,answer,info,name,card,lookup,multi,valid,refresh}){
  const rail=node('aside','worldRail'),targets=node('section','fieldPick'),bar=node('section','pickBar')
  $('app').append(rail,targets,bar)
  const heading=node('div','worldHead','高速世界 Ⅱ'),value=node('b','')
@@ -21,6 +23,17 @@ export function selectionUI({seat,forecastChoice,choose,answer,info,name,card,mu
  })
  const notice=node('div','worldConfirm')
  rail.append(notice)
+ let list=null
+ function enter(g,old){
+  const q=g.prompt
+  if(!list||!old||list.q!==old.prompt||q?.kind!=='SELECT_UNSELECT_CARD'||list.q.kind!==q.kind||
+   g.turn!==old.turn||g.links.length!==old.links.length||!q.rows.some(r=>list.order.has(key(r)))||
+   ![q,list.q].some(p=>p.rows.some(r=>r.label.startsWith('撤回')))){
+   list=null
+  }else list.q=q
+ }
+ // Preserve displayed order across engine responses. Answer indices are valid only for the latest prompt.
+ const key=r=>[!!r.enemy,r.zone,r.slot,r.code].join(':')
  let expanded=null,live=null,undo=null
  let boardPrompt=null,hit=null,ready=new Set()
  function dismiss(){
@@ -114,7 +127,7 @@ export function selectionUI({seat,forecastChoice,choose,answer,info,name,card,mu
    b.dataset.slot=i
    const action=replay&&i===original?'原目标':replay&&arrivals.includes(i)?'新登场':''
    const stat=!c.code?'守 ？':c.position&12?'守 '+c.defense:'攻 '+c.attack
-   b.append(node('small','', '怪兽区 '+(i+1)),card(c.code),node('strong','',c.code?name(c.code):'里侧怪兽'),node('b','',stat))
+   b.append(card(c.code),node('strong','',c.code?name(c.code):'里侧怪兽'),node('b','',stat))
    const prior=progress?.targets[i],hits=prior?.hits||0
    const special=progress?.mode==='special'&&prior?.special
    if(index<0&&hits&&progress?.mode){
@@ -162,7 +175,7 @@ export function selectionUI({seat,forecastChoice,choose,answer,info,name,card,mu
   if(!items.length)return false
   const field=items.every(({r})=>[4,8].includes(r.zone)&&r.slot<5)
   const hand=items.every(({r})=>r.hand!=null)&&new Set(items.map(({r})=>r.hand)).size===items.length
-  const pile=items.every(({r})=>[1,16,32,64].includes(r.zone)&&r.code)&&q.kind!=='SELECT_UNSELECT_CARD'
+  const pile=items.every(({r})=>[1,16,32,64].includes(r.zone)&&r.code)
   if(!field&&!hand&&!pile)return false
   if(field&&new Set(items.map(({r})=>[r.enemy,r.zone,r.slot].join('-'))).size!==items.length)return false
   const mode=field?'field':hand?'hand':'pile'
@@ -170,12 +183,20 @@ export function selectionUI({seat,forecastChoice,choose,answer,info,name,card,mu
   const link=g.links.at(-1)
   const tune=q.tune
   const movable=field&&q.kind==='SELECT_CARD'&&!!(link||tune)
-  const title=({40975574:'红莲共鸣者 · 选择决定回复量的怪兽',511600374:'高速世界 · 选择破坏对象',100100516:'旋风 · 选择破坏对象',74860293:'废品破坏王 · 选择破坏对象',41197012:'真红莲地毯 · 选择复活对象'})[g.links.at(-1)?.code]||q.title
+  let title=({40975574:'红莲共鸣者 · 选择决定回复量的怪兽',511600374:'高速世界 · 选择破坏对象',100100516:'旋风 · 选择破坏对象',74860293:'废品破坏王 · 选择破坏对象',41197012:'真红莲地毯 · 选择复活对象'})[g.links.at(-1)?.code]||q.title
+  if(pile&&q.kind==='SELECT_UNSELECT_CARD'){
+   title='选择卡片'
+   if(g.links.some(l=>l.code===77075360)){
+    const pending=g.links.find(l=>l.code===11069680&&!l.done)?.targets[0]
+    const revive=pending&&!pending.gone&&g.sides[pending.p].grave[pending.slot]
+    title='选择不同等级的调整 · 空位 '+g.sides[seat].field.slice(0,5).filter(c=>!c).length+(revive?' · 稍后复活 '+name(revive):'')
+   }
+  }
   $('controls').dataset.pick=mode
   bar.hidden=false
   if(tune)tune.header(bar);else bar.append(node('strong','',title))
   if(q.multi)bar.append(node('span','',multi.size+' / '+(q.multi.min===q.multi.max?'':'最多 ')+q.multi.max+' 张'))
-  for(const {r,i} of all)if(!r.zone)bar.append(button('',r.label,()=>choose(q,i)))
+  for(const {r,i} of all)if(!r.zone)bar.append(button('',pile&&r.label==='确认素材'?'确认选择':r.label,()=>choose(q,i)))
   if(q.multi){
    const ok=button('go','确认选择',()=>answer([...multi]))
    ok.disabled=!valid();bar.append(ok)
@@ -218,26 +239,38 @@ export function selectionUI({seat,forecastChoice,choose,answer,info,name,card,mu
   }
   targets.hidden=false;targets.className=field?'fieldPick':'pilePick'
   if(pile){
-   const grid=node('div','pickGrid')
-   targets.append(grid)
+   if(list?.q!==q)list={q,order:new Map(),compact:false,left:0,top:0}
+   const state=list,current=new Map()
    for(const x of items){
-    const {r,i}=x
-    const place=(r.enemy?'对方':'我方')+({1:'卡组',16:'墓地',32:'除外',64:'额外'})[r.zone]+' '+(r.slot+1)
-    const tile=node('div','pickTile')
-    const pick=button('pickArt','',()=>choose(q,i))
-    pick.append(card(r.code),node('strong','',name(r.code)),node('small','',place))
-    if(r.zone===16){
-     if(q.multi&&(!multi.size||multi.has(i)||items.length-multi.size===1))forecastChoice(q,i)
-     timingHint(pick,'row'+i,r.missed,name)
-    }
-    pick.onmouseenter=pick.onfocus=()=>{
-     info(r.code)
-     if(q.multi&&r.zone===16){forecastChoice(q,i);timingHint(pick,'row'+i,r.missed,name)}
-    }
-    pick.setAttribute('aria-pressed',String(picked(x)))
-    const detail=button('detail','详情',()=>info(r.code))
-    tile.append(pick,detail);grid.append(tile)
+    const id=key(x.r)
+    state.order.set(id,x.r)
+    current.set(id,x)
    }
+   const different=new Set([...state.order.values()].map(r=>[!!r.enemy,r.zone].join(':'))).size>1
+   const grid=node('div','pickGrid')
+   for(const [id,r] of state.order){
+    const x=current.get(id),tile=node('div','pickTile')
+    const pick=button('pickArt','',()=>{
+     if(!x)return
+     rememberList(grid,state)
+     choose(q,x.i)
+    })
+    const meta=cardMeta(lookup(r.code),name(r.code))
+    if(different)meta.append(node('small','',origin(r)))
+    pick.append(card(r.code),meta)
+    pick.disabled=!x
+    pick.setAttribute('aria-pressed',String(!!x&&picked(x)))
+    if(x&&r.zone===16){
+     if(q.multi&&(!multi.size||multi.has(x.i)||items.length-multi.size===1))forecastChoice(q,x.i)
+     timingHint(pick,'row'+x.i,r.missed,name)
+    }
+    tile.onmouseenter=pick.onfocus=()=>{
+     info(r.code)
+     if(x&&q.multi&&r.zone===16){forecastChoice(q,x.i);timingHint(pick,'row'+x.i,r.missed,name)}
+    }
+    tile.append(pick);grid.append(tile)
+   }
+   mountList(targets,grid,state,refresh)
    return true
   }
   // Keep occupied and empty slots in place for the entire prompt, including local multi-select changes.
@@ -272,9 +305,9 @@ export function selectionUI({seat,forecastChoice,choose,answer,info,name,card,mu
    for(const slot of span){
     const c=g.sides[owner].field[slot+(zone===8?5:0)]
     const x=items.find(({r})=>!!r.enemy===enemy&&r.zone===zone&&r.slot===slot)
-    const where=side+area+(slot+1)
+    const where=side+area+' '+lane(slot)
     if(!c&&!x){
-     row.append(node('div',used.includes(slot)?'vacant':'laneGap',used.includes(slot)?slot+1:'·'))
+     row.append(node('div',used.includes(slot)?'vacant':'laneGap','·'))
      continue
     }
     const code=c?c.code:x.r.code
@@ -303,7 +336,7 @@ export function selectionUI({seat,forecastChoice,choose,answer,info,name,card,mu
     const image=card(code)
     image.classList.add('matArt')
     const text=node('div','matText')
-    text.append(node('small','matSlot',slot+1),node('strong','',label.replace('高速魔法·','')))
+    text.append(node('strong','',label.replace('高速魔法·','')))
     if(badges.length)text.append(node('em','',badges.join(' · ')))
     else if(!code)text.append(node('small','hiddenName','未公开'))
     else if(!(c?.position&5))text.append(node('small','','盖放'))
@@ -319,5 +352,5 @@ export function selectionUI({seat,forecastChoice,choose,answer,info,name,card,mu
   if(!e.target.closest('#world,.fieldPick,.pickBar'))return
   e.preventDefault();e.stopPropagation();undo()
  },true)
- return {reset,dismiss,world,prompt,get live(){return live},hit:(p,i)=>hit?.(p,i)}
+ return {enter,reset,dismiss,world,prompt,get live(){return live},hit:(p,i)=>hit?.(p,i)}
 }

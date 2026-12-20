@@ -1,3 +1,4 @@
+import {actionLabel} from '../client/card-location.js'
 import {roomConnection} from '../client/room-connection.js'
 import vm from 'node:vm'
 import {readFileSync} from 'node:fs'
@@ -9,7 +10,7 @@ const section=(a,b)=>src.slice(src.indexOf(a),src.indexOf(b,src.indexOf(a)))
 const socketCode=section('const connection=roomConnection(', "$('speedbox').insert")
 const code=socketCode+section('function answer(', 'const drag=handDrag(')+section('const handFaces=', 'function panel(')
 const noop=()=>{}
-const controls={drag:{cancel:noop},extra:{reset:noop,paint:noop},picks:{reset:noop,dismiss:noop,prompt:noop,world:noop},
+const controls={actionLabel,drag:{cancel:noop},extra:{reset:noop,paint:noop},picks:{enter:noop,reset:noop,dismiss:noop,prompt:noop,world:noop},
  timing:{auto:noop,paint:noop,prompt:noop,release:noop,reset:noop,enter:noop,skipping:noop},guide:{reset:noop,enter:noop},aim:{cancel:noop},handFaces:[]}
 const element=()=>({dataset:{},classList:{remove:noop,add:noop,toggle:noop},append:noop,
  replaceChildren:noop,setAttribute:noop,remove:noop,querySelector:noop})

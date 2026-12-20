@@ -201,14 +201,46 @@
 .pickBar{top:167px;left:50%;transform:translateX(-50%);padding:10px 18px;display:flex;align-items:center;gap:16px;font-size:22px;white-space:nowrap;z-index:6}
 .pickBar span{color:var(--ice);font-size:18px}
 .pilePick{left:50%;transform:translateX(-50%);top:253px;width:max-content;max-width:1030px;padding:18px 20px}
-.pickGrid{display:flex;gap:14px;overflow:auto;max-width:980px;padding:8px}
+.pickGrid{display:flex;gap:14px;overflow-x:auto;overflow-y:hidden;max-width:942px;padding:8px;scroll-padding-inline:8px;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.pickGrid::-webkit-scrollbar{display:none}
+.pickGrid .pickTile{scroll-snap-align:start}
+.pickView{position:relative}
+.pilePick:has(.layoutToggle){width:1028px;padding:12px 0 0}
+.pilePick:has(.layoutToggle) .pickView{padding-inline:42px}
+#app :is(.pilePick,.extraShelf) .layoutToggle{display:grid;place-items:center;width:100%;height:36px;margin-top:6px;border-top:1px solid #80eade55;background:#0c293b;color:var(--ice)}
+#app :is(.pilePick,.extraShelf) .layoutToggle:hover{background:#17516a;color:white}
+.layoutToggle:after{content:"";width:13px;height:13px;border:solid currentColor;border-width:0 3px 3px 0;transform:translateY(-3px) rotate(45deg)}
+.layoutToggle[aria-expanded=true]:after{transform:translateY(3px) rotate(225deg)}
+.pickGrid{--edgeL:0px;--edgeR:0px;mask-image:linear-gradient(to right,transparent,#000 var(--edgeL),#000 calc(100% - var(--edgeR)),transparent)}
+.pickGrid.moreLeft{--edgeL:18px}
+.pickGrid.moreRight{--edgeR:18px}
+#app :is(.pilePick,.extraShelf) .pileArrow{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:96px;padding:0;background:transparent;color:var(--ice);border-radius:5px}
+#app :is(.pilePick,.extraShelf) .pileArrow:is(:hover,:focus-visible){background:#73ebff22;color:white}
+.pileArrow::after{content:"";display:block;margin:auto;width:13px;height:13px;border:solid currentColor;border-width:3px 3px 0 0;transform:translateX(-3px) rotate(45deg)}
+.pileArrow.prev{left:2px}
+.pileArrow.next{right:2px}
+.pileArrow.prev::after{transform:translateX(3px) rotate(-135deg)}
 .pickTile{position:relative}
 #app .pickTile .pickArt{width:174px;padding:7px;border:2px solid #658296;background:#081c2c;display:flex;flex-direction:column;gap:6px;text-align:left;color:white}
 #app .pickTile .pickArt:hover{border-color:#79ffe6}
 .pickArt :is(canvas,img){width:156px;height:222px}
-.pickArt strong{font-size:17px;max-width:156px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pickMeta{min-width:0;width:100%}
+.pickArt strong{display:block;font-size:17px;max-width:156px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pickArt small{font-size:15px;color:#9ddfd9}
-#app .pickTile .detail{position:absolute;right:5px;bottom:4px;font-size:14px;padding:3px 7px}
+#app .pickTile .pickArt[aria-pressed=true]{border-color:#ffe791;background:#213045}
+#app .pickTile .pickArt:disabled{opacity:.43;filter:grayscale(.75)}
+.pickMeta .stats{display:none}
+.pilePick.compact .pickView{padding-inline:12px}
+:is(.pilePick,.extraShelf).compact .pickGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;max-width:none;max-height:395px;overflow:auto;scrollbar-width:thin;scrollbar-color:#65b4c4 #112c40;scroll-snap-type:none;mask-image:none}
+.compact .pickGrid::-webkit-scrollbar{display:block;width:5px}
+.compact .pickGrid::-webkit-scrollbar-thumb{background:#65b4c4}
+#app .compact .pickTile .pickArt{width:100%;height:88px;flex-direction:row;align-items:center;padding:4px;gap:8px}
+.compact .pickArt :is(canvas,img){width:54px;height:76px;flex:none}
+.compact .pickMeta .stats{display:block;color:#b4dbe9;font-size:14px;white-space:nowrap;margin-top:4px}
+.compact .pickMeta small{font-size:14px}
+#app .compact .pickTile .pickArt[aria-pressed=true]:after{top:3px;right:auto;left:3px;width:23px;height:23px;display:grid;place-items:center;padding:0;font-size:16px}
+#app .compact .pickArt .missBadge{top:auto;bottom:2px;left:3px;right:auto;font-size:12px;padding:3px}
+#app .compact .pickArt:has(.missBadge) .stats{display:none}
 #app .pickTile .pickArt[aria-pressed=true]:after,#hand .marked:after{content:"✓";position:absolute;right:6px;top:6px;color:#192021;background:#ffe791;font-size:23px;padding:2px 8px;border-radius:50%}
 #app:has(.worldConfirm:not([hidden])) #large{visibility:hidden}
 #app:has(.worldRail:not([hidden])):has(#large:not([hidden])) #interval{display:none}
@@ -250,8 +282,6 @@
 .matText{font-size:17px;line-height:21px;min-width:0;width:100%;text-align:center}
 .matText strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .matText small,.matText em{position:absolute;bottom:25px;left:50%;transform:translateX(-50%);font:700 16px/1 "Microsoft YaHei";color:#fff;background:#061423;display:grid;place-items:center;width:var(--art);height:max(22px,calc(var(--art)*.21));white-space:nowrap;border-radius:2px}
-.matText .matSlot{top:1px;left:-4px;bottom:auto;transform:none;color:var(--team);font:italic 800 17px/21px Arial;width:18px;height:22px}
-.duelMat:is([data-rows="1"],[data-rows="2"]) .matText .matSlot{left:-9px;top:-4px}
 .matText .hiddenName{display:none}
 .matText em{color:#ffdf8c;border:1px solid #ffc7528c}
 #app:has(.fieldPick:not([hidden]):not(.leaving)) #large{max-height:425px}

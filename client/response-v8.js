@@ -1,7 +1,6 @@
+import {origin,source,actionLabel,lane} from './card-location.js'
 import {chainScene} from './chain-scene.js'
 const $=id=>document.getElementById(id)
-const zones={1:'卡组',2:'手牌',4:'怪兽区',8:'后场',16:'墓地',32:'除外',64:'额外'}
-const positions=(p,seat,zone,i)=>(p===seat?'我方':'对方')+(zones[zone]||'场上')+' '+(i+1)
 const num=n=>' ①②③④⑤⑥⑦⑧⑨⑩'[n]||'#'+n
 export function decision(g,seat,mode){
  const q=g?.prompt
@@ -15,9 +14,9 @@ export function cockpit({seat,fieldAnchor,get,send,show,card,name,choose,grave})
  $('app').append(box)
  const scene=chainScene({card,name,fieldAnchor,seat})
  const chain=scene.play
- let base='auto',temp='',phase='',lastSeq=-1,skipSeq=-1,shown=null,lastClick=-Infinity,prevSlots=null
+ let base='auto',temp='',phase='',lastSeq=-1,skipSeq=-1,shown=null,lastClick=-Infinity
  const mode=()=>temp||base
- function reset(){scene.clear();lastSeq=-1;temp='';skipSeq=-1;phase='';shown=null;prevSlots=null;box.hidden=true}
+ function reset(){scene.clear();lastSeq=-1;temp='';skipSeq=-1;phase='';shown=null;box.hidden=true}
  reset()
  function release(){
   if(temp==='off'){temp='all';skipSeq=-1;paint()}
@@ -29,7 +28,7 @@ export function cockpit({seat,fieldAnchor,get,send,show,card,name,choose,grave})
  function target(g,c){
   const s=g.sides[c.p]
   const v=c.zone===16?s.grave[c.slot]:[4,8].includes(c.zone)?s.field[c.slot+(c.zone===8?5:0)]?.code:null
-  return positions(c.p,seat,c.zone,c.originalSlot??c.slot)+(v?' '+name(v):'')
+  return origin({zone:c.zone,enemy:c.p!==seat})+(v?' '+name(v):c.zone===8?' · '+lane(c.slot)+'盖卡':'')
  }
  function line(g,l){
   return (g.links?.length>1?num(l.link)+' ':'')+mine(l.p)+' '+name(l.code)+(l.targets.length?' → '+l.targets.map(c=>c.text||target(g,c)).join('、'):'')+
@@ -150,11 +149,11 @@ export function cockpit({seat,fieldAnchor,get,send,show,card,name,choose,grave})
    return verb+(note?' · '+note:'')
   }
   if(r.label.startsWith('发动 ')||r.label==='发动效果')return (get().db[r.code]?.type&1?'发动效果':'发动')+' · '+cost(get().g,r)
-  return r.label
+  return actionLabel(r)
  }
  function prompt(q){
   const {g,multi}=get()
-  if(!['SELECT_CHAIN','SELECT_EFFECTYN','SELECT_YESNO','SELECT_OPTION','SELECT_CARD','SELECT_UNSELECT_CARD','SELECT_TRIBUTE','SELECT_SUM'].includes(q.kind)){prevSlots=null;return false}
+  if(!['SELECT_CHAIN','SELECT_EFFECTYN','SELECT_YESNO','SELECT_OPTION','SELECT_CARD','SELECT_UNSELECT_CARD','SELECT_TRIBUTE','SELECT_SUM'].includes(q.kind))return false
   const ops=$('ops'),chain=q.kind==='SELECT_CHAIN',effect=chain||q.kind==='SELECT_EFFECTYN'
   const title=node('div',chain?reason(g,q):q.title,'askTitle')
   if(q.trigger){
@@ -177,17 +176,6 @@ export function cockpit({seat,fieldAnchor,get,send,show,card,name,choose,grave})
    }
    title.append(node('small','　已选 '+multi.size+' / '+(q.multi.min===q.multi.max?'':'最多 ')+q.multi.max))
   }
-  if(q.kind==='SELECT_UNSELECT_CARD'&&g.links?.some(l=>l.code===77075360)){
-   const pending=g.links.find(l=>l.code===11069680&&!l.done)?.targets[0]
-   title.textContent='选择不同等级的调整 · 空位 '+g.sides[seat].field.slice(0,5).filter(c=>!c).length+(pending?' · 稍后复活 '+target(g,pending):'')
-  }
-  if(q.kind==='SELECT_UNSELECT_CARD'&&real.some(x=>x.r.zone===1)){
-   const id=r=>r.zone+':'+r.code+':'+r.slot
-   const slots=prevSlots||real.map(x=>x.r)
-   for(const {r} of real)if(!slots.some(x=>id(x)===id(r)))slots.push(r)
-   prevSlots=slots
-   rows.splice(0,rows.length,...slots.map(r=>real.find(x=>id(x.r)===id(r))||{r,i:-1}),...rows.filter(x=>!real.includes(x)))
-  }else prevSlots=null
   $('controls').classList.add('asking')
   ops.append(title,grid,foot)
   for(const {r,i} of rows){
@@ -200,12 +188,12 @@ export function cockpit({seat,fieldAnchor,get,send,show,card,name,choose,grave})
    }
    const tile=node('div','','candidate'),peek=btn('',()=>show(r.code),'peek')
    tile.dataset.dest=[r.enemy?1-seat:seat,r.zone,r.slot].join('-')
-   peek.append(card(r.code));peek.title='查看 '+name(r.code)
+   peek.append(card(r.code));peek.setAttribute('aria-label','查看 '+name(r.code))
    peek.onmouseenter=()=>show(r.code)
-   const label=effect?name(r.code):r.label
+   const label=effect?name(r.code):actionLabel(r)
    const b=btn('',()=>choose(q,i),multi.has(i)?'picked':'')
    b.disabled=i<0
-   b.append(node('small',effect?positions(r.enemy?1-seat:seat,seat,r.zone,r.slot):multi.has(i)?'✓ 已选':'选择'),node('strong',label))
+   b.append(node('small',effect?source(r,q.rows):multi.has(i)?'✓ 已选':'选择'),node('strong',label))
    if(q.multi)b.setAttribute('aria-pressed',String(multi.has(i)))
    if(effect)b.append(node('span',chain&&!q.trigger&&r.code===50091196?'加速同调 · 查看候选':cost(g,r)))
    if(q.kind==='SELECT_CARD'&&[4,8,16,32].includes(r.zone)){

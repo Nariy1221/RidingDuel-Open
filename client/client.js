@@ -1,3 +1,4 @@
+import {lane,actionLabel} from './card-location.js'
 import * as mix from './duel-audio.js'
 import {timingHint} from './timing-hint.js'
 import {extraDeck} from './extra-deck.js'
@@ -188,7 +189,7 @@ function receive(a){
   if(!game){track(a);s.x=s.race.x;s.finishFrame=true}
   stream.add(a,performance.now())
   if(a.game.prompt&&a.game.prompt.kind!=='SELECT_IDLECMD'&&settings.open)settings.close()
-  const old=game;game=a.game;guide.enter(game);visibleBoard=game.frames?.length?old:null;timing.enter(game,seq,old)
+  const old=game;game=a.game;picks.enter(game,old);guide.enter(game);visibleBoard=game.frames?.length?old:null;timing.enter(game,seq,old)
   if((game.prompt&&!timing.skipping(seq))||game.winner!=null){grave.close();$('modal').hidden=true}
   ui.update(game.frames?.length&&old?old:game);inspected=null;selected=-1;multi.clear()
   if(!game.frames?.length&&!game.events.some(e=>e.onSummon))updateAction(old,game)
@@ -405,13 +406,13 @@ const presentation=createPresentation({
     const places=document.createElement('div')
     places.className='missSlots'
     for(const x of slots){
-     const slot=(x.p===seat?'我方':'对方')+'怪兽区 '+(x.i+1)
+     const slot=(x.p===seat?'我方':'对方')+' · '+lane(x.i)
      const tag=document.createElement('span')
      tag.textContent=slot
      places.append(tag)
      const icon=document.createElement('span')
      icon.className='missClock'
-     icon.textContent='◷ '+(x.i+1)
+     icon.textContent='◷'
      icon.setAttribute('aria-label',slot+' '+name(x.code)+' 错过发动时点')
      $('app').append(icon)
      missedSlots.set(icon,{p:x.p^seat,i:x.i})
@@ -486,7 +487,7 @@ const ui=interaction({seat,names,card:preview,lookup:code=>db[code],clear:()=>{i
  if(choices.length&&q?.multi&&validSum(q.multi,[...multi]))choices.push(['确定选择',()=>answer([...multi])])
  ui.menu({p,i},name(code),choices)
 }})
-const picks=selectionUI({seat,forecastChoice,choose,answer,info,name,card:preview,multi,refresh:render,valid:()=>validSum(game.prompt.multi,[...multi])})
+const picks=selectionUI({seat,forecastChoice,choose,answer,info,name,card:preview,lookup:id=>db[id],multi,refresh:render,valid:()=>validSum(game.prompt.multi,[...multi])})
 const aim=fieldAim({get:()=>({live:picks.live,g:game,q:game?.prompt,seq,enabled:!!game&&!busy&&!fold&&!connection.pending&&msg?.stage==='duel'&&msg.online.every(Boolean)&&(!$('controls').dataset.pick||!!picks.live)&&!grave.visible()&&$('modal').hidden&&$('log').hidden&&!$('settings').open}),
  send,answer,seat,points:aimPoints,pick:pickField,highlight:highlightField,anchor:fieldAnchor,
  inspect:ui.fieldClick,close:ui.hideMenu,info,name})
@@ -578,12 +579,12 @@ function render(){
  if(timing.auto(seq))return
  const declare=game.events.find(e=>e.kind==='declare'&&e.p===seat)
  const auto=game.events.find(e=>e.onSummon)
- const tip=auto?name(auto.code)+' · 登场效果自动发动　':declare?names[declare.p]+(declare.redirect?' 调整目标 ':' 攻击 ')+(declare.j<0?'骑手':'怪兽区 '+(declare.j+1))+' · ':game.events.some(e=>e.kind==='chain'&&e.p===seat)?'连锁 · '+name(game.events.filter(e=>e.kind==='chain').at(-1).code)+'　':''
+ const tip=auto?name(auto.code)+' · 登场效果自动发动　':declare?names[declare.p]+(declare.redirect?' 调整目标 ':' 攻击 ')+(declare.j<0?'骑手':name(game.sides[1-declare.p].field[declare.j]?.code))+' · ':game.events.some(e=>e.kind==='chain'&&e.p===seat)?'连锁 · '+name(game.events.filter(e=>e.kind==='chain').at(-1).code)+'　':''
  if(connection.rejected&&q)say('回答未确认，请重新选择 · '+q.title)
  else say(tip+(q?q.kind==='SELECT_CHAIN'?'请选择响应卡片，或不发动':q.title:'等待'+names[game.actor]+'操作')+(fold?'　空格展开':''))
  if(fold&&q)say('等待选择 · 空格展开手牌')
  const foe=game.sides[other]
- $('foe').innerHTML=foe.field.slice(0,5).map((c,i)=>c?'<div>'+(i+1)+'　'+name(c.code)+(c.code?' ★'+(c.level??db[c.code]?.level):'')+'　'+(!c.code?'未公开':c.position&12?'守 '+c.defense:'攻 '+c.attack)+'</div>':'').join('')
+ $('foe').innerHTML=foe.field.slice(0,5).map((c,i)=>c?'<div>'+name(c.code)+(c.code?' ★'+(c.level??db[c.code]?.level):'')+'　'+(!c.code?'未公开':c.position&12?'守 '+c.defense:'攻 '+c.attack)+'</div>':'').join('')
  const scroll=$('ops').prompt===q?$('ops').querySelector('.actionList')?.scrollTop:0
  delete $('ops').dataset.triggerSlot
  $('ops').prompt=q
@@ -653,7 +654,7 @@ function render(){
   if(!decision&&r.hand!=null||idle&&r.code===511600374)return
   if(idle&&r.zone===64&&r.label.startsWith('同调'))return
   const status=r.progress
-  const label=status?(r.direct?'直接攻击':status.used?'再攻击':'攻击')+' · '+name(r.code):r.direct?'直接攻击 · '+name(r.code):r.label
+  const label=status?(r.direct?'直接攻击':status.used?'再攻击':'攻击')+' · '+name(r.code):r.direct?'直接攻击 · '+name(r.code):actionLabel(r)
   const fixed=/^(战斗阶段|主要阶段|结束回合|确认素材|取消$)/.test(label)
   const b=btn('ops',(multi.has(i)?'✓ ':'')+label,()=>choose(q,i),multi.has(i)?'on':/战斗阶段|^同调|确认素材/.test(label)?'main':'')
   if(q.kind==='SELECT_BATTLECMD'&&r.label.startsWith('攻击 '))b.classList.add('attackChoice')
@@ -708,7 +709,7 @@ btn('table','场况',()=>{
  if(!game)return $('help').click()
  panel('场况 · 第 '+game.turn+' 回合',[seat,other].map(p=>{
   const d=game.sides[p]
-  return '<h3>'+names[p]+'</h3>'+['怪兽','魔陷'].map((t,k)=>'<div class="line">'+t+'　'+d.field.slice(k*5,k*5+5).map((c,i)=>(i+1)+' '+(c?(c.position&5?'':'盖·')+name(c.code)+(!k&&c.code&&(c.position&5)?' ★'+(c.level??db[c.code]?.level):''):'—')).join('　')+'</div>').join('')+'<div class="line">墓地　'+(d.grave.map(name).join(' / ')||'—')+'</div><small>额外 '+d.extra_size+'　'+d.extra.map(name).join(' / ')+'</small>'
+  return '<h3>'+names[p]+'</h3>'+['怪兽','魔陷'].map((t,k)=>'<div class="line">'+t+'　'+d.field.slice(k*5,k*5+5).map(c=>(c?(c.position&5?'':'盖·')+name(c.code)+(!k&&c.code&&(c.position&5)?' ★'+(c.level??db[c.code]?.level):''):'—')).join('　')+'</div>').join('')+'<div class="line">墓地　'+(d.grave.map(name).join(' / ')||'—')+'</div><small>额外 '+d.extra_size+'　'+d.extra.map(name).join(' / ')+'</small>'
  }).join(''))
 })
 const grave=graveUI({seat,card,choose,answer,get:()=>({game:game&&busy&&visibleBoard||game,db,busy:busy||connection.pending,multi,online:msg?.online.every(Boolean)}),clear:()=>{ui.hideMenu();window.clearDrive()}})

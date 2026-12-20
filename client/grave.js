@@ -1,9 +1,9 @@
+import {source} from './card-location.js'
 const $=id=>document.getElementById(id)
 const el=(tag,text='',cl='')=>{const n=document.createElement(tag);n.className=cl;n.textContent=text;return n}
 function button(label,click,cl=''){
  const b=el('button',label,cl);b.onclick=click;return b
 }
-const origin=r=>({2:'手牌',4:'怪兽区',8:'魔陷区',16:'墓地',64:'额外卡组'}[r.zone]||'场上')
 export function graveUI({seat,card,choose,answer,get,clear}){
  const layer=el('section','','graveShade')
  layer.id='graveView';layer.hidden=true
@@ -45,8 +45,8 @@ export function graveUI({seat,card,choose,answer,get,clear}){
   }
   for(const i of slots){
    const b=button('',()=>inspect(i))
-   b.dataset.slot=i;b.title=db[pile[i]].name
-   b.append(card(pile[i]),el('span',b.title))
+   b.dataset.slot=i
+   b.append(card(pile[i]),el('span',db[pile[i]].name))
    if(legal(i).length)b.append(el('strong',q.kind==='SELECT_CARD'?'可选':'可发动'))
    list.append(b)
   }
@@ -83,7 +83,7 @@ export function graveUI({seat,card,choose,answer,get,clear}){
    const click=()=>choose(q,i)
    if(!r.code){foot.append(button(r.label,click));return}
    const row=el('div','','reply'),txt=el('div')
-   const location=(r.enemy?'对方':'我方')+origin(r)+(r.slot!=null?' '+(r.slot+1):'')
+   const location=source(r,q.rows)
    const d=db[r.code]
    txt.append(el('small',location),el('h3',d?.name??'未公开卡片'))
    if(r.effect)txt.append(el('small','本次效果 · '+r.effect))
