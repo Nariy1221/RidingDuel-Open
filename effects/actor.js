@@ -78,6 +78,35 @@ export async function loadActor(code){
 
 const white=new T.Color(0xffffff)
 const sat=x=>T.MathUtils.clamp(x,0,1)
+// Actor parts always have indexed triangles and tightly packed Float32
+// positions. Accumulate the same area-weighted face normals in place.
+export function updateActorNormals(geometry){
+ const p=geometry.attributes.position.array,idx=geometry.index.array
+ let attr=geometry.attributes.normal
+ if(!attr){
+  attr=new T.BufferAttribute(new Float32Array(p.length),3).setUsage(T.DynamicDrawUsage)
+  geometry.setAttribute('normal',attr)
+ }
+ const n=attr.array
+ n.fill(0)
+ for(let j=0;j<idx.length;j+=3){
+  const a=3*idx[j],b=3*idx[j+1],c=3*idx[j+2]
+  const x=p[c]-p[b],y=p[c+1]-p[b+1],z=p[c+2]-p[b+2]
+  const u=p[a]-p[b],v=p[a+1]-p[b+1],w=p[a+2]-p[b+2]
+  const nx=y*w-z*v,ny=z*u-x*w,nz=x*v-y*u
+  n[a]+=nx;n[a+1]+=ny;n[a+2]+=nz
+  n[b]+=nx;n[b+1]+=ny;n[b+2]+=nz
+  n[c]+=nx;n[c+1]+=ny;n[c+2]+=nz
+ }
+ for(let i=0;i<n.length;i+=3){
+  const x=n[i],y=n[i+1],z=n[i+2]
+  const inv=1/(Math.sqrt(x*x+y*y+z*z)||1)
+  n[i]=x*inv;n[i+1]=y*inv;n[i+2]=z*inv
+ }
+ attr.needsUpdate=true
+}
+
+
 export function animatedActor(data,env={}){
  const root=new T.Group(),body=new T.Group(),halo=new T.Group()
  const shield=new T.Mesh(new T.IcosahedronGeometry(.64,1),new T.MeshBasicMaterial({
@@ -121,15 +150,17 @@ export function animatedActor(data,env={}){
  }
  function sample(frames,frame,blend=1){
   const i=Math.floor(frame),a=frames[i],b=frames[Math.min(i+1,frames.length-1)],u=frame-i
+  const src=a[6],dst=b[6],v=1-u
+  const x=a[0]*v+b[0]*u,y=a[1]*v+b[1]*u,z=a[2]*v+b[2]*u
+  const ax=a[3]*v,ay=a[4]*v,az=a[5]*v,bx=b[3]*u,by=b[4]*u,bz=b[5]*u
   let offset=0
   for(const {pos} of tracks){
    const out=pos.array
-   for(let d=0;d<3;d++){
-    const shift=a[d]*(1-u)+b[d]*u,x=a[d+3]*(1-u),y=b[d+3]*u
-    for(let j=d;j<out.length;j+=3){
-     const v=shift+a[6][offset+j]*x+b[6][offset+j]*y
-     out[j]+=blend*(v-out[j])
-    }
+   for(let j=0;j<out.length;j+=3){
+    const k=offset+j
+    out[j]+=blend*(x+src[k]*ax+dst[k]*bx-out[j])
+    out[j+1]+=blend*(y+src[k+1]*ay+dst[k+1]*by-out[j+1])
+    out[j+2]+=blend*(z+src[k+2]*az+dst[k+2]*bz-out[j+2])
    }
    offset+=out.length;pos.needsUpdate=true
   }
@@ -245,7 +276,7 @@ export function animatedActor(data,env={}){
   emit?.(contact.fade15.value,j>0&&j<.42?j/.42:0)
   const fade=pose(t,u,clip,weight,tail)
   for(const {geometry} of tracks){
-   geometry.computeVertexNormals()
+   updateActorNormals(geometry)
    // Picking uses a cached sphere, invalid after a long entry flight.
    geometry.boundingSphere=null
   }

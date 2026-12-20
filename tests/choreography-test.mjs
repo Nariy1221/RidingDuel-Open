@@ -266,3 +266,23 @@ console.log('PASS interrupted, redirected and resumed meteor attacks from both s
  assert.deepEqual(calls,[0x111e30,'clear',0])
 }
 console.log('PASS dense escort slots, headroom and district sky clearing')
+
+// Shared vertices, a collapsed face and an unused vertex across pose changes.
+{
+ const {updateActorNormals}=await import('../effects/actor.js')
+ const {BufferGeometry,Float32BufferAttribute}=await import('three')
+ const mesh=new BufferGeometry()
+ mesh.setAttribute('position',new Float32BufferAttribute([0,0,0, 2,0,0, 1,.5,0, 0,0,1, 0,2,4],3))
+ mesh.setIndex([0,1,2, 2,1,3, 1,1,2])
+ for(const z of [0,.37,-2]){
+  mesh.attributes.position.setZ(2,z)
+  const expected=mesh.clone(),prior=mesh.attributes.normal,version=prior?.version??0
+  expected.computeVertexNormals()
+  updateActorNormals(mesh)
+  assert.deepEqual(mesh.attributes.normal.array,expected.attributes.normal.array)
+  if(prior)assert.equal(mesh.attributes.normal,prior)
+  assert.equal(mesh.attributes.normal.version,version+1)
+  expected.dispose()
+ }
+ mesh.dispose()
+}
