@@ -98,8 +98,8 @@ for(const world of [1,2]){
  })
  for(const [code,name] of [[sparks,'普通魔法'],[sp,'高速魔法'],[trap,'陷阱']])test(world,'盖放'+name,{n:5,hand:[...repeat(axe,5),code]},({play})=>{
   const [a]=play('盖放')
-  assert.equal(a.lp,code===sparks?2000:4000)
-  assert.equal(a.sp,code===sparks&&world===1?3:5)
+  assert.equal(a.lp,4000)
+  assert.equal(a.sp,5)
  })
  test(world,'战斗直击 3000 · 不足扣减',{field:[[0,4,blue]]},({play})=>{
   play('结束回合');play('结束回合');play('战斗阶段')
@@ -189,14 +189,15 @@ for(const world of [1,2]){
  test(world,'后手盖放非高速魔法 · 双方保密',{opp:3,foeTop:sparks},({play,d})=>{
   play('结束回合')
   const [a,b]=play('盖放')
-  assert.deepEqual([a.lp,b.lp,b.sp],[4000,2000,world===1?2:4])
+  assert.deepEqual([a.lp,b.lp,b.sp],[4000,4000,4])
   assert.equal(d.view(0).sides[1].field[5].code,0)
  })
- test(world,'同卡先盖放后发动 · 各计一次',{n:4,hand:[sparks,...repeat(axe,5)]},({play,d,log})=>{
-  play('盖放');play('结束回合');play('结束回合')
-  play(r=>r.code===sparks&&r.label.startsWith('发动'))
-  assert.equal(d.winner,1)
-  assert.deepEqual(log.filter(e=>e[0]==='DAMAGE'&&e[1]===0).map(e=>e[2]),[2000,2000])
+ test(world,'同卡先盖放后发动 · 只在发动时受伤',{n:4,hand:[sparks,...repeat(axe,5)]},({play,d,log})=>{
+  assert.equal(play('盖放')[0].lp,4000)
+  play('结束回合');play('结束回合')
+  const [a,b]=play(r=>r.code===sparks&&r.label.startsWith('发动'))
+  assert.deepEqual([a.lp,b.lp,a.sp],[2000,3800,world===1?4:6])
+  assert.deepEqual(log.filter(e=>e[0]==='DAMAGE'&&e[1]===0).map(e=>e[2]),[2000])
  })
  test(world,'世界规则不受王宫的敕命影响',{n:7,opp:6,field:[[1,8,61740673,10]],hand:[sp,...repeat(axe,5)]},({play,log})=>{
   const s=play(r=>r.code===sp&&r.label.startsWith('发动'),(kind,rows)=>kind==='SELECT_CHAIN'&&rows.some(r=>r.code===61740673)?rows.findIndex(r=>r.code===61740673):undefined)

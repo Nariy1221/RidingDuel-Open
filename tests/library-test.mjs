@@ -20,7 +20,13 @@ for(const [a,b] of [presets.slice(2,4),presets.slice(4,6)]){
 for(const d of [a,b])assert.deepEqual(problems(d,catalog),[])
 assert.throws(()=>parseYdk('#main\nabc'))
 assert.throws(()=>resolveChoice({...a,side:[...a.main]}))
-assert.throws(()=>resolveChoice({...a,side:[76103675]}))
+for(const [id,label] of [[76103675,'普通魔法'],[34906152,'永续魔法'],[5318639,'速攻魔法'],[40619825,'装备魔法'],[55761792,'仪式魔法']]){
+ assert.equal(category(catalog[id]),label)
+ assert.deepEqual(resolveChoice({...a,side:[id]}).side,[id])
+ assert.throws(()=>resolveChoice({...a,extra:[id]}))
+}
+assert.throws(()=>resolveChoice({...a,side:[511600373]}),/场地/)
+assert.throws(()=>resolveChoice({...a,side:Array(4).fill(34906152)}),/超过/)
 assert.throws(()=>resolveChoice({...a,side:[a.main[0]]}))
 assert.throws(()=>resolveChoice({...b,main:[...b.main,b.extra[0]]}))
 assert.throws(()=>resolveChoice({...b,main:[...b.main,999999999]}))

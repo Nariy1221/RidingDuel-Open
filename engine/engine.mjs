@@ -18,22 +18,27 @@ function lua(name){
  for(const path of ['','official/','unofficial/']){
   let text=source(path+name)
   if(text==null)continue
+  if(name==='utility.lua'){
+   // A field replacement uses REASON_RULE, bypassing normal card protections.
+   const place='function Duel.PlaceFieldSpell(c,tp,target_p)'
+   if(!text.includes(place))throw Error('Field replacement helper changed')
+   text=text.replace(place,place+`
+    local current=Duel.GetFieldCard(target_p or tp,LOCATION_FZONE,0)
+    if current and current:IsCode(511600373,511600374) then return false end`)
+  }
   if(/^c51160037[34]\.lua$/.test(name)){
    const init='function s.initial_effect(c)'
    if(!text.includes(init))throw Error('Speed World initialization changed')
    text=text.replace(init,init+`
-    -- Each field observes only its own player's newly set non-Speed Spells.
-    local penalty=Effect.CreateEffect(c)
-    penalty:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS)
-    penalty:SetCode(EVENT_SSET)
-    penalty:SetRange(LOCATION_FZONE)
-    penalty:SetOperation(function(e,tp,eg)
-     local n=eg:FilterCount(function(tc)
-      return tc:IsControler(tp) and tc:IsType(TYPE_SPELL) and not tc:IsSetCard(0x500)
-     end,nil)
-     for i=1,n do Duel.Damage(tp,2000,REASON_EFFECT) end
-    end)
-    c:RegisterEffect(penalty)
+    -- Placement effects check IsForbidden before activating or selecting a field.
+    local reserve=Effect.CreateEffect(c)
+    reserve:SetType(EFFECT_TYPE_FIELD)
+    reserve:SetCode(EFFECT_FORBIDDEN)
+    reserve:SetProperty(EFFECT_FLAG_CANNOT_DISABLE|EFFECT_FLAG_SET_AVAILABLE)
+    reserve:SetRange(LOCATION_FZONE)
+    reserve:SetTargetRange(LOCATION_HAND|LOCATION_DECK|LOCATION_GRAVE|LOCATION_REMOVED,0)
+    reserve:SetTarget(function(e,tc) return tc:IsOriginalType(TYPE_FIELD) end)
+    c:RegisterEffect(reserve)
     -- Riding rules: both riders summon in face-up attack or defense. Spells can still be set.
     for _,code in ipairs({EFFECT_CANNOT_MSET,EFFECT_LIGHT_OF_INTERVENTION,EFFECT_CANNOT_TURN_SET}) do
      local rule=Effect.CreateEffect(c)

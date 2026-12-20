@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id)
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
 function btn(label,action,off=false){const b=el('button',label);b.onclick=action;b.disabled=off;return b}
 const {catalog:db,presets,images,models={}}=await fetch('/pool.json').then(r=>r.json()).catch(e=>{$('status').textContent='卡池加载失败，请刷新';throw e})
-const colors={怪兽:'#eda669',调整:'#7ac7fc',同调:'#f1f4fa',融合:'#bd97fe',高速魔法:'#66debd',陷阱:'#f988ba'}
+const colors={怪兽:'#eda669',调整:'#7ac7fc',同调:'#f1f4fa',融合:'#bd97fe',高速魔法:'#66debd',普通魔法:'#56cbaa',永续魔法:'#56cbaa',速攻魔法:'#56cbaa',装备魔法:'#56cbaa',仪式魔法:'#56cbaa',陷阱:'#f988ba'}
 const pool=[...new Set([...presets.slice(4),...presets.slice(2,4),...presets.slice(0,2)].flatMap(d=>d.main.concat(d.extra)).concat(Object.keys(db).map(Number)))].filter(id=>category(db[id]))
 let deck,current='',dirty=false,focus=0,filter='全部',history=[],rows=[]
 const cat=id=>category(db[id])||'不可用'
@@ -23,6 +23,7 @@ function select(id){
  const c=db[id],preview=el('div');preview.id='preview'
  paint(preview,id,el('small',cat(id)),el('b',name(id)),el('span',meta(id)))
  $('details').replaceChildren(preview,el('h2',name(id)),el('small',meta(id)+'　#'+id),el('p',c?.desc))
+ if(c?.type&2&&!c.speed&&!c.world)$('details').append(el('p','高速世界下发动此卡受到 2000 点伤害。盖放或仅发动效果不受此伤害。'))
  if(c?.source)$('details').append(el('small','资料来源 · '+c.source))
  if(c&&!c.speed){
   const ref=el('a','百鸽 · 查看卡片 ↗');ref.href='https://ygocdb.com/card/'+id;ref.target='_blank';ref.rel='noopener noreferrer';ref.style.color='var(--ice)';$('details').append(ref)
@@ -81,9 +82,9 @@ function render(){
   }
   $('stack').append(h,tiles)
  }
- const issues=problems(deck,db),legacy=preset()&&!dirty&&issues.length
- $('status').className=!issues.length||legacy?'valid':''
- $('status').textContent=legacy?'初始牌表可直接试玩，修改后请替换普通魔法「火粉」。':issues.join(' · ')||'牌表有效，可直接试玩'
+ const issues=problems(deck,db)
+ $('status').className=!issues.length?'valid':''
+ $('status').textContent=issues.join(' · ')||'牌表有效，可直接试玩'
  $('undo').disabled=!history.length;$('delete').disabled=!current||!!preset()
  $('save').textContent=preset()?'保存副本':'保存'
  select(focus)

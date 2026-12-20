@@ -1,5 +1,6 @@
 import {lane,actionLabel} from './card-location.js'
 import * as mix from './duel-audio.js'
+import {category} from '../editor/deck-format.mjs'
 import {timingHint} from './timing-hint.js'
 import {extraDeck} from './extra-deck.js'
 import {handDrag} from './hand-drag.js'
@@ -69,7 +70,7 @@ function card(code){
  g.fillStyle='#071428';g.fillRect(7,7,286,52);g.fillRect(7,314,286,99)
  g.fillStyle=color;g.font='bold 36px Microsoft YaHei';g.fillText(d.name,15,46,270)
  g.font='bold 29px Microsoft YaHei'
- g.fillText(monster?'★ '+d.level+(d.type&4096?'　调整':d.type&8192?'　同调':'　怪兽'):d.type&4?'陷阱':code===76103675?'普通魔法':'高速魔法',16,349)
+ g.fillText(monster?'★ '+d.level+(d.type&4096?'　调整':d.type&8192?'　同调':'　怪兽'):d.type&4?'陷阱':d.world?'场地魔法':category(d)||'魔法卡',16,349)
  g.fillStyle='white';g.fillText(monster?'攻 '+d.attack+' 守 '+d.defense:d.desc?.split(/[。，]/)[0]||'',16,396,268)
  return fillLater(code,frameFallback(el,d))
 }
@@ -754,7 +755,7 @@ function panel(title,body){
  $('modal').hidden=false;$('panel').innerHTML='<h2>'+title+'</h2>'+body
  btn('panel','返回',()=>$('modal').hidden=true,'main')
 }
-$('help').onclick=()=>panel('本地双人 · 骑乘决斗','<p>单人可选场地，双人由左侧玩家选择场地，两人各点准备。倒计时后按住加速，率先通过黑白格先攻线的一方先攻。双屏左侧用 WASD，右侧用方向键。随时按住 WASD 或方向键接管，松开自动驾驶。过线后，SPC、过弯线路、油门和受击会改变车距。追近后可借尾流超车，顺位不改变回合。<br><br>快捷模式　点手牌，在牌旁选择召唤、盖放或发动。有多种操作时点选其一。点场上怪兽或盖卡即可操作。召唤为表侧攻击，守备召唤为表侧守备。可将手牌拖到相应动作上松手。玩家可放弃复活。点额外卡组选择同调怪兽，快捷模式下唯一素材自动确认，有多组时自行选。先攻可以再盖放攻击无力化。<br><br>从第二回合起，双方每个准备阶段各 +1 SPC，上限 12。每次盖放或发动非高速魔法卡，操作者受到 2000 伤害。Ⅰ每次受伤每满千扣 1 点。Ⅱ支付 4 展示全部高速魔法，每张造成 800 伤害，7 抽 1 张，10 破坏 1 张。<br>双方各有 40 张测试预组。每局双方重新洗牌。双方点重开重新比赛。</p>')
+$('help').onclick=()=>panel('本地双人 · 骑乘决斗','<p>单人可选场地，双人由左侧玩家选择场地，两人各点准备。倒计时后按住加速，率先通过黑白格先攻线的一方先攻。双屏左侧用 WASD，右侧用方向键。随时按住 WASD 或方向键接管，松开自动驾驶。过线后，SPC、过弯线路、油门和受击会改变车距。追近后可借尾流超车，顺位不改变回合。<br><br>快捷模式　点手牌，在牌旁选择召唤、盖放或发动。有多种操作时点选其一。点场上怪兽或盖卡即可操作。召唤为表侧攻击，守备召唤为表侧守备。可将手牌拖到相应动作上松手。玩家可放弃复活。点额外卡组选择同调怪兽，快捷模式下唯一素材自动确认，有多组时自行选。先攻可以再盖放攻击无力化。<br><br>从第二回合起，双方每个准备阶段各 +1 SPC，上限 12。发动非高速魔法卡时，发动者受到2000点伤害。盖放或仅发动已表侧魔法的效果不受此伤害。Ⅰ每次受伤每满千扣 1 点。Ⅱ支付 4 展示全部高速魔法，每张造成 800 伤害，7 抽 1 张，10 破坏 1 张。<br>双方各有 40 张测试预组。每局双方重新洗牌。双方点重开重新比赛。</p>')
 
 const settings=$('settings')
 function syncPreferences(){

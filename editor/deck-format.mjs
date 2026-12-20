@@ -22,7 +22,7 @@ export function serialize(d){
 }
 export function category(d){
  if(!d||d.type&(16384|0x80000)||d.world)return ''
- if(d.type&2)return d.speed?'高速魔法':''
+ if(d.type&2)return d.speed?'高速魔法':d.type&0x20000?'永续魔法':d.type&0x10000?'速攻魔法':d.type&0x40000?'装备魔法':d.type&0x80?'仪式魔法':'普通魔法'
  if(d.type&4)return '陷阱'
  if(d.type&1)return d.type&(64|8192)?d.type&8192?'同调':'融合':d.type&4096?'调整':'怪兽'
  return ''
@@ -38,7 +38,7 @@ export function problems(d,db){
   const c=db[id]
   if(!c){issues.push('卡号 '+id+' 不在当前卡池');continue}
   if(c.type&0x80000)issues.push(c.name+" 是场地卡，高速世界占用场地区")
-  else if(!category(c))issues.push(c.name+(c.type&2?' 不是可用高速魔法':' 不可加入卡组'))
+  else if(!category(c))issues.push(c.name+' 不可加入卡组')
   else if(z!=='side'&&section(c)!==z)issues.push(c.name+' 分区有误')
   const key=c.alias||id
   cnt.set(key,(cnt.get(key)||0)+1)
