@@ -3,7 +3,7 @@ import {meteorEvent} from '../effects/meteor.js'
 import {exchange} from '../effects/combat.js'
 import {tempo,entrance} from '../racing/tempo.mjs'
 const voiceGroups=typeof PACK_VOICE==='undefined'?{routine:[],special:[],summon:[]}:PACK_VOICE
-import {paymentPlan,layerTime,handoff,exitTime,summonTime,beats,clock,drawRate,drawPeak,drawVoiceLead,hitRecovery,strikeRecovery} from '../racing/beats.mjs'
+import {paymentPlan,layerTime,handoff,exitTime,summonTime,beats,clock,drawRate,drawFrame,drawPeak,drawVoiceLead,hitRecovery,strikeRecovery} from '../racing/beats.mjs'
 
 export function createPresentation({seat,names,assets,view,sound,current,
  now=()=>performance.now(),wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),later=setTimeout}){
@@ -162,6 +162,12 @@ export function createPresentation({seat,names,assets,view,sound,current,
     if(cue)sound.prepare(cue,true)
     s.cast=null;s.active=p;s.drawOwner=p;s.drawId=(s.drawId||0)+1;s.drawTime=0
     const id=s.drawId
+    // Start inside the existing draw beat, even without a rider model or voice.
+    if(old&&e.p===seat&&view.drawHand&&!g.events.slice(j+1).some(x=>x.kind==='draw'&&x.p===seat)){
+     later(()=>{
+      if(valid()&&s.drawId===id&&s.drawTime>=0)view.drawHand(g.sides[seat].hand)
+     },Math.round(1000*drawFrame(seat)/drawRate)+110)
+    }
     s.onDraw=frame=>{
      if(!valid()||s.drawId!==id||!s.onDraw)return
      s.onDraw=null

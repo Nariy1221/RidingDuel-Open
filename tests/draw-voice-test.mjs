@@ -37,11 +37,19 @@ for(const actor of [0,1]){
   g.lines=dir.plan(g)
   // Exercise the actual frame callback twice, verifying the one-shot guard.
   assert.equal(g.lines.events[0],turnDraw?['A','B'][actor]:undefined)
+  const scheduled=[],dealt=[]
   const presenter=createPresentation({seat,names:[],current:()=>true,now:()=>0,
-   wait:async()=>{state.onDraw?.(drawCue(actor));state.onDraw?.(drawCue(actor))},
+   later:(fn,ms)=>scheduled.push({fn,ms}),
+   wait:async()=>{
+    for(const task of scheduled.splice(0)){
+     assert(task.ms>0&&task.ms<1000)
+     task.fn()
+    }
+    state.onDraw?.(drawCue(actor));state.onDraw?.(drawCue(actor))},
    assets:{ensureModel:noop},sound:{voice:noop,prepare:noop,draw:()=>calls.push('line'),cue:k=>{calls.push(k);return true}},
-   view:{lock:noop,commit:noop,failed:e=>{throw e}}})
+   view:{lock:noop,commit:noop,drawHand:hand=>dealt.push(hand),failed:e=>{throw e}}})
   await presenter.present(state,old,g,1)
+  assert.deepEqual(dealt,seat===actor?[sides[seat].hand]:[])
   assert.deepEqual(calls,turnDraw?['line','draw']:['draw'])
  }
 }

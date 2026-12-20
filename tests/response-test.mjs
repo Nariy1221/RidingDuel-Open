@@ -33,7 +33,35 @@ for(const mode of ['closed','peer','local','throw','solo']){
   setTimeout:fn=>{ctx.retry=fn},syncPreferences:noop,header:noop,info:noop,focusCode:noop,
   btn:(id,label,click)=>{ctx[label]=click;return element()},kits:{lock:noop}
  }
- vm.runInNewContext(code+'connect();render()',ctx)
+ vm.runInNewContext(code+'globalThis.handFaces=handFaces;connect();render()',ctx)
+ if(mode==='solo'){
+  let covered
+  nodes.controls.classList.toggle=(key,on)=>{if(key==='chainChoice')covered=on}
+  const g=ctx.game
+  g.links=[{link:1},{link:2},{link:3,done:true}]
+  for(const kind of ['SELECT_CARD','SELECT_POSITION','SELECT_OPTION','SELECT_CHAIN']){
+   g.prompt={...prompt,kind}
+   ctx.render()
+   assert.equal(covered,true,kind)
+  }
+  g.links.pop()
+  ctx.render()
+  assert.equal(covered,false,'keep ordinary responses inspectable')
+  g.prompt=prompt
+  ctx.busy=true;ctx.render()
+  assert.equal(covered,false,'resume presentation')
+  g.links=[]
+  g.events=[{kind:'draw',p:0}]
+  ctx.handFaces.push({code:1})
+  ctx.render()
+  assert.equal(nodes.controls.hidden,false,'keep existing hand for draw')
+  assert.equal(nodes.controls.inert,true,'disable input until presentation completes')
+  ctx.fold=true;ctx.render()
+  assert.equal(nodes.controls.hidden,true,'respect folded hand')
+  ctx.fold=false;g.events=[];ctx.handFaces.length=0
+  ctx.busy=false;ctx.render()
+  assert.equal(nodes.controls.inert,false)
+ }
  const first=ctx.ws
  if(mode==='closed')first.readyState=3
  ctx.B()

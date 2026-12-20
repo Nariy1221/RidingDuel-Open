@@ -467,7 +467,12 @@ const presentation=createPresentation({
    wave.onanimationend=()=>wave.remove()
   },
   cost(g){header(g)},
-  commit(g){visibleBoard=g;board(g);header(g);grave.refresh();if(g===game&&game.frames?.length)ui.update(game)},
+  drawHand(hand){
+   if(busy&&!fold&&$('controls').inert)syncDrawHand(hand,true)
+  },
+  commit(g){
+   if(busy&&$('controls').inert&&g.events.some(e=>e.kind==='draw'||e.kind==='resolve'))syncDrawHand(g.sides[seat].hand)
+   visibleBoard=g;board(g);header(g);grave.refresh();if(g===game&&game.frames?.length)ui.update(game)},
   trigger(code,old,g){ui.show(code);updateAction(old,g)},
   hit(p,owner,side){
    const b=$('impact');b.style.setProperty('--hit',p?'#77eeff99':'#ff5d5599');b.className='';void b.offsetWidth;b.className='hit'
@@ -547,8 +552,19 @@ function answer(index,automatic=false){
  if(!connection.submit(seq,index))return
  aim.cancel()
  picks.dismiss()
- $('slots').hidden=$('controls').hidden=true
+ $('slots').hidden=true
+ displayControls(true)
  return true
+}
+// Preserve the last presented hand, never the next server hand, while waiting.
+function displayControls(pending){
+ const controls=$('controls'),locked=busy||pending
+ const visible=!!game&&!fold&&msg.stage==='duel'&&msg.online.every(Boolean)
+ const keep=visible&&locked&&handFaces.length>0&&(pending||game.prompt?.kind==='SELECT_PLACE'||game.links?.length||
+  game.events.some(e=>e.kind==='draw'||e.kind==='chain'||e.kind==='solving'))
+ controls.hidden=!visible||!!(locked&&!keep)
+ controls.inert=!!locked
+ controls.classList.toggle('handOnly',!!keep)
 }
 // An unselected card previews adding it, a selected card reflects the current set only.
 function comboKey(q,i){
@@ -616,6 +632,48 @@ strip.onwheel=e=>{
  strip.scrollLeft+=(e.deltaY||e.deltaX)*(e.deltaMode===1?36:1)
 }
 const handFaces=[]
+function syncDrawHand(hand,draw=false){
+ if(hand.length===handFaces.length&&hand.every((code,i)=>handFaces[i].code===code))return
+ const count=handFaces.length
+ if(draw&&(hand.length<=count||!handFaces.every((f,i)=>f.code===hand[i])))return
+ if(!fan.isConnected){
+  if(!draw||count)return
+  strip.replaceChildren()
+  $('hand').append(fan)
+ }
+ const animate=draw&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+ const origins=animate?Array.from(strip.children,b=>b.getBoundingClientRect().left):[]
+ const left=strip.scrollLeft
+ const cards=hand.map((code,i)=>{
+  if(handFaces[i]?.code===code)return strip.children[i]
+  const b=document.createElement('button'),caption=document.createElement('small')
+  b.className='card';caption.textContent=name(code)
+  handFaces[i]={code,canvas:card(code)}
+  b.append(handFaces[i].canvas,caption)
+  return b
+ })
+ handFaces.length=hand.length
+ strip.replaceChildren(...cards)
+ strip.style.setProperty('--steps',Math.max(1,hand.length-1))
+ if(draw)displayControls(false)
+ updatePages()
+ strip.scrollLeft=draw?strip.scrollWidth:left
+ if(!animate||$('controls').hidden)return
+ const scale=$('app').getBoundingClientRect().width/1600
+ const offsets=cards.slice(0,count).map((b,i)=>(origins[i]-b.getBoundingClientRect().left)/scale)
+ const ease='cubic-bezier(.2,.74,.26,1)'
+ offsets.forEach((dx,i)=>{
+  if(Math.abs(dx)>.5)cards[i].animate([{translate:dx+'px 0'},{translate:'0 0'}],{duration:330,easing:ease})
+ })
+ const stagger=Math.min(125,300/Math.max(1,hand.length-count-1))
+ cards.slice(count).forEach((b,i)=>{
+  b.animate([
+   {opacity:0,translate:'38px -65px',rotate:'9deg',scale:'.8'},
+   {opacity:1,translate:'5px -43px',rotate:'-2deg',scale:'1.03',offset:.46},
+   {opacity:1,translate:'0 0',rotate:'0deg',scale:'1'}
+  ],{duration:540,delay:stagger*i,fill:'backwards',easing:'ease-in-out'})
+ })
+}
 function refreshPublicHands(){
  for(const row of $('panel')?.querySelectorAll?.('[data-public-hand]')??[]){
   const cards=game?.sides[Number(row.dataset.publicHand)]?.publicHand??[]
@@ -636,6 +694,10 @@ function render(){
  syncPreferences()
  const {stage,online,ready,world,reset}=msg
  const waitRoom=stage==='wait',q=game?.prompt
+ // Keep the chain inspectable during responses. A resolving choice owns the screen
+ // until presentation resumes, including the round trip after confirmation.
+ $('controls').classList.toggle('chainChoice',!!(!busy&&q&&game.links?.length&&
+  (q.kind!=='SELECT_CHAIN'||q.forced||q.trigger||game.links.some(l=>l.done))))
  $('app').dataset.phase=s.phase
  $('matchLinks').hidden=!solo&&!game
  $('viewBoard').hidden=!game
@@ -645,9 +707,9 @@ function render(){
  $('reset').textContent=reset[seat]?'等待重开':reset[other]?'同意重开':'重开'
  $('auto').hidden=!game
  $('auto').textContent=manual?'手动驾驶 · 松开自动':fold?'展开手牌':'收起手牌 · 驾驶'
- $('controls').hidden=!game||fold||busy||connection.pending||stage!=='duel'||!online.every(Boolean)
+ displayControls(connection.pending)
  $('foe').replaceChildren()
- picks.world(stage==='duel'&&world===2?game:null,!$('controls').hidden)
+ picks.world(stage==='duel'&&world===2?game:null,!$('controls').hidden&&!busy&&!connection.pending)
  if(!busy)header()
  if(stage==='error'){say(msg.notice);return}
  if(!online[seat]){say(connection.disconnectHint());return}
@@ -666,6 +728,15 @@ function render(){
   return
  }
  if(!online.every(Boolean)){say('对手掉线 · 等待重连，可点重开释放座位');return}
+ if(busy&&game&&game.events.some(e=>e.kind==='chain')&&!game.events.some(e=>e.kind==='draw')){
+  const remaining=[...game.sides[seat].hand]
+  const held=handFaces.map(f=>f.code).filter(code=>{
+   const index=remaining.indexOf(code)
+   if(index<0)return false
+   remaining.splice(index,1);return true
+  })
+  if(held.length<handFaces.length)syncDrawHand(held)
+ }
  if(busy||connection.pending)return
  if(!game)return
  if(stage==='end'){say((game.winner===2?'平局':game.winner===seat?'决斗胜利':'决斗落败')+(solo?' · 点击重开再战':' · 双方点击重开再战'));return}
@@ -681,11 +752,6 @@ function render(){
  const scroll=$('ops').prompt===q?$('ops').querySelector('.actionList')?.scrollTop:0
  delete $('ops').dataset.triggerSlot
  $('ops').prompt=q
- const handLeft=handFaces.length===game.sides[seat].hand.length?strip.scrollLeft:0
- $('hand').replaceChildren();$('ops').replaceChildren()
- const hand=game.sides[seat].hand
- handFaces.length=hand.length
- const idle=q?.kind==='SELECT_IDLECMD'
  if(!connection.rejected&&q?.kind==='SELECT_PLACE'&&!q.multi){
   for(const n of [0,1,4,2,3]){
    const i=q.rows.findIndex(r=>r.place===n)
@@ -708,6 +774,11 @@ function render(){
   }
 
  }
+ const handLeft=handFaces.length===game.sides[seat].hand.length?strip.scrollLeft:0
+ $('hand').replaceChildren();$('ops').replaceChildren()
+ const hand=game.sides[seat].hand
+ handFaces.length=hand.length
+ const idle=q?.kind==='SELECT_IDLECMD'
  info(focusCode())
  hand.forEach((code,i)=>{
   const legal=q?.rows.some(r=>r.hand===i)
