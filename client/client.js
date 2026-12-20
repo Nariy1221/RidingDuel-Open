@@ -40,13 +40,15 @@ const keys=new Set()
 const name=id=>db[id]?.name||'盖卡'
 const arr=f=>[0,1].map(f)
 const actors={}
-const looks={look:3,environment:3,airflow:true,trail:true,custom:true}
+const looks={look:3,environment:3,airflow:true,trail:false,trailOptIn:true,custom:true}
 try{
  const saved=JSON.parse(localStorage.ridingLooks||'{}')
  for(const [key,max] of [['look',5],['environment',3]])if(Number.isInteger(saved[key])&&saved[key]>=0&&saved[key]<=max)looks[key]=saved[key]
  looks.custom=saved.custom!==false
  // Old settings stored both switches as off even before the player touched them.
- if(!('signature' in saved))for(const id of ['airflow','trail'])looks[id]=saved[id]!==false
+ if(!('signature' in saved))looks.airflow=saved.airflow!==false
+ // Previous versions saved the default even when only the style changed.
+ looks.trail=saved.trailOptIn===true&&saved.trail===true
 }catch{}
 const showPrefs={mode:'standard',follow:false,shake:0,impact:true}
 try{
@@ -809,9 +811,9 @@ $('help').onclick=()=>panel('本地双人 · 骑乘决斗','<p>单人可选场�
 
 const settings=$('settings')
 function syncPreferences(){
- for(const [id,value,label] of [['airflow',looks.environment===2||looks.environment===3&&looks.airflow,'气流线'],['trail',looks.environment===2||looks.environment===3&&looks.trail,'速度尾迹'],['customLook',looks.custom,'专属材质'],['entryFollow',showPrefs.follow,'登场跟拍'],['impactLight',showPrefs.impact,'命中冲击光'],['quick',quick,'快捷出牌'],['sound',enabled,'语音与音效']]){
+ for(const [id,value,label] of [['airflow',looks.environment===2||looks.environment===3&&looks.airflow,'气流线'],['trail',looks.environment>=2&&looks.trail,'速度尾迹'],['customLook',looks.custom,'专属材质'],['entryFollow',showPrefs.follow,'登场跟拍'],['impactLight',showPrefs.impact,'命中冲击光'],['quick',quick,'快捷出牌'],['sound',enabled,'语音与音效']]){
   const button=$(id)
-  if(id==='airflow'||id==='trail')button.disabled=looks.environment!==3
+  if(id==='airflow'||id==='trail')button.disabled=id==='trail'?looks.environment<2:looks.environment!==3
   button.setAttribute('aria-label',label)
   button.setAttribute('aria-checked',String(value))
   button.textContent=value?'开':'关'

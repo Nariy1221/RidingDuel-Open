@@ -239,3 +239,30 @@ console.log('PASS both seats, attack cancellation and reveal-scoped copies')
  }
 }
 console.log('PASS interrupted, redirected and resumed meteor attacks from both seats')
+
+{
+ const {fullField,fitSlot}=await import('../effects/tiers.js')
+ const {Vector3}=await import('three')
+ const make=(p,i)=>({userData:{p,i},actor:{span:11},dimensions:new Vector3(1,.7,1),height:.7,span:1})
+ const team=Array.from({length:5},(_,i)=>make(0,i))
+ assert.equal(fullField({children:team.slice(0,3)}).size,0)
+ const children=[...team,...team.map((o,i)=>make(1,i)),make(1,6),{...make(0,0),fixed:true}]
+ const slots=fullField({children})
+ assert.equal(slots.size,10)
+ for(const sign of [-1,1])for(const h of [3.97,9.55,30]){
+  const positions=new Set()
+  for(const o of team){
+   const slot=slots.get(o),scale=fitSlot(slot,sign,o,11,h,6.7,.8)
+   assert(scale>0&&slot.goal.y+scale*o.height<h)
+   assert(slot.goal.x*sign>0)
+   positions.add(slot.goal.toArray().join())
+  }
+  assert.equal(positions.size,5)
+ }
+ const {mapPass}=await import('../racing/visibility.js')
+ const calls=[]
+ const {sky}=mapPass({setClearColor:c=>calls.push(c),clear:()=>calls.push('clear')},{},()=>[])
+ sky.setClearColor(0x111e30,1);sky.clear();sky.setClearColor(0,0)
+ assert.deepEqual(calls,[0x111e30,'clear',0])
+}
+console.log('PASS dense escort slots, headroom and district sky clearing')

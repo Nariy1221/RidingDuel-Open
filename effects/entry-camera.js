@@ -80,6 +80,7 @@ export function entryCamera(scene){
   wide=s.fall||s.phase==='ready'?0:T.MathUtils.damp(wide,loop||fleet?1:0,4,dt)
   if(wide<.001)wide=0
   crowd=s.phase==='ready'||s.fall?0:T.MathUtils.damp(crowd,Math.max(0,(s.tierHeight??0)-7),4,dt)
+  if(s.wiiHeight>0)crowd=Math.min(crowd,Math.max(0,s.wiiHeight-7))
   if(crowd<.001)crowd=0
   clock=performance.now()
   if(e){

@@ -64,7 +64,7 @@ export function lighting(scene){
   return pair
  }
  function update(cards,s,t,me,foe,road){
-  const {look=3,custom=true,environment=3,airflow=true,trail=true}=s.looks??{}
+  const {look=3,custom=true,environment=3,airflow=true,trail=false}=s.looks??{}
   const map=s.theme==='wrgp'?0:s.theme?.startsWith('earthbound')?2:1
   if(last!==map){
    last=map
@@ -83,7 +83,7 @@ export function lighting(scene){
   const beats=d&&!d.blocked?d.beats??[d.impact]:[]
   const b=mode>0,c=mode>=2
   const streaks=mode===2||(mode===3&&airflow)
-  const wakes=mode===2||(mode===3&&trail)
+  const wakes=mode>=2&&trail
   shadows.visible=b;lights.visible=c;shadows.count=lights.count=0
   const travel=(s.trackMeters??s.motion?.meters??t*40)*1.85
   env.travel.value=travel%6000

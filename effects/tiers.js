@@ -49,3 +49,65 @@ export function tiers(cards,state){
  }
  return {goals,topY}
 }
+
+// Keep the two halves tied to the riders' seats, including when the
+// opponent passes. Slots are assigned on field changes, never by speed.
+export function fullField(cards){
+ const slots=new Map()
+ for(let p=0;p<2;p++){
+  const side=cards.children.filter(o=>o.userData.p===p&&o.userData.i<5&&!o.fixed)
+  if(side.length<4)continue
+  const size=o=>o.actor?.span??o.span
+  const flying=o=>size(o)>=5.5||o.actor?.lift>.5
+  side.sort((a,b)=>Number(flying(b))-Number(flying(a))||size(b)-size(a)||a.userData.i-b.userData.i)
+  const flyers=side.filter(flying).length
+  const order=flyers>=2?[0,1,2,3,4]:flyers?[0,2,3,4,1]:[2,3,4,0,1]
+  side.forEach((o,i)=>slots.set(o,{index:order[i],goal:new Vector3(),air:flying(o)}))
+ }
+ return slots
+}
+
+export function fitSlot(slot,sign,o,scale,clearance,width,turn){
+ const j=slot.index
+ const room=Math.min(1,Math.max(0,(clearance-4)/9))
+ const lane=width/6.7
+ const x=[5.05,1.92,5.55,1.72,5.5][j]*lane
+ const z=(!slot.air&&j===0)?-4.7:[-2.6,-9.7,-13.95,-5.9,-.22][j]
+ const lift=slot.air?[1.94+2.3*room,1.94+6.2*room,.28,.32,.26][j]:[.22,1.06,.22,.14,.15][j]
+ const span=slot.air?[3.48+3.8*room,3.3+3.1*room,3.3+1.2*room,2.6+.5*room,2.45+.75*room][j]:[2.65,2.9,3.95,2.74,2.22][j]
+ const w=o.dimensions?.x||o.span,h=Math.max(o.height,o.dimensions?.y||0),d=o.dimensions?.z||o.span
+ const maxDepth=[3.36+room*4,4.65,4.75,4.38,2.55][j]
+ const maxHeight=[clearance-lift-.55,clearance-lift-.55,3.38,2.94,1.96][j]
+ const budget=Math.min(span*lane,2*(x-.25),2*(width+1.05-x))
+ slot.goal.set(sign*x,lift,z)
+ return Math.min(scale,budget/(w+d*Math.abs(turn)*.12),maxDepth/d,Math.max(.32,Math.min(maxHeight,clearance-lift-.45))/h)
+}
+
+
+// Project the labels after camera smoothing. Move only the sprite pivot,
+// leaving world anchors for targeting and the rider simulation untouched.
+export function placeLabels(){
+ const v=new Vector3(),placed=[]
+ return (cards,cam)=>{
+  let n=0
+  for(const o of cards.children){
+   const tag=o.tag
+   if(!tag||!tag.visible||!o.visible||!o.gridScale)continue
+   v.setFromMatrixPosition(tag.matrixWorld).applyMatrix4(cam.matrixWorldInverse)
+   if(v.z>=-.1)continue
+   const f=-cam.projectionMatrix.elements[5]/v.z
+   const h=f*tag.scale.y*o.scale.y,w=f*tag.scale.x*o.scale.x/cam.aspect
+   v.applyMatrix4(cam.projectionMatrix)
+   const row=placed[n]??={}
+   let y=v.y
+   for(let i=0;i<n;i++){
+    const a=placed[i],gap=(a.h+h)*.54
+    if(Math.abs(a.x-v.x)>(w+a.w)*.52||Math.abs(a.y-y)>=gap)continue
+    y=a.y+(y>=a.y?gap:-gap)
+   }
+   const offset=Math.max(-1.5,Math.min(1.5,(v.y-y)/h))
+   tag.center.y=.5+offset
+   row.x=v.x;row.y=v.y-offset*h;row.h=h;row.w=w;n++
+  }
+ }
+}

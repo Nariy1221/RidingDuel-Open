@@ -11,7 +11,7 @@ import {passage} from './passage.js'
 import {projection,ease} from './project.js'
 import {printMap} from './print-map.js'
 import * as T from 'three'
-import {tiers} from './tiers.js'
+import {tiers,fullField,fitSlot,placeLabels} from './tiers.js'
 import {placeField,watchField} from './field-actor.js'
 import {entryCamera} from './entry-camera.js'
 import {tempo,entrance} from '../racing/tempo.mjs'
@@ -224,6 +224,7 @@ export function formation(scene){
    }
   }))
   packed=tiers(cards,state)
+  packed.slots=fullField(cards)
   state.tierHeight=packed.topY
   state.transfers?.clear()
   pruneCache(state.phase==='ready'?0:MAX_OFF_FIELD)
@@ -241,10 +242,12 @@ export function formation(scene){
   const rear=Math.max(b.position.z,other.position.z)
   return _rackOut.set(s.mid+sign*(1.11+1.2*j),.42,rear+4.09-.28*Math.abs(j-2)+.10*(b.position.z-rear))
  }
+ const labelLayout=placeLabels(),_roadTurn=new T.Quaternion()
  let packed={goals:new Map()},watch=null
  const beforeField=scene.onBeforeRender
  scene.onBeforeRender=function(renderer,world,cam,...args){
   beforeField?.call(this,renderer,world,cam,...args)
+  if(cam.isPerspectiveCamera&&packed.slots?.size)labelLayout(cards,cam)
   if(watch&&cam.isPerspectiveCamera)watchField(cam,watch.o,watch.player)
  }
  function ride(me,foe,t,s,dt,road={xAt:()=>0,yawAt:()=>0,turn:0}){
@@ -262,6 +265,21 @@ export function formation(scene){
    for(const [i,c] of low.entries())c.role=roles[i]
   }
   s.tierHeight=Math.max(packed.topY,high&&!s.wiiRoof?20:0)
+  const dense=packed.slots?.size>0&&!s.tierView
+  const course=road.course
+  let clearance=s.wiiHeight>0?s.wiiHeight:30
+  let width=6.7
+  if(dense){
+   if(course?.heightAt){
+    // Sample the approach as well as the lagging rider and the lead wing.
+    for(let z=16;z>=-54;z-=5){
+     clearance=Math.min(clearance,course.heightAt(z)+Math.max(0,-z-25)*.28)
+     width=Math.min(width,course.widthAt(s.trackMeters-z))
+    }
+   }
+   clearance=Math.max(2.45,clearance)
+   s.tierHeight=high?Math.min(12.6,clearance):0
+  }
   const spread=teams.some(team=>team.length>=2)
   const loaded=Math.max(...s.fields.map(row=>row.slice(5).filter(id=>id!=null).length))
   const aces=teams.map(team=>team.some(c=>isDragon(c.id,s)))
@@ -322,7 +340,15 @@ export function formation(scene){
     const air=isDragon(id,s)||!!o.actor?.lift&&o.actor.lift>.5
     const role=teams[p][rank]?.role??0
     o.escortRole=role
-    const anchor=accompany(o,b,dynamics[p],role,sign,target,o.actor?.lift??0,air,t,dt,packed.goals.get(o),road)
+    const slot=dense&&packed.slots.get(o)
+    if(slot){
+     const fit=fitSlot(slot,sign,o,scale,clearance,width,road.turn)
+     // Give the passing rider space as the trailing row nears the camera.
+     slot.goal.z-=2.25*T.MathUtils.smoothstep(b.position.z,2,8)
+     slot.goal.x+=.12*Math.sin(t*.88+i)+.07*dynamics[p].drift
+     scale=o.gridScale=Math.min(fit,T.MathUtils.damp(o.gridScale??fit,fit,5,dt))
+    }else {o.gridScale=null;o.tag.center.y=.5}
+    const anchor=accompany(o,b,dynamics[p],role,sign,target,o.actor?.lift??0,air,t,dt,slot?.goal??packed.goals.get(o),road)
     o.position.set(anchor.x,Math.max(.025,anchor.y+h+jump*.26),b.position.z+anchor.z+Math.tanh((opponent.position.z-b.position.z)*.55)*jump*(dragon?.45:1.2))
     if(o.transfer){
      const u=Math.min(1,(o.transfer.age+=dt)/.82)
@@ -335,23 +361,38 @@ export function formation(scene){
     o.followX=o.position.x-b.position.x;o.followZ=o.position.z-b.position.z
     const near=Math.min(Math.hypot(opponent.position.x-o.position.x,opponent.position.z-o.position.z),Math.hypot(o.followX,o.followZ))
     o.position.y+=1.7*(1-T.MathUtils.smoothstep(near,1.3,2.3))
-    if(roof>0){
+    if(roof>0&&!slot){
      o.position.x=T.MathUtils.lerp(o.position.x,T.MathUtils.clamp(o.position.x,-5.35,5.35),roof)
      o.position.y=Math.min(o.position.y,Math.max(.85,s.wiiHeight-.43-o.height*scale))
     }
 
+    if(slot){
+     o.position.y=Math.min(o.position.y,Math.max(.12,clearance-.32-o.height*scale))
+     if(course?.surface&&!active){
+      const z=o.position.z
+      const frame=course.surface(z)
+      o.position.set(anchor.x-road.xAt(z),o.position.y,0).applyMatrix4(frame)
+      o.rotation.y+=road.yawAt(z)
+      o.quaternion.premultiply(_roadTurn.setFromRotationMatrix(frame))
+     }
+     o.followX=o.position.x-b.position.x;o.followZ=o.position.z-b.position.z
+    }
     if(dragon){
      const tuck=ease(k/.19)*(1-ease((k-s.strike.key+.09)/.1))
      o.position.y-=tuck*Math.max(0,o.height*scale*.6-1)
     }
     o.scale.setScalar(scale)
     o.tag.position.set(0,(o.actor?-.52:-.24)/scale,0);o.tag.scale.set(2.34,.55,1).multiplyScalar((spread?.83+(-forward)*.047:(p?1.32:1))/scale)
+    if(slot){
+     o.tag.position.y=-Math.min(.44,Math.max(.06,anchor.y-.05))/scale
+     o.tag.scale.multiplyScalar(.87)
+    }
     if(o.actor){
      const entering=events.find(e=>e.o===o&&e.type==='in')
      if(entering&&active)entering.cancelled=true
      o.entering=!!entering&&!active
      if(!entering&&(!active||s.strike?.echo!=null))o.pose(t+i*.63,null)
-     if(!air&&!active&&!entering)o.clearRoad()
+     if(!air&&!active&&!entering&&!(slot&&course?.surface))o.clearRoad()
      o.children[2].material.opacity=.24
     }else if(!events.some(e=>e.o===o&&e.type==='in'))o.pose(t+i*.63,active?k:null)
    }else{

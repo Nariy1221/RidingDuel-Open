@@ -52,6 +52,10 @@ export function loadCourses(get,skipped){
    else if(file.endsWith('.json'))data[file.slice(4,-5)]=JSON.parse(bytes.toString('utf8'))
    // Still verify the entire published manifest. Formation now handles roof
    // clearance in the client and must share its actor registry across tracks.
+   else if(file==='racing/wii-scene.js'){
+    const course=bytes.toString('utf8')
+    modules.set(resolve(base,file),course.replace('return {ready,select,update,place,widthAt:', 'return {ready,select,update,place,surface,heightAt:z=>active.path.clearance(dist-z,true),widthAt:'))
+   }
    else if(file==='racing/road.js'){
     // Adapt only the already verified road, keeping both camera clocks identical.
     const line='state.duelMix=step(state.duelMix??0,state.focusDuel?1:0,dt*6)'
@@ -60,7 +64,7 @@ export function loadCourses(get,skipped){
     const adapted=road.replace(line,'state.trackMeters=dist;state.duelMix=focusMix(state,dt)')
      .replace('tmp.multiplyMatrices(s.matrix,m)','roadInstance(state,s,m,tmp)')
      .replace('crash.render(f)','crash.render(f);cards.fallFrame(state,me,foe,t,dt)')
-     .replace('ride(me,foe,t,state,dt)','crash.hurt(state.hits);ride(me,foe,t,state,dt,{xAt:curve,yawAt,turn:T.MathUtils.clamp(la.leanBend/.0019,-1,1)})')
+     .replace('ride(me,foe,t,state,dt)','crash.hurt(state.hits);ride(me,foe,t,state,dt,{xAt:curve,yawAt,turn:T.MathUtils.clamp(la.leanBend/.0019,-1,1),course:wii.enabled?wii:null})')
      .replace('=formation(scene)','=formation(scene)\nconst pass=mapPass(renderer,scene,()=>scenery?.root??batches)')
      .replaceAll('scenery.renderSky(renderer,cam)','scenery.renderSky(pass.sky,cam)')
      .replaceAll('district.sky(renderer,cam)','district.sky(pass.sky,cam)')

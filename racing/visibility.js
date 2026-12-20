@@ -73,7 +73,10 @@ export function mapPass(renderer,world,root){
   if(drawing&&c.userData.pathCamera)rear(root(),c)
   if(active)stats.removed+=cull.filter(root(),c,r.domElement.height)
  }
- const sky={render(s,c){
+ const sky={
+  setClearColor:(...args)=>renderer.setClearColor(...args),
+  clear:(...args)=>renderer.clear(...args),
+  render(s,c){
   if(!stats.enabled)return renderer.render(s,c)
   try{
    s.updateMatrixWorld()
