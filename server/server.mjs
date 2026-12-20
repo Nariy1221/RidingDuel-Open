@@ -22,7 +22,7 @@ import {resolveTrackSpec,wireTrackSpec} from '../racing/track-physics.mjs'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const read=f=>readFileSync(f,'utf8')
 const prints=cardFiles(catalog,pack.files)
-const bundle=(await build({plugins:[pack.plugin],absWorkingDir:process.cwd(),define:{BUILD_INFO:JSON.stringify({rules:rulesVersion.slice(0,12),version:JSON.parse(read('../package.json')).version,started:Date.now(),packFiles:pack.files.size,skipped:pack.skipped,models:pack.embeddedCount}),PACK_NAMES:JSON.stringify(pack.names),PACK_SOUNDS:JSON.stringify(pack.sounds),CARD_SOURCES:JSON.stringify(prints.sources)},entryPoints:['../client/client.js'],bundle:true,write:false,minify:true})).outputFiles[0].contents
+const bundle=(await build({plugins:[pack.plugin],absWorkingDir:process.cwd(),define:{BUILD_INFO:JSON.stringify({rules:rulesVersion.slice(0,12),version:JSON.parse(read('../package.json')).version,started:Date.now(),packFiles:pack.files.size,skipped:pack.skipped,models:pack.embeddedCount}),PACK_NAMES:JSON.stringify(pack.names),PACK_VOICE:JSON.stringify(pack.voices.client),PACK_SOUNDS:JSON.stringify(pack.sounds),CARD_SOURCES:JSON.stringify(prints.sources)},entryPoints:['../client/client.js'],bundle:true,write:false,minify:true})).outputFiles[0].contents
 const assets=new Set(readdirSync('../assets/media').filter(n=>/^[a-zA-Z0-9]+[.](json|png|wav)$/.test(n)).map(n=>'/assets/'+n))
 for(const name of pack.files.keys())if(name.startsWith('assets/'))assets.add('/'+name)
 const page=()=>read('../client/page.html').replace('<!--curtain-->',()=>read('../client/curtain.html')).replace('</style>',read('../client/local.css')+read('../client/hud.css')+'</style>').replace('逐光环道 · 双车对决','骑乘决斗 · 本地双人')
@@ -108,7 +108,7 @@ function invalidateTrack(p){
  if(ready[p]){ready[p]=false;sync()}
 }
 function init(){
- choices.length=0;stamp=0;record=journal();history=[];voices=director(Math.random,pack.sounds);quietAt=0
+ choices.length=0;stamp=0;record=journal();history=[];voices=director(Math.random,pack.sounds,pack.voices);quietAt=0
  duel?.destroy();duel=null;ready=[false,false];reset=[false,false];stage='wait';notice=''
  clearReady()
  race=[-2.4,2.4].map(x=>({meters:0,speed:0,x,enemyMeters:0,enemySpeed:0,sp:0,tow:0,loss:0,impulses:[]}))
@@ -143,7 +143,7 @@ function sync(replay=false,reply=null){
    g.events.some(e=>e.kind==='strike'||e.kind==='block')?strikeRecovery:0
   // One material batch is a single beat. The bot's place and position
   // answers must not add a destruction pause per monster.
-  const tuningLead={YOU63:1690,YOU10:2110,YOU62:3950,JAK51:2280,YOU21:1300,YOU22:3160,YOU23:3170,JAK20:90}
+  const tuningLead=pack.voices.tuningMs
   const placement=g.summoning&&['SELECT_PLACE','SELECT_POSITION'].includes(duel.prompt?.kind)
   nextMove=Date.now()+(placement?100:450)+(tuningLead[lines?.tuning]||0)
    +lines.timing.reduce((n,ms)=>n+ms,0)+recovery

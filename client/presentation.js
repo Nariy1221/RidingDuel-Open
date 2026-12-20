@@ -1,3 +1,4 @@
+const voiceGroups=typeof PACK_VOICE==='undefined'?{routine:[],special:[],summon:[]}:PACK_VOICE
 import {paymentPlan,beats,clock,drawRate,drawPeak,drawVoiceLead,hitRecovery,strikeRecovery} from '../racing/beats.mjs'
 
 export function createPresentation({seat,names,assets,view,sound,current,
@@ -63,7 +64,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
     if(e.onSummon)continue
    }else if(e.kind!=='draw'&&!(view.skid&&e.kind==='damage')&&!s.fall){
     const reaction=['block','leave','damage'].includes(e.kind)
-    const routine=e.kind==='phase'||/^(YOU|JAK)(32|3[4-9]|fx[1-3])$/.test(cue)
+    const routine=e.kind==='phase'||voiceGroups.routine.includes(cue)
     if(knockout&&cue&&(e.kind==='declare'||e.kind==='chain')){
      // The crash already contains the losing rider's voice. Let the last
      // attack call reach its final syllable before starting that track.
@@ -186,7 +187,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
       if(group.has(p))cue=undefined
       else group.add(p)
      }
-     const generic=/^(YOU|JAK)19$/.test(cue)
+     const generic=voiceGroups.special.includes(cue)
      const repeat=generic&&now()-(genericAt.get(cue)??-Infinity)<4500
      if(generic)genericAt.set(cue,now())
      if(repeat)cue=undefined
@@ -194,7 +195,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
       sound.prepare(cue)
       later(()=>{if(valid())voice(cue)},1490)
      }else if(!(c.position&5))voice(cue,false,undefined,valid)
-     else voice(cue,/^(YOU|JAK)1[6-9]$/.test(cue)?'routine':false)
+     else voice(cue,voiceGroups.summon.includes(cue)?'routine':false)
      if(i<5&&(c.position&5)){
       if(sync){
        const prior=old.sides[p^seat].field

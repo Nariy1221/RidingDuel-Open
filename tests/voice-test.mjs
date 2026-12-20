@@ -83,3 +83,40 @@ console.log('PASS quiet minor hits, merged reactions, set frequency and pass coo
  assert.equal(dir.plan({sides:[{field:[summon]},{field:[]}],events}).events[0],'YOUfx3')
  assert.equal(director(()=>0,['YOUSummon63977008']).summon(0,summon,false,false),'YOUSummon63977008')
 }
+
+// Explicit packs select arbitrary IDs. No numbered or filename fallback can
+// leak into a configured seat, even when matching legacy WAVs are present.
+{
+ const {readVoices}=await import('../server/voices.mjs')
+ const {collisionVoice}=await import('../racing/motion.mjs')
+ const {mkdtempSync,writeFileSync,rmSync}=await import('node:fs')
+ const {tmpdir}=await import('node:os')
+ const {join}=await import('node:path')
+ const root=mkdtempSync(join(tmpdir(),'voice-test-'))
+ try{
+  const data={version:1,events:{normal:['plain'],special:'join',monster:'talk',bump:['a','b','c','d']},
+   cards:{123:{Summon:'name',Attack:'hit',EffectGrave1For:'grave',Spell:'cast',Tune:'chant'}},
+   chainMs:{grave:990},tuningMs:{chant:1530}}
+  const sounds=['plain','join','talk','a','b','c','d','name','hit','grave','cast','chant','YOU27','YOUSummon63977008']
+  const path=join(root,'profile.json'),skipped=[]
+  writeFileSync(path,JSON.stringify(data))
+  const config=readVoices(['first','second'],()=>path,sounds,skipped)
+  assert.deepEqual(skipped,[])
+  const dir=director(()=>0,sounds,config)
+  assert.equal(dir.summon(0,{position:1,code:63977008}),'plain')
+  assert.equal(dir.summon(0,{position:1,code:123}),'name')
+  const sides=[{field:[{position:1,code:123}]},{field:[]}]
+  const lines=dir.plan({sides,events:[{kind:'chain',p:0,i:0,monster:true,code:123,origin:16,slot:1},
+   {kind:'declare',p:0,i:0},{kind:'chain',p:0,i:5,zone:8,code:123}]})
+  assert.deepEqual(lines.events,['grave','hit','cast'])
+  assert.equal(lines.timing[0],990)
+  assert.equal(config.tuningMs.chant,1530)
+  assert(config.client.special.includes('join')&&config.client.routine.includes('talk'))
+  assert.equal(collisionVoice({contact:2,change:35},config.client.bump),'d')
+  const bad=readVoices(['../first','second'],()=>assert.fail(),sounds,skipped)
+  assert.equal(director(()=>0,sounds,bad).summon(0,{position:1,code:63977008}),undefined)
+  readVoices(['first','second'],()=>path,[],skipped)
+  assert.deepEqual(skipped,['voices','voices'])
+ }finally{rmSync(root,{recursive:true,force:true})}
+}
+console.log('PASS explicit voice profiles, timing, override isolation and invalid inputs')

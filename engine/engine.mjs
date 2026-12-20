@@ -232,7 +232,7 @@ export class Duel{
        origin:m.triggering_location,slot:Number(m.description>>20n)===m.code?Number(m.description&0xfffffn):null,
        // Junk Warrior's mandatory trigger arrives in the same step as its summon.
        onSummon:m.code===60800381&&m.location===4&&this.events.some(e=>e.kind==='arrival'&&e.extra&&e.p===(m.controller^this.first)&&e.i===index(m)),
-       monster:!!(catalog[m.code]?.type&1),trap:!!(catalog[m.code]?.type&4),burnGuard:m.code===70902743&&this.phase!==512&&Number(m.description)%1048576===0,effect:m.code===511600374?['支付 4 SPC，展示高速魔法并造成伤害','支付 7 SPC，抽 1 张卡','支付 10 SPC，破坏场上 1 张卡'][Number(m.description)%1048576]:effectText(m.description)});break
+       monster:!!(catalog[m.code]?.type&1),trap:!!(catalog[m.code]?.type&4),activationPhase:this.phase,descriptionSlot:Number(m.description)%1048576,effect:m.code===511600374?['支付 4 SPC，展示高速魔法并造成伤害','支付 7 SPC，抽 1 张卡','支付 10 SPC，破坏场上 1 张卡'][Number(m.description)%1048576]:effectText(m.description)});break
      case M.CHAIN_NEGATED:case M.CHAIN_DISABLED:push('negate',{link:m.chain_size});break
      case M.CHAIN_SOLVED:push('resolve',{link:m.chain_size});break
      case M.ATTACK:this.attack={p:m.card.controller^this.first,i:m.card.sequence,j:m.target?.sequence??-1};push('declare',this.attack);break

@@ -1,3 +1,4 @@
+import {readVoices} from './voices.mjs'
 import {readMaps,baseCatalog} from './map-pack.mjs'
 import {existsSync,readFileSync,readdirSync,realpathSync} from 'node:fs'
 import {join,relative,isAbsolute,basename,resolve} from 'node:path'
@@ -79,10 +80,12 @@ export function openPack(path){
  if(root&&!maps&&!files.size&&!json.size&&!get('local/cache/cn.json'))throw Error('未找到可用素材，请选择包含 local 或 sprint 的目录')
  if(root)console.log('已启用本地素材',root,files.size,'个文件',json.size,'份模型和贴图数据')
  const manifest=get('pack.json')
- const names=manifest?JSON.parse(readFileSync(manifest,'utf8').replace(/^\uFEFF/,'')).names:null
+ const settings=manifest?JSON.parse(readFileSync(manifest,'utf8').replace(/^\uFEFF/,'')):null
+ const names=settings?.names
  if(names!=null&&(!Array.isArray(names)||names.length!==2||names.some(n=>typeof n!=='string'||!/^[\p{L}\p{N} ·_-]{1,10}$/u.test(n))))throw Error('pack.json 需要两个简短的队名')
  const sounds=[...files.keys()].filter(n=>n.endsWith('.wav')).map(n=>basename(n,'.wav'))
- return {catalog,files,sounds,skipped,embeddedCount,cn:get('local/cache/cn.json'),names:names??['青队','橙队'],plugin:{name:'local-media',setup(build){
+ const voices=readVoices(settings?.voices,get,sounds,skipped)
+ return {catalog,files,sounds,voices,skipped,embeddedCount,cn:get('local/cache/cn.json'),names:names??['青队','橙队'],plugin:{name:'local-media',setup(build){
   build.onLoad({filter:/[\\/]racing[\\/]map-data\.mjs$/},()=>({contents:JSON.stringify(catalog),loader:'json'}))
   if(maps)build.onLoad({filter:/[\\/]racing[\\/]map-themes\.js$/},args=>({
    contents:maps.source,loader:'js',resolveDir:resolve(args.path,'..')

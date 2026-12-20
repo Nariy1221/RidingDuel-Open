@@ -41,8 +41,8 @@ export function closingLabel({gap,v,otherV}){
  return action+' '+Math.abs(rate).toFixed(1)+' m/s'
 }
 
-export function collisionVoice(jack){
+export function collisionVoice(jack,clips=[]){
  if(!jack?.contact)return
  const hard=Math.abs(jack.change)>=30||Math.abs(jack.kick)>=1.85
- return 'JAKBump'+((hard?3:1)+(jack.contact-1)%2)
+ return clips[(hard?2:0)+(jack.contact-1)%2]
 }

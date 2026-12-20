@@ -25,12 +25,13 @@
 
 ```text
 Pack/
-  pack.json                    可选队名
+  pack.json                    可选队名与语音配置
   maps/                        可选的配套扩展
     routes.json
     themes.js
   local/
     pics/                      卡号.jpg、卡号.png、卡号.webp、cover.jpg
+    voices/                    两个座位的语音配置（可选）
     assets/                    语音、扩展模型与备用卡图
     speed-art/                 高速魔法卡号.png
   sprint/
@@ -47,7 +48,7 @@ Pack/
 - 可选 pack.json 示例为 `{"names":["晨星","流火"]}`。每个名字最多十个字符。不提供时沿用默认队名。
 - 可选 local/cache/cn.json 可带入本地中文卡名及效果缓存，格式与 engine/sync-cn.py 生成的文件一致。仅导入可信的资料。
 - 卡号采用十进制，不补前导零。备用卡图为 assets/card加卡号.png，卡背为 assets/cardBack.png。修改图片后重启并刷新。
-- WAV 语音按事件名命名，例如 start1.wav 和 start2.wav。其余键见 server/direction.mjs 和 racing/motion.mjs。未提供的键使用合成音。
+- WAV 语音按事件名命名，例如 start1.wav 和 start2.wav。角色台词按下方配置选择。
 - 模型和动画沿用项目的专用 JSON 数据结构，读取代码见 effects/pack/。扩展模型使用 local/assets/m 加两位编号及 .json。普通 GLB、FBX 或改后缀的文件不能直接使用。
 - 缺少整组数据时保留默认效果。成对数据仅提供一份时跳过该组。格式错误可能导致启动或渲染失败，遇到问题请先切回默认版，再逐组检查文件。素材包不替换程序和卡片规则。`local/cache/cn.json` 可为相同卡号提供优先显示的中文资料。
 
@@ -63,6 +64,20 @@ Pack/
 
 ## 角色专属语音
 
-在 Pack/local/assets 下放入自己有权使用的 WAV 文件，重启素材版。文件名由角色、事件和十进制卡号组成，区分大小写。游星使用 YOU，杰克使用 JAK。事件为 Tune（素材确认后的咏唱）、Summon（公开登场）、Attack（攻击宣言）、Effect（怪兽效果）。例如流星龙使用 YOUSummon24696097.wav，真红莲新星龙使用 JAKSummon97489701.wav。
+在 `Pack/pack.json` 增加 `"voices":["first","second"]`，依次读取 `local/voices/first.json` 和 `local/voices/second.json`。每份文件最多 1 MiB。录音键对应 `local/assets/` 下有权使用的 WAV 文件名，省略扩展名，只用英文字母与数字，区分大小写。更换后重启。最小示例用以下结构。
 
-完整召唤录音建议拆分咏唱和报卡名，Tune 与 Summon 成对提供。只有报卡名时可仅提供 Summon，保留既有前奏。缺少对应录音会沿用现有台词。里侧放置不会读出卡名。
+```json
+{
+  "version": 1,
+  "events": {"normal": ["normalA","normalB"], "special": "specialA", "monster": "effectA"},
+  "cards": {"123": {"Summon":"nameA","Tune":"chantA","Attack":"attackA","EffectField1For":"secondA"}},
+  "chainMs": {"effectA": 900},
+  "tuningMs": {"chantA": 1300}
+}
+```
+
+- `events` 支持单条或轮换列表。通用场景有 draw、battle、end、endDanger、set、normal、special、extra、attack、strike、magic、trap、monster、danger、hit、block、destroy、support、opponentExtra、loss、victory、victoryHigh、pass、passReply。bump 按轻碰两条、重碰两条提供。chainMs 和 tuningMs 用毫秒指定效果节拍、咏唱后下一步的额外等待。
+- `cards` 按游戏实际十进制卡号索引。Tune 和 Summon 配对提供，只有报卡名可仅提供 Summon。里侧放置不读卡名。Attack 用于攻击宣言。Spell、Trap 对应首次发动，SpellEffect、TrapEffect 对应表侧留场再发动，GraveEffect 对应魔陷墓地发动。结算和被无效时不重复。
+- 怪兽优先匹配 EffectOnSummon、素材效果 EffectMaterialShort 或 EffectMaterial，再按区域和序号、仅序号、仅区域、通用 Effect 依次查找。区域用 Hand、Field、Grave、Banished。序号从 0 开始，例如 EffectField1For、EffectSlot0For。materialSlot 指定墓地素材效果序号，无描述时填 null。
+- 可选的 shortSummon、shortField 优先使用短句，namedSummon、namedAttack、fallbackGrave、fallbackEffect、outsideEndSlot0 提供备选台词。allowTune 允许单独咏唱，shortTune、配合 materials 的 comboTune 和 fallbackTune 依次补位。quietArrival 可关闭对手登场反应。
+- 没有 voices 字段的旧包沿用原先的编号和文件名约定，见 `server/legacy-voices.mjs`。声明 voices 后只用配置中的映射。配置损坏或引用不存在的音频会跳过角色语音组并报告 voices，保留其他素材。

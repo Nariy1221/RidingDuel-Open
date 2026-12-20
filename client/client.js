@@ -179,7 +179,7 @@ function showContact(r,jack){
  clearTimeout(contactTimer)
  contactTimer=setTimeout(()=>tag.hidden=true,720)
  if(enabled&&audio){
-  playBump(audio,collisionVoice(jack))
+  playBump(audio,collisionVoice(jack,PACK_VOICE.bump))
   if(mix.cue(Math.abs(r.change)>=30||Math.abs(r.kick)>=1.85?'crash':'scrape',0,undefined,-Math.sign(r.kick||0)*.55))return
   const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime
   o.type='triangle'
@@ -528,7 +528,7 @@ $('go').onclick=async()=>{
   $('go').disabled=true
   try{
    audio??=new AudioContext()
-   for(const n of [1,2,3,4])preload(audio,'JAKBump'+n).catch(()=>{})
+   for(const key of typeof PACK_VOICE==="undefined"?[]:PACK_VOICE.bump)preload(audio,key).catch(()=>{})
    await Promise.all([audio.resume(),mix.prepare(audio),preload(audio,'start'+world)])
   }catch{say('开场音频不可用，继续起跑')}
   finally{if(request.online[seat]&&tracks.hash)$('go').disabled=false}

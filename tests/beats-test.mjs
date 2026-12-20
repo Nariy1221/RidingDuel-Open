@@ -12,7 +12,7 @@ game.lines=planner.plan(game)
 recordPlay(race,game,game.lines.timing)
 assert.equal(race[1].impulses[0].delay,1.48)
 assert.deepEqual(beats(game),[810,0])
-assert.deepEqual(beats({...game,events:[{kind:'phase',phase:512},{kind:'chain'},{kind:'draw'}]},null,[null,'JAKfx1']),[1160,1770,1700])
+assert.deepEqual(beats({...game,events:[{kind:'phase',phase:512},{kind:'chain'},{kind:'draw'}]},null,[null,'sample'],{sample:1770}),[1160,1770,1700])
 recordPlay(race,{...game,events:[]})
 assert.equal(race[1].impulses.length,1)
 

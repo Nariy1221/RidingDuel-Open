@@ -24,7 +24,7 @@ export const hitRecovery=1450
 export const strikeRecovery=900
 
 // Use the field before settlement: the attacker can leave in the same batch.
-export function beats(game,prior,cues=[]){
+export function beats(game,prior,cues=[],chainMs={}){
  return game.events.map((e,j)=>{
   if(e.onSummon)return 0
   switch(e.kind){
@@ -39,7 +39,7 @@ export function beats(game,prior,cues=[]){
     const payment=paymentPlan(e,game,prior)
     if(payment)return payment.duration
     if(e.zone===8&&e.i<10)return prior?.sides[e.p].field[e.i]?1200:1280
-    return ({JAKfx1:1770,YOUfx1:875,YOUfx2:1290,YOUfx3:780})[cues[j]]??650
+    return chainMs[cues[j]]??650
    }
    default:return 0
   }
