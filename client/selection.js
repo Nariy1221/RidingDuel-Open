@@ -184,6 +184,11 @@ export function selectionUI({seat,forecastChoice,choose,answer,info,name,card,lo
   const tune=q.tune
   const movable=field&&q.kind==='SELECT_CARD'&&!!(link||tune)
   let title=({40975574:'红莲共鸣者 · 选择决定回复量的怪兽',511600374:'高速世界 · 选择破坏对象',100100516:'旋风 · 选择破坏对象',74860293:'废品破坏王 · 选择破坏对象',41197012:'真红莲地毯 · 选择复活对象'})[g.links.at(-1)?.code]||q.title
+  if(hand&&q.kind==='SELECT_CARD'&&link?.zone===16&&link.code===9742784)title='喷气同调士 · 将 1 张手牌送去墓地'
+  if(pile&&q.kind==='SELECT_CARD'&&items.every(({r})=>r.zone===16)){
+   if([63977008,11069680].includes(link?.code))title=name(link.code)+' · 选择墓地复活对象'
+   else if(!title.includes('墓地'))title='墓地 · '+title
+  }
   if(pile&&q.kind==='SELECT_UNSELECT_CARD'){
    title='选择卡片'
    if(g.links.some(l=>l.code===77075360)){

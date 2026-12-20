@@ -1,3 +1,4 @@
+import {graveUI} from '../client/grave.js'
 import {actionLabel} from '../client/card-location.js'
 import {roomConnection} from '../client/room-connection.js'
 import vm from 'node:vm'
@@ -27,7 +28,7 @@ for(const mode of ['closed','peer','local','throw','solo']){
   enabled:false,tracks:{room:true,update:noop},location:{},seat:0,other:1,solo:mode==='solo',ws:null,
   msg:{online:[true,true],stage:'duel',reset:[]},seq:7,busy:false,
   game:{prompt,events:[],sides:[side,side]},s:{},fold:false,manual:false,quick:true,multi:new Set(),
-  ui:{hideMenu:noop},grave:{close:noop,refresh:noop,prompt:noop},window:{clearDrive:noop},
+  ui:{hideMenu:noop},grave:{close:noop,refresh:noop,paint:()=>new Set()},window:{clearDrive:noop},
   $:id=>nodes[id]??=element(),document:{createElement:element},say:text=>ctx.hint=text,
   setTimeout:fn=>{ctx.retry=fn},syncPreferences:noop,header:noop,info:noop,focusCode:noop,
   btn:(id,label,click)=>{ctx[label]=click;return element()},kits:{lock:noop}
@@ -136,3 +137,48 @@ for(const rejoined of [false,true]){
  assert.deepEqual(sent,[])
 }
 console.log('PASS disabled during reconnect, no stale ready after audio preload')
+
+// Only a free command may add a grave action. Preserve exact instance and prompt.
+{
+ const node=()=>({...element(),children:[],append(...items){this.children.push(...items)},
+  replaceChildren(...items){this.children=items}})
+ const nodes={app:node(),hand:node()},previous=globalThis.document
+ globalThis.document={createElement:node,getElementById:id=>nodes[id]}
+ try{
+  const row={zone:16,slot:0,code:3,label:'发动 A'}
+  const game={sides:[{grave:[3,3,4]}]},state={game,online:true,db:{3:{name:'A'},4:{name:'B'}}}
+  const seen=[]
+  let menu
+  const grave=graveUI({seat:0,get:()=>state,card:node,hover:noop,clear:noop,
+   choose:(q,i)=>seen.push(i),menu:(_,label,options)=>{menu=options}})
+  function paint(kind,rows){
+   nodes.hand.replaceChildren()
+   return [...grave.paint(game.prompt={kind,rows})]
+  }
+  for(const kind of ['SELECT_CHAIN','SELECT_EFFECTYN','SELECT_CARD','SELECT_UNSELECT_CARD']){
+   assert.deepEqual(paint(kind,[row]),[])
+   assert.equal(nodes.hand.children[0].children.length,1)
+  }
+  const rows=[{...row,enemy:true},{...row,slot:2},row,{...row,effect:'回收'}]
+  assert.deepEqual(paint('SELECT_IDLECMD',rows),[2,3])
+  nodes.hand.children[0].children[1].onclick()
+  assert.equal(menu.length,2)
+  state.busy=true
+  menu[0][1]()
+  state.busy=false
+  menu[1][1]()
+  assert.deepEqual(paint('SELECT_BATTLECMD',[row,{...row,slot:1}]),[0,1])
+  menu[0][1]()
+  assert.deepEqual(seen,[3])
+  const [all,active]=nodes.hand.children[0].children
+  for(const [button,slots] of [[active,[1,0]],[all,[2,1,0]]]){
+   button.onclick()
+   const list=nodes.app.children[0].children[0].children[1]
+   assert.deepEqual(list.children.map(b=>b.dataset.slot),slots)
+  }
+ }finally{
+  if(previous===undefined)delete globalThis.document
+  else globalThis.document=previous
+ }
+}
+console.log('PASS grave commands, read-only prompts, duplicate copies, stale menus and pile order')

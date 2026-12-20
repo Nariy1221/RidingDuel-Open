@@ -508,3 +508,17 @@
 
 #hand .extraTab .syncCount{position:absolute;left:50%;top:-15px;transform:translateX(-50%);white-space:nowrap;border-radius:5px;padding:4px 8px;background:#82ffdc;color:#042c29;font-size:17px;line-height:1.15;box-shadow:0 0 14px #58ffc49e}
 #hand .extraTab.ready{border-color:#92ffdb;box-shadow:-4px -4px #0c393b,-6px -6px #70ffcf,0 0 24px #53ffe2ce}
+
+#hand .graveDock{position:relative;flex:0 0 76px;align-self:flex-end;margin:0 0 10px 16px}
+#hand #graveBtn,#hand .graveReady{padding:0;width:100%;border:1px solid #577a99;background:#061525;border-radius:5px;overflow:hidden}
+#hand #graveBtn{box-shadow:4px -4px #163247,6px -6px #50738b}
+#hand #graveBtn.empty :is(canvas,img){opacity:.35}
+#hand .graveDock :is(canvas,img){width:100%;display:block}
+#hand .graveDock small{display:block;padding:5px 2px;font-size:16px;color:#dcf5ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hand .graveDock:has(.graveReady){flex-basis:106px}
+#hand .graveDock:has(.graveReady) #graveBtn{box-shadow:none;border-color:#79b5c8}
+#hand .graveDock:has(.graveReady) #graveBtn :is(canvas,img){display:none}
+#hand .graveDock .graveReady{position:absolute;width:100%;bottom:39px;left:0;background:#061525;border-color:#85ffdf;box-shadow:0 0 18px #5affe99c;transition:transform .15s}
+#hand .graveReady strong{display:block;background:#85ffdf;color:#07302e;font-size:17px;line-height:27px}
+#hand .graveReady:is(:hover,:focus-visible){transform:translateY(-7px)}
+#hand #graveBtn:hover{border-color:#85ffdf}

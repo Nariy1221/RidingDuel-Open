@@ -581,7 +581,7 @@ function render(){
  const auto=game.events.find(e=>e.onSummon)
  const tip=auto?name(auto.code)+' · 登场效果自动发动　':declare?names[declare.p]+(declare.redirect?' 调整目标 ':' 攻击 ')+(declare.j<0?'骑手':name(game.sides[1-declare.p].field[declare.j]?.code))+' · ':game.events.some(e=>e.kind==='chain'&&e.p===seat)?'连锁 · '+name(game.events.filter(e=>e.kind==='chain').at(-1).code)+'　':''
  if(connection.rejected&&q)say('回答未确认，请重新选择 · '+q.title)
- else say(tip+(q?q.kind==='SELECT_CHAIN'?'请选择响应卡片，或不发动':q.title:'等待'+names[game.actor]+'操作')+(fold?'　空格展开':''))
+ else say(tip+(q?q.kind==='SELECT_CHAIN'?'请选择响应卡片，或不发动':q.kind==='SELECT_IDLECMD'?'请选择操作':q.title:'等待'+names[game.actor]+'操作')+(fold?'　空格展开':''))
  if(fold&&q)say('等待选择 · 空格展开手牌')
  const foe=game.sides[other]
  $('foe').innerHTML=foe.field.slice(0,5).map((c,i)=>c?'<div>'+name(c.code)+(c.code?' ★'+(c.level??db[c.code]?.level):'')+'　'+(!c.code?'未公开':c.position&12?'守 '+c.defense:'攻 '+c.attack)+'</div>':'').join('')
@@ -629,6 +629,7 @@ function render(){
   const caption=document.createElement('small');caption.textContent=name(code);b.append(caption);b.onmouseenter=()=>info(code);b.onmouseleave=()=>{if(!busy&&game)info(focusCode())}
  })
  if(extra.paint()){if(extra.prompt)picks.prompt(extra.prompt,game);return}
+ const graveActions=grave.paint(q)
  if(!q){$('ops').innerHTML='<b>对手操作中</b><br>出现响应机会时自动接管驾驶。';return}
 
  if(picks.prompt(q,game))return
@@ -640,7 +641,7 @@ function render(){
  const box=$('ops')
  box.classList.add(decision?'decision':'commands')
  const title=document.createElement('b'),list=document.createElement('div'),bar=document.createElement('div')
- title.textContent=(decision?'请选择　':'')+q.title
+ title.textContent=idle?'主要阶段':(decision?'请选择　':'')+q.title
  title.setAttribute('role','status')
  list.className='actionList';bar.className='actionBar'
  box.append(title,list,bar)
@@ -651,6 +652,7 @@ function render(){
   lock.append(why);list.append(lock)
  }
  q.rows.forEach((r,i)=>{
+  if(graveActions.has(i))return
   if(!decision&&r.hand!=null||idle&&r.code===511600374)return
   if(idle&&r.zone===64&&r.label.startsWith('同调'))return
   const status=r.progress
@@ -712,7 +714,7 @@ btn('table','场况',()=>{
   return '<h3>'+names[p]+'</h3>'+['怪兽','魔陷'].map((t,k)=>'<div class="line">'+t+'　'+d.field.slice(k*5,k*5+5).map(c=>(c?(c.position&5?'':'盖·')+name(c.code)+(!k&&c.code&&(c.position&5)?' ★'+(c.level??db[c.code]?.level):''):'—')).join('　')+'</div>').join('')+'<div class="line">墓地　'+(d.grave.map(name).join(' / ')||'—')+'</div><small>额外 '+d.extra_size+'　'+d.extra.map(name).join(' / ')+'</small>'
  }).join(''))
 })
-const grave=graveUI({seat,card,choose,answer,get:()=>({game:game&&busy&&visibleBoard||game,db,busy:busy||connection.pending,multi,online:msg?.online.every(Boolean)}),clear:()=>{ui.hideMenu();window.clearDrive()}})
+const grave=graveUI({seat,card,choose,menu:ui.menu,hover:code=>info(code??focusCode()),get:()=>({game:game&&busy&&visibleBoard||game,db,busy:busy||connection.pending,multi,online:msg?.online.every(Boolean)}),clear:()=>{ui.hideMenu();window.clearDrive()}})
 import {musicControl} from './music.js'
 const timing=cockpit({seat,fieldAnchor,grave,choose,send:answer,name,show:info,card:preview,get:()=>({g:game,db,multi,valid:()=>validSum(game.prompt.multi,[...multi]),ready:!busy&&!connection.pending&&msg?.stage==='duel'&&msg.online.every(Boolean),rejected:connection.rejected})})
 const startMusic=musicControl($('music'))
