@@ -139,6 +139,7 @@ header .player.r{flex-direction:row}
 #large strong{color:var(--ice);font-size:19px}
 #large small{font:600 15px/1.2 Consolas;white-space:pre}
 #large small:empty{display:none}
+#large .monsterTraits,.graveDetail .monsterTraits{font:500 15px/1.35 "Microsoft YaHei",sans-serif;color:#bce0f0;white-space:normal}
 #picks{display:flex;align-items:center;gap:12px;padding:0 8px}
 #picks label{font-size:15px;color:#afcad9;display:grid;gap:3px}
 #picks select{width:172px;background:#142b3b;color:white;font:600 17px "Microsoft YaHei";padding:6px 4px;border:1px solid #91cfda56}

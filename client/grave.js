@@ -1,3 +1,4 @@
+import {monsterTraits} from './monster-traits.js'
 import {source} from './card-location.js'
 const $=id=>document.getElementById(id)
 const el=(tag,text='',cl='')=>{const n=document.createElement(tag);n.className=cl;n.textContent=text;return n}
@@ -36,7 +37,9 @@ export function graveUI({seat,card,choose,answer,get,clear}){
    selected=slot
    const code=pile[slot],d=db[code],actions=legal(slot)
    for(const b of list.children)b.setAttribute('aria-pressed',String(+b.dataset.slot===slot))
-   detail.replaceChildren(card(code),el('h2',d.name),el('p',d.desc||'通常怪兽'))
+   detail.replaceChildren(card(code),el('h2',d.name))
+   if(d.type&1)detail.append(el('small',monsterTraits(d),'monsterTraits'))
+   detail.append(el('p',d.desc||'通常怪兽'))
    if(!actions.length)detail.append(el('small','当前没有可用操作'))
    for(const i of actions){
     const label=q.kind==='SELECT_EFFECTYN'||q.rows[i].label.startsWith('发动 ')?'发动效果':q.rows[i].label

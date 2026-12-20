@@ -1,3 +1,4 @@
+import {monsterTraits} from './monster-traits.js'
 const $=id=>document.getElementById(id)
 export function interaction({seat,names,card,lookup,clear,pick,fieldAnchor,inspect}){
  $('app').insertAdjacentHTML('beforeend',`
@@ -20,7 +21,11 @@ export function interaction({seat,names,card,lookup,clear,pick,fieldAnchor,inspe
   heading.textContent=d.name
   const stats=document.createElement('small')
   if(d.type&1)stats.textContent='ATK '+d.attack+'   DEF '+d.defense
-  large.replaceChildren(card(code),heading,stats,desc)
+  const traits=document.createElement('small')
+  traits.className='monsterTraits'
+  traits.textContent=monsterTraits(d)
+  large.replaceChildren(card(code),heading,traits,stats,desc)
+  large.scrollTop=0
   if(state?.disabled){
    const note=document.createElement('div')
    note.className='mutedNote'

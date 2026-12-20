@@ -16,6 +16,7 @@ import {stackTime,hitRecovery,strikeRecovery} from '../racing/beats.mjs'
 import {recordPlay,advance,frame,moveBikes} from '../racing/pace.mjs'
 import {decide} from '../ai/bot.mjs'
 import {Duel,rulesVersion} from '../engine/engine.mjs'
+import {read as readCard} from '../engine/card-data.mjs'
 import {catalog,presets,resolveChoice} from '../engine/decks.mjs'
 import {raceStep} from '../racing/race.mjs'
 import {resolveTrackSpec,wireTrackSpec} from '../racing/track-physics.mjs'
@@ -28,7 +29,10 @@ for(const name of pack.files.keys())if(name.startsWith('assets/'))assets.add('/'
 const page=()=>read('../client/page.html').replace('<!--curtain-->',()=>read('../client/curtain.html')).replace('</style>',read('../client/local.css')+read('../client/hud.css')+read('../client/v8.css')+'</style>').replace('逐光环道 · 双车对决','骑乘决斗 · 本地双人')
 import {statSync} from 'node:fs'
 import {modelIndex} from '../engine/model-cards.mjs'
-const library=JSON.stringify({presets,catalog,images:prints.sources,models:modelIndex(pack,catalog)})
+// Presentation data only. Keep the rules hash and the engine's BigInt race unchanged.
+const displayCatalog=Object.fromEntries(Object.entries(catalog).map(([id,d])=>
+ [id,d.type&1?{...d,race:readCard(+id)?.race.toString()}:d]))
+const library=JSON.stringify({presets,catalog:displayCatalog,images:prints.sources,models:modelIndex(pack,catalog)})
 const preferred=Number(process.env.PORT||5210)
 import {musicHandler} from './music.mjs'
 const music=musicHandler()
