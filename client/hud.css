@@ -33,21 +33,16 @@ header .player.r{flex-direction:row}
 #phase{font:700 24px "Microsoft YaHei";margin:5px 0}
 #msg{top:107px;white-space:normal;width:max-content;max-width:665px;font:500 19px/1.4 "Microsoft YaHei";padding:6px 54px}
 #app:has(#race:not([hidden])) #msg{font:italic 900 30px "Microsoft YaHei"}
-#table,#tools{top:166px;gap:1px;background:#050e1bb5}
+#app{--tools-top:166px;--detail-right:300px}
+#tools{top:var(--tools-top);gap:1px;background:#050e1bb5}
 #app button:not(.card){border-radius:2px;border:0;background:#bddeff0e;color:#e1ecf3;transition:background .13s,color .13s}
 #app button:not(.card):is(:hover,:focus-visible):not(:disabled){background:#c2f8ff38;color:white}
-#app button:not(.card):is(.main,.open,.on):not(:disabled),#app #start .on:disabled{background:var(--ice);color:#062528}
+#app button:not(.card):is(.main,.open,.on):not(:disabled){background:var(--ice);color:#062528}
 #app button:not(.card):is(.main,.open,.on):hover:not(:disabled){background:#dafffa}
-#tools button,#table button{font-size:16px;padding:7px 14px}
+#tools button{font-size:16px;padding:7px 14px}
 #app #quick.on{background:none;color:var(--ice)}
-#start,#info,#ops,#panel,#race,#slots:not([hidden]){background:var(--glass);border:1px solid var(--line);border-radius:4px;box-shadow:0 8px 22px #01071144}
-#start{bottom:34px;padding:10px;gap:6px}
-#start button{padding:10px 19px;font-size:20px;min-width:154px}
-#app #start :is(#w1,#w2).on{background:#76ffe913;color:var(--ice);box-shadow:inset 0 -3px var(--ice)}
-#start button small{font-size:15px;color:#b0c7d3;margin-top:3px}
-#start #go{font-size:23px;width:196px;clip-path:polygon(8% 0,100% 0,92% 100%,0 100%);letter-spacing:2px}
-#app #go{background:var(--ice);color:#0b2226}
-#interval{background:transparent;border:0;padding:0;color:#defaff}
+#info,#ops,#panel,#race,#slots:not([hidden]){background:var(--glass);border:1px solid var(--line);border-radius:4px;box-shadow:0 8px 22px #01071144}
+#interval{width:calc(var(--detail-right) - 36px);background:transparent;border:0;padding:0;color:#defaff}
 #speedbox{color:#c2dfef;text-shadow:0 2px 6px #05101b}
 #speed{font:italic 900 54px Arial}
 #app #auto{display:block;margin:0;padding:5px 11px;background:#051321cf;color:var(--ice)}
@@ -88,71 +83,50 @@ header .player.r{flex-direction:row}
 #app #context button:hover,#app #context button:focus-visible{background:var(--ice);color:#05222b}
 #app:has(#log:not([hidden])) #logTab{visibility:hidden}
 
-#app #tools[hidden],#app #table[hidden]{display:none}
+#app #tools[hidden]{display:none}
 #actionNote,#contact{position:absolute;left:50%;transform:translateX(-50%);pointer-events:none;text-align:center;z-index:3}
 #actionNote{top:160px;color:#fff;max-width:590px;background:linear-gradient(90deg,transparent,#0a1127ee 12% 88%,transparent);padding:8px 49px}
 #actionNote b{display:block;color:#ffbf89;font-size:21px;letter-spacing:.5px}
 #actionNote span{font-size:17px;line-height:1.45}
 #actionNote span:empty{display:none}
 #contact{bottom:256px;background:#170d17db;border-bottom:2px solid #ff925a;padding:6px 24px;color:#ffb482;font-weight:800;letter-spacing:3px}
+#interval b{float:right;font:inherit}
 #interval span{display:block;margin-top:3px;color:#b1fff5;font-size:16px;font-variant-numeric:tabular-nums}
 #contact{font-variant-numeric:tabular-nums;letter-spacing:1px}
 
 /* Center response choices in the same 1600 x 900 cockpit as the board. */
-#app #controls.respond,#graveView{position:absolute;inset:0;display:grid;place-items:center;z-index:8;background:radial-gradient(ellipse,#05122048,#020c19b5);pointer-events:auto}
+#app #controls.respond{position:absolute;inset:0;display:grid;place-items:center;z-index:8;background:radial-gradient(ellipse,#05122048,#020c19b5);pointer-events:auto}
 #app #controls.respond :is(#hand,#info),#app:has(.respond:not([hidden])) #large{display:none}
-#app #controls.respond #ops,.graveBox{width:740px;max-height:710px;min-height:0;background:linear-gradient(125deg,#112739f7,#061322fc 72%);border:1px solid #658da688;border-top:3px solid var(--ice);border-radius:6px;box-shadow:0 20px 65px #0008;padding:22px 26px;color:#f3f9ff;text-align:left}
-.respond header,.graveBox header,.respond footer{display:flex;align-items:center;gap:14px}
-#app .respond header b,.graveBox header b{font-size:26px;letter-spacing:1px}
-#app .respond #ops button,.graveBox button{width:auto;margin:0;text-align:center;padding:12px 20px;font-size:20px;line-height:1.3}
-#app .respond #ops header button,#app .graveBox header button{margin-left:auto;font-size:17px;color:var(--ice);padding:9px 14px}
+#app #controls.respond #ops{width:740px;max-height:710px;min-height:0;background:linear-gradient(125deg,#112739f7,#061322fc 72%);border:1px solid #658da688;border-top:3px solid var(--ice);border-radius:6px;box-shadow:0 20px 65px #0008;padding:22px 26px;color:#f3f9ff;text-align:left}
+.respond header,.respond footer{display:flex;align-items:center;gap:14px}
+#app .respond header b{font-size:26px;letter-spacing:1px}
+#app .respond #ops button{width:auto;margin:0;text-align:center;padding:12px 20px;font-size:20px;line-height:1.3}
+#app .respond #ops header button{margin-left:auto;font-size:17px;color:var(--ice);padding:9px 14px}
 .respond .answers{max-height:490px;overflow:auto}
 .respond .reply{display:grid;grid-template-columns:126px 1fr auto;gap:22px;align-items:center;margin-top:16px;padding:18px;background:#91daf50b;border:1px solid #bcdcf121}
 .respond .reply canvas{width:126px;height:auto}
 #app .respond .reply button{max-width:190px;font-weight:700}
-.respond .reply h3,.graveDetail h2{font-size:25px;margin:7px 0}
-.respond .reply p,.graveDetail p,.graveEmpty{margin:0;font-size:19px;line-height:1.55;color:#d2dfeb}
-#app .reply small,.graveBox small{font-size:17px;color:#8deade}
+.respond .reply h3{font-size:25px;margin:7px 0}
+.respond .reply p{margin:0;font-size:19px;line-height:1.55;color:#d2dfeb}
+#app .reply small{font-size:17px;color:#8deade}
 .respond .reason{font-size:19px;color:#ffc389;margin:15px 0 0}
 .respond footer:not(:empty){justify-content:flex-end;margin-top:16px}
 #app #ops footer button{min-width:135px}
-#graveView{z-index:12;background:#030b17b0}
-.graveBox{width:995px;display:grid;grid-template-columns:1fr 320px;gap:22px}
-.graveBox header,.graveEmpty{grid-column:1/-1}
-.graveEmpty{text-align:center;padding:55px}
-.graveList{display:grid;grid-template-columns:repeat(4,1fr);align-content:start;gap:12px;max-height:580px;overflow:auto;padding:3px}
-#app .graveList button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 4px;font-size:16px;position:relative}
-.graveList canvas{width:122px;height:auto}
-#app .graveList [aria-pressed=true]{outline:2px solid var(--ice);background:#68ffe621}
-.graveList strong{position:absolute;top:128px;background:#91ffed;color:#07262a;padding:4px 14px}
-.graveDetail{display:flex;flex-direction:column;align-items:center;padding:16px;background:#030c185e;gap:8px;max-height:580px;overflow:auto}
-.graveDetail canvas{width:192px;height:auto;flex:none}
-.graveDetail small{color:#95aabb}
-#app .graveDetail button{width:100%}
-.respond header,.graveBox header{position:static;pointer-events:auto;justify-content:flex-start}
-.graveBox{line-height:1.4}
-.graveList strong{top:107px;right:4px;font-size:15px;box-shadow:0 2px 7px #0006}
-#app .graveList button:hover{outline:1px solid #8deade}
-#app .respond #ops header button:hover,#app .graveBox header button:hover{background:#143f51}
+.respond header{position:static;pointer-events:auto;justify-content:flex-start}
+#app .respond #ops header button:hover{background:#143f51}
 #hand .card small{display:block;background:#071725ed;color:#ecfaff;padding:4px 3px;font:600 15px/1.3 "Microsoft YaHei";overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #large strong,#large small{display:block;line-height:1.4;padding:5px 5px 0}
 #large strong{color:var(--ice);font-size:19px}
 #large small{font:600 15px/1.2 Consolas;white-space:pre}
 #large small:empty{display:none}
-#picks{display:flex;align-items:center;gap:12px;padding:0 8px}
-#picks label{font-size:15px;color:#afcad9;display:grid;gap:3px}
-#picks select{width:172px;background:#142b3b;color:white;font:600 17px "Microsoft YaHei";padding:6px 4px;border:1px solid #91cfda56}
-#picks a{color:var(--ice);font-size:18px;font-weight:bold;text-decoration:none;padding:8px}
-#picks a:hover{background:#16404d}
-#app #start button:is(#w1,#w2){width:285px}
+#large .monsterTraits{font:500 15px/1.35 "Microsoft YaHei",sans-serif;color:#bce0f0;white-space:normal}
 #large div{max-height:145px;overflow:auto}
+#round{pointer-events:auto;cursor:help}
+#large.worldCard{top:150px;width:260px}
+#large.worldCard :is(img,canvas){width:216px;margin:auto;aspect-ratio:20/29}
+#large.worldCard div{max-height:300px}
 #app .respond .reply p{max-height:170px;overflow:auto}
-#app #start #picks .riderPick{width:134px;min-width:0;padding:9px 5px;color:#cdd9e6;font-size:21px;font-weight:700;text-align:center;background:#101f32;border:1px solid #486277}
-#app #start #picks .riderPick[aria-pressed=true]{color:var(--ice);border-color:currentColor;background:#183540;box-shadow:inset 0 -3px currentColor;opacity:1}
-#app #start #picks .riderPick[data-rider="1"][aria-pressed=true]{color:#ffac80;background:#402729}
-#picks .riderPick small{display:block}
-#picks strong{max-width:300px;overflow-wrap:anywhere}
-#large div,.respond .reply p,.graveDetail p,#entries small{white-space:pre-line;overflow-wrap:anywhere}
+#large div,.respond .reply p,#entries small{white-space:pre-line;overflow-wrap:anywhere}
 #large div{pointer-events:auto;overscroll-behavior:contain}
 #actionNote span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 #large,#hand,#speedbox{will-change:transform}
@@ -182,6 +156,7 @@ header .player.r{flex-direction:row}
 #settings::backdrop{background:#020a16a8}
 #settings .settingsHead,#settings .pref,#settings .graphics,#settings .musicLevel:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:0;background:none;color:inherit;border-bottom:1px solid #95dffe22}
 #settings .settingsHead{font-size:22px;color:var(--ice);min-height:64px}
+#matchLinks span{margin-right:auto}
 #settings footer,#settings small{font-size:13px;color:#a5bacf}
 #settings footer{padding:16px 0}
 #app #settings button{font:inherit;padding:6px 14px;border-radius:5px}

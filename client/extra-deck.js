@@ -1,3 +1,4 @@
+import {cardMeta,mountList,rememberList} from './card-list.js'
 import {timingHint} from './timing-hint.js'
 const $=id=>document.getElementById(id)
 function el(tag,cls,text=''){
@@ -12,6 +13,10 @@ export function extraDeck({get,send,answer,refresh,drag,info,name,card}){
  const shelf=el('section','extraShelf')
  shelf.hidden=true;$('app').append(shelf)
  let before=null,autoSeq=-1
+ const layout={compact:false,left:0,top:0}
+ function clearLayout(){
+  layout.compact=false;layout.left=layout.top=0
+ }
  function preview(index){
   const {seq}=get()
   stamp=seq;open=true;before={index};refresh()
@@ -23,7 +28,7 @@ export function extraDeck({get,send,answer,refresh,drag,info,name,card}){
  }
  function showPreview(){
   const {ids,index}=before
-  const top=el('div','extraHead'),row=el('div','extraRow')
+  const top=el('div','extraHead'),row=el('div','extraRow pickGrid')
   const go=button('go','发动',()=>{
    if(before&&get().seq===stamp&&answer(index)){shelf.hidden=true;open=false;before=null}
   })
@@ -35,15 +40,16 @@ export function extraDeck({get,send,answer,refresh,drag,info,name,card}){
    const b=button('extraCard','',()=>info(id))
    b.onmouseenter=()=>info(id)
    timingHint(b,'pre'+id,get().q?.risks?.[id],name)
-   b.append(card(id),el('small','',name(id)),el('b','','★'+get().db[id].level))
+   b.append(card(id),cardMeta(get().db[id],name(id)))
    row.append(b)
   }
   const lower=get().links?.find(l=>l.code===53582587&&!l.done&&!l.negated)
   if(lower)top.insertBefore(el('span','pendingFlood','①②③④⑤⑥⑦⑧⑨⑩'[lower.link-1]+' 激流葬仍将结算 · 破坏场上所有怪兽'),top.children[2])
-  shelf.replaceChildren(top,row);shelf.hidden=false
+  shelf.replaceChildren(top);shelf.hidden=false
+  mountList(shelf,row,layout,refresh)
   $('controls').dataset.pick='extra'
  }
- let open=false,pending=null,job=null,stamp=-1,serial=0,retry
+ let only=false,open=false,pending=null,job=null,stamp=-1,serial=0,retry
  function stop(){
   clearTimeout(retry);pending=null
  }
@@ -57,21 +63,21 @@ export function extraDeck({get,send,answer,refresh,drag,info,name,card}){
  function reset(){
   shelf.hidden=true;shelf.classList.remove('soloPreview')
   const {seq,me,online}=get()
-  if(stamp!==seq||!me||online===false){stop();job=before=null;open=false;autoSeq=-1}
+  if(stamp!==seq||!me||online===false){only=false;clearLayout();stop();job=before=null;open=false;autoSeq=-1}
  }
  function back(){
   stop();job=null;open=true;refresh()
  }
  function close(){
   if(get().q?.accel)return
-  stop();job=before=null;open=false;refresh()
+  only=false;clearLayout();stop();job=before=null;open=false;refresh()
  }
  function start(index){
   const {q,seq}=get()
   if(q?.rows[index]?.zone!==64||pending||job)return
   stamp=seq;pending={index,seq,retries:0};open=true
   request(pending)
-  refresh()
+  refresh();info(q.rows[index].code)
  }
  function receive(a){
   const {q,seq,me,quick,db}=get()
@@ -169,11 +175,22 @@ export function extraDeck({get,send,answer,refresh,drag,info,name,card}){
   const legal=new Map()
   if(q?.accel||q?.kind==='SELECT_IDLECMD')q.rows.forEach((r,i)=>{if(r.zone===64&&(q.accel||r.label.startsWith('同调'))&&!legal.has(r.code))legal.set(r.code,i)})
   if(!open){
-   const b=button('extraTab'+(legal.size?' ready':''),'',()=>{stamp=seq;open=true;refresh()})
+   const dock=el('div','zoneDock extraDock')
+   const first=[...legal.keys()].sort((a,b)=>db[a].level-db[b].level)[0]
+   const browse=filter=>{stamp=seq;only=filter;open=true;refresh()}
+   const b=button('extraTab zoneTab','',()=>browse(false))
    b.append(card(0),el('small','','额外 '+me.extra.length))
-   if(legal.size)b.append(el('strong','syncCount','可同调 '+legal.size))
-   b.title=legal.size?'可同调 '+legal.size+' 种':'查看额外卡组'
-   $('hand').append(b)
+   dock.append(b)
+   if(legal.size){
+    const id=first,index=legal.get(id)
+    const ready=button('zoneReady extraReady','',()=>legal.size>1?browse(true):start(index))
+    ready.append(el('strong','syncCount','可同调 '+legal.size),card(id),el('small','',name(id)))
+    ready.onmouseenter=ready.onfocus=()=>info(id)
+    ready.onmouseleave=ready.onblur=()=>info()
+    drag.bind(ready,q,index,id,db[id],me,()=>start(index))
+    dock.append(ready)
+   }
+   $('hand').append(dock)
    return false
   }
   $('controls').dataset.pick='extra'
@@ -183,31 +200,40 @@ export function extraDeck({get,send,answer,refresh,drag,info,name,card}){
    el('small','',q.accel.removed?name(q.accel.removed)+'已离场 · 剩余 '+legal.size+' 种可选':legal.size>1?'效果已发动 · 可在确认前换怪':'效果已发动 · 仅此一种'))
   else top.append(el('strong','',pending?'正在核对素材…':'额外卡组　'+(legal.size?'可同调 '+legal.size+' 种':'暂无可同调怪兽')),
    el('small','',pending?'':'拖出或点击怪兽选择素材'),button('returnHand','返回手牌',close))
-  const row=el('div','extraRow')
-  row.onwheel=e=>{
-   if(e.deltaY&&!e.ctrlKey&&row.scrollWidth>row.clientWidth){e.preventDefault();row.scrollLeft+=e.deltaY}
-  }
+  if(!q?.accel&&legal.size&&legal.size<new Set(me.extra).size&&!pending)
+   top.lastChild.before(button('',only?'查看全部':'只看可同调',()=>{only=!only;clearLayout();refresh()}))
+  const row=el('div','extraRow pickGrid')
   const counts=new Map()
   for(const id of q?.accel?q.rows.map(r=>r.code):me.extra)counts.set(id,(counts.get(id)||0)+1)
   for(const [id,n] of [...counts].sort(([a],[b])=>Number(legal.has(b))-Number(legal.has(a))||db[a].level-db[b].level)){
+   if(only&&!legal.has(id))continue
    const index=legal.get(id),ready=index!=null&&!pending
-   const b=button('extraCard', '',()=>ready?start(index):info(id))
+   const select=()=>{rememberList(row,layout);start(index)}
+   const b=button('extraCard','',()=>ready?select():info(id))
    b.setAttribute('aria-label',name(id));b.setAttribute('aria-disabled',String(!ready))
-   b.append(card(id),el('small','',name(id)),el('b','','★'+db[id].level+(n>1?'  ×'+n:'')))
+   b.append(card(id),cardMeta(db[id],name(id),n))
    b.onmouseenter=b.onfocus=()=>info(id)
    if(q?.accel)timingHint(b,'row'+index,q.rows[index]?.missed,name,top)
-   if(ready)drag.bind(b,q,index,id,db[id],me,()=>start(index))
+   if(ready)drag.bind(b,q,index,id,db[id],me,select)
    row.append(b)
   }
-  shelf.append(top,row)
+  shelf.append(top)
+  mountList(shelf,row,layout,refresh)
   return true
  }
  function active(){return !$('controls').hidden&&$('modal').hidden&&$('log').hidden&&!$('settings').open&&$('handDrag').hidden}
  window.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&(open||job)&&active()){e.stopImmediatePropagation();if(job?.tune.locked){if(job.tune.canSwitch)back()}else job?back():close()}
  },true)
+ // Consume the whole outside click so it cannot also play a card or operate the HUD.
+ const outside=e=>e.button===0&&open&&!shelf.hidden&&!get().q?.accel&&active()&&!shelf.contains(e.target)&&!$('large').contains(e.target)
  window.addEventListener('pointerdown',e=>{
   if(e.button===2&&open&&active()){e.preventDefault();e.stopImmediatePropagation();close()}
+  else if(outside(e)){e.preventDefault();e.stopImmediatePropagation()}
+ },true)
+ window.addEventListener('click',e=>{
+  if(!outside(e))return
+  e.preventDefault();e.stopImmediatePropagation();close()
  },true)
  return {preview,previewed,receive,paint,reset,get prompt(){return job}}
 }

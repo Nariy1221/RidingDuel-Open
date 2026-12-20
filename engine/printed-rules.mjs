@@ -1,4 +1,4 @@
-// WC2011 printed Speed Spells. Adapt the pinned scripts in memory only.
+// Printed card rules. Adapt the pinned scripts in memory only.
 // A changed upstream script must be reviewed before applying a substitution.
 // Choose once, before the opponent responds. Never substitute a surviving monster.
 function attackTarget(star=false){
@@ -59,10 +59,27 @@ const changes={
   ['if d<=0 or','if d<=0 or tc:GetCounter(0x91)>=12 or']
  ]
 }
+// "Activate 1" counts successful activations. OATH releases the count on
+// activation negation only. Do not apply this to "use this effect" limits.
+const activationLimit='e1:SetCountLimit(1,id,EFFECT_COUNT_CODE_OATH)'
+for(const id of [5288597,7548747,12292422,34559295,41139112,73275815,99890852]){
+ changes['c'+id+'.lua']=[['e1:SetCountLimit(1,id)',activationLimit]]
+}
+for(const id of [73443672,17484499]){
+ changes['c'+id+'.lua']=[['e1:SetCountLimit(1,id,EFFECT_COUNT_CODE_DUEL)',
+  'e1:SetCountLimit(1,id,EFFECT_COUNT_CODE_DUEL+EFFECT_COUNT_CODE_OATH)']]
+}
+// The summon restriction alone cannot enforce the limit if resolution fails.
+changes['c96142517.lua']=[['e1:SetCode(EVENT_FREE_CHAIN)','e1:SetCode(EVENT_FREE_CHAIN)\n '+activationLimit]]
+changes['c82052602.lua']=[
+ ['return s[tp] and Duel.GetFlagEffect(tp,id)==0','return s[tp]'],
+ ['Duel.RegisterFlagEffect(tp,id,RESET_PHASE|PHASE_END,0,1)',''],
+ ['e1:SetCode(EVENT_FREE_CHAIN)','e1:SetCode(EVENT_FREE_CHAIN)\n '+activationLimit]
+]
 export function printedRules(name,source){
  if(!Object.hasOwn(changes,name))return source
  for(const [from,to] of changes[name]){
-  if(source.split(from).length!==2)throw Error('高速魔法脚本版本不匹配 '+name+' '+from)
+  if(source.split(from).length!==2)throw Error('卡片脚本版本不匹配 '+name+' '+from)
   source=source.replace(from,to)
  }
  return source

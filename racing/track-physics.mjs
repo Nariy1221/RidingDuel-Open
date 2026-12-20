@@ -155,11 +155,12 @@ const builtinCache=new Map()
 for(const tr of BUILTIN_TRACKS){
  const sprint=computeSprintSpec(tr.route)
  const geometry=tr.route.points.map(([x,z])=>[Math.round(x*1000),Math.round(z*1000)])
- const hash=hashString(`v${TRACK_VERSION}:builtin:${tr.id}:${Math.round(tr.route.length)}:${sprint.gateMeters}:${sprint.turnDir}:${JSON.stringify(geometry)}`)
+ const hash=hashString((tr.meta?tr.meta.digest+':':'')+`v${TRACK_VERSION}:builtin:${tr.id}:${Math.round(tr.route.length)}:${sprint.gateMeters}:${sprint.turnDir}:${JSON.stringify(geometry)}`)
  builtinCache.set(tr.id,{
   id:tr.id,
   name:tr.name,
   theme:tr.theme,
+  revision:tr.meta?.revision,
   version:TRACK_VERSION,
   hash,
   custom:null,
@@ -209,6 +210,7 @@ export function verifyRoomTrack(spec,previous=null){
   if(canonical===JSON.stringify(previous.custom))return previous
  }
  const local=resolveTrackSpec(spec)
+ if(local.revision!==spec.revision)throw new Error('地图数据版本不一致，请刷新游戏')
  if(local.hash!==spec.hash)throw new Error('本地赛道与房间赛道标识不一致')
  return local
 }
@@ -218,6 +220,7 @@ export function wireTrackSpec(resolved){
   id:resolved.id,
   name:resolved.name,
   theme:resolved.theme,
+  revision:resolved.revision,
   version:resolved.version,
   hash:resolved.hash,
   sprint:resolved.sprint,

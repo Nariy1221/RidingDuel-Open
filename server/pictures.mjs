@@ -15,6 +15,9 @@ export function cardFiles(catalog,pack=new Map()){
   const base=key==='back'?'cover':key
   const custom=customPics.get(base)
   if(custom)paths.unshift(custom)
+  // A prior install may still have the same speed card in local/pics.
+  const webp='speed-art/'+key+'.webp'
+  if((catalog[key]?.speed||catalog[key]?.world)&&pack.has(webp))paths.unshift(webp)
   const user=index.get(base)
   if(user)paths.push('pics/'+user)
   const speed='speed-art/'+key+'.png'

@@ -381,7 +381,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
      s.cast={p,i,age:0,id:i>=5?8:codes.indexOf(c.code),sync}
      if(i<5&&(c.position&5))s.arrivals.set(10*p+i,{sync,plan,counts:sync?s.syncCounts:null})
      duration=Math.max(duration,i>=5?1150:fast&&!sync?summonTime:plan.duration)
-     say(names[p^seat]+(i>=5?' 盖放卡片':sync?' 同调召唤 '+name(c.code):arrival?.revived&&c.position&5?' 复活 '+name(c.code):c.position&5?(c.position===4?' 守备召唤 ':' 召唤 ')+name(c.code):' 未公开怪兽'))
+     say(names[p^seat]+(i>=5?' 盖放卡片':sync?' 同调召唤 '+name(c.code):arrival?.revived&&c.position&5?' 复活 '+name(c.code):c.position&5?(arrival?.special?' 特殊召唤 ':c.position===4?' 守备召唤 ':' 召唤 ')+name(c.code):' 未公开怪兽'))
     }else if(was&&(!c||c.position!==was.position)){
      const reveal=i<5&&c&&(c.position&5)
      if(c&&i<5)fx('change')

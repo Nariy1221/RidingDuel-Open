@@ -1,3 +1,4 @@
+import {category} from '../editor/deck-format.mjs'
 const ready=new Map()
 const pending=new Map()
 export async function loadCards(ids=[]){
@@ -72,7 +73,7 @@ export function frameFallback(icon,d){
  g.fillStyle=ink;g.font='bold 10px Microsoft YaHei';g.fillText(d.name,16,24.5,128)
  if(spell){
   g.font='bold 7px Microsoft YaHei';g.textAlign='right'
-  g.fillText(d.type&0x80000?'【场地魔法】':'【高速魔法】',144,42)
+  g.fillText(d.type&0x80000?'【场地魔法】':'【'+(category(d)||'魔法卡')+'】',144,42)
  }else{
   for(let j=0;j<d.level;j++)g.drawImage(ref,130,33,11,12,130-j*11,33,11,12)
  }

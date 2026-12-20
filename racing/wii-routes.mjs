@@ -1,8 +1,8 @@
-import data from './map-data.mjs'
+import courseCatalog from './map-data.mjs'
 import {finishRoad} from './route.mjs'
 
-const {packed=[],headroom=[]}=data.courses??{}
-const places=[['stadium','体育场'],['pipeline','输送管道'],['city','城市'],['detention','收容所'],['satellite','卫星区'],['mountain','山道'],['tops','顶级区']]
+const {packed=[],headroom=[]}=courseCatalog.courses??{}
+import {wiiIdentity} from './wii-ids.mjs'
 function decode(raw){
  const str=atob(raw),road=[],values=Array(9).fill(0)
  for(let i=0;i<str.length;){
@@ -22,11 +22,11 @@ function decode(raw){
 }
 export const layouts=new Map()
 export const wiiTracks=packed.map((data,index)=>{
- const slot=index+1,rev=slot>7,number=rev?slot-6:slot
- const [slug,title]=places[number-1],stage='Stage0'+number+(rev?'rev':'')
- const key=slug+(rev?'-rev':''),label=title+(rev?' · 反向':''),width=number===1?156:number===6?270:150
+ const {slot,rev,number,key,id,name}=wiiIdentity(index)
+ const stage='Stage0'+number+(rev?'rev':''),width=number===1?156:number===6?270:150
+ const overlay=courseCatalog.overlays?.[id]
  const road=decode(data.packed)
- const id='wii-'+key,name='Wii · '+label,unit=width/16.75,theme='wii'
+ const unit=width/16.75,theme='wii'
  const {marks,length:L}=data,N=road.length,length=L/unit
  const count=Math.round(length/2),step=length/count
  const wrap=s=>((s%L)+L)%L
@@ -43,12 +43,12 @@ export const wiiTracks=packed.map((data,index)=>{
  }
  const pts=Array.from({length:count},(_,i)=>{const v=at(i*step);return [v.x,-v.z]})
  const zones=marks.map(([j,label],i)=>({from:road[j][8]/L,to:i===marks.length-1?1:road[marks[i+1][0]][8]/L,id:key+'-'+i,label}))
- const route=finishRoad({id,name,theme,zones},pts,step)
+ const route=finishRoad({id,name,theme,zones,scene:overlay?.scene},pts,step)
  function clearance(m,field=false){
   const values=headroom[index][field?1:0],n=values.length,t=wrap(m*unit)/L*n
   const j=Math.floor(t),k=t-j
   return ((1-k)*values[j%n]+k*values[(j+1)%n])*.01
  }
  layouts.set(id,{at,number,stage,slot,rev,unit,length,road,marks,clearance})
- return {id,name,theme,route}
+ return {id,name,theme,route,meta:overlay?.meta}
 })

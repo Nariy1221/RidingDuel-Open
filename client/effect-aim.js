@@ -39,7 +39,7 @@ export function effectAim(seat,name){
    const tune=live?.tune
    const num=order.indexOf(tune?x.i:x.index)+1
    const targeted=g.links.some(l=>l.targets.some(a=>!a.gone&&dest(a.p,a.zone,a.slot,seat)===id(x)))
-   const title=q?.trigger?'怪兽区 '+(x.i+1)+' · 发动':live?(num?String(num):targeted?'已指定':'\u25be'):
+   const title=q?.trigger?'发动':live?(num?String(num):targeted?'已指定':'\u25be'):
     name(x.code).replace('高速魔法·','').replace('活死人的呼声','呼声')
    set(pin,tune?(tune.forced===x.i?'必选 ':tune.tuner(x.i)?'调整 ':'')+'★'+tune.level(x.i):title)
    pin.className=num?'number':live?'pick':targeted?'threat':'activate'
@@ -59,7 +59,7 @@ export function effectAim(seat,name){
   if(hovered){
    const c=g.sides[t.p^seat].field[t.i]
    const label=c?.code?name(c.code):t.i>=5?'盖卡':'里侧怪兽'
-   set(caption,(t.p?'对方':'我方')+(t.i>=5?'后场 ':'怪兽区 ')+(t.i%5+1)+'　'+label)
+   set(caption,(t.p?'对方':'我方')+' · '+label)
    caption.hidden=false
   }
   const end=hovered?t:mouse

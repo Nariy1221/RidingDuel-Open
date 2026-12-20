@@ -150,7 +150,7 @@ export function fieldAim({get,send,answer,points,pick,highlight,anchor,inspect,c
    if(world.dataset.snap!==key(t))world.dataset.snap=key(t)
    box.classList.toggle('snapped',!!t)
    const c=t&&g.sides[1-seat].field[t.i]
-   const label=t?(t.i===-1?'直接攻击':(c?.code?name(c.code):'里侧怪兽')+' · 怪兽区 '+(t.i+1)):
+   const label=t?(t.i===-1?'直接攻击':(c?.code?name(c.code):'里侧怪兽')):
     !aim.slots?'正在确认攻击目标…':!aim.slots.length?'请使用右下角攻击面板':aim.slots.includes(-1)?'点对方骑手'+(aim.slots.length>1?'或怪兽':''):'点对方怪兽'
    const message=label+'　·　右键取消'
    if(hint.textContent!==message)hint.textContent=message

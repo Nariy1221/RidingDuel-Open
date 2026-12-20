@@ -1,0 +1,31 @@
+<div id="start">
+ <div class="prepHead">
+  <svg width="66" height="45" viewBox="0 0 68 46" fill="#76ffe1"><path d="M0 4H67L37 42H24L47 14H9Z"/><path fill="white" d="M12 20H35L24 33Z"/></svg>
+  <strong>骑乘决斗</strong><span id="roomMode"></span>
+  <label>画质 <select id="prepQuality" aria-label="赛前画质"></select></label>
+ </div>
+ <div class="coursePane">
+  <div class="courseHero">
+   <div id="courseCover"></div>
+   <div id="courseGroup"></div><div id="directions"></div>
+   <div id="courseTitle"></div><div id="courseFeature"></div>
+   <div id="courseStats"></div><div id="courseRoute"></div>
+  </div>
+  <div id="courses">
+   <div id="families"></div>
+   <div class="courseRow"><button id="coursePrev" aria-label="上一组赛道">‹</button><div id="courseGrid"></div><button id="courseNext" aria-label="下一组赛道">›</button></div>
+   <button id="expandCourses" aria-expanded="false" aria-label="展开赛道"></button>
+  </div>
+ </div>
+ <div class="prepRight">
+  <div class="prepLabel">骑手与卡组<a href="/decks" target="_blank" rel="noopener">组卡　↗</a></div>
+  <div id="lineup"></div>
+  <div class="prepLabel">高速世界</div>
+  <div class="prepRule"></div>
+  <button id="w1" aria-description="高速世界造成的 2000 点伤害也会减少 2 SPC。"><span><strong>高速世界 Ⅰ</strong>单次受伤每满 1000 点，减少 1 SPC</span></button>
+  <button id="w2" aria-description="4 SPC 展示手牌中的高速魔法，每张造成 800 点伤害。7 SPC 抽 1 张卡。10 SPC 破坏场上 1 张卡。"><span><strong>高速世界 Ⅱ</strong>受伤时保留 SPC<br>4 点展示伤害　7 点抽卡　10 点破坏</span></button>
+  <button id="go" class="main" disabled>连接中…</button>
+ </div>
+ <div class="prepFoot"><span><kbd>W</kbd> 加速　 <kbd>S</kbd> 刹车　 <kbd>A</kbd> <kbd>D</kbd> 转向　 <kbd>空格</kbd> 收起手牌</span><a id="localPlay" href="/">本地双人　↗</a></div>
+ <div id="kitShade" hidden><div id="kitBox" role="dialog" aria-modal="true" aria-labelledby="kitTitle"></div></div>
+</div>

@@ -16,7 +16,7 @@ main{display:grid;grid-template-columns:minmax(310px,30fr) minmax(420px,47fr) mi
 <header><h1>骑乘决斗　/　组卡</h1><select id="library" aria-label="选择卡组"></select><button id="new">新建</button><button id="import">导入 YDK</button><input type=file accept=".ydk,.txt" hidden id="file"><button id="export">导出 YDK</button><button id="backup">备份</button><button id="restore">导入备份</button><input type=file hidden id="archive" accept=".json"><a href="/play?seat=0&solo"  id="play" class="go">单人试玩 ↗</a></header>
 <main><section><div class="title"><h2>卡池</h2><small id="total"></small></div>
 <input id="search" type=search placeholder="卡名、英文名或卡号" autocomplete="off"><nav id="filters"></nav><div class="toolbar"><select id="level" aria-label="星级"><option value="">全部星级</option></select><select id="sort" aria-label="排序"><option>常用优先</option><option>攻击力 ↓</option><option>星级 ↑</option><option>卡号 ↑</option></select></div>
-<div id="list"></div><small>经典怪兽与陷阱、角色支援、骑乘决斗用卡与高速魔法</small></section>
+<div id="list"></div><small>发动非高速魔法卡受到 2000 点伤害，盖放不扣血。场地区由高速世界占用。</small></section>
 <section id="edit"><div class="toolbar"><input id="deckName" aria-label="卡组名称" maxlength="36" placeholder="卡组名称"><button id="save" class="go">保存</button><button id="copy">另存</button></div>
 <div class="stats" id="stats"></div><div id="stack"></div><div id="status"></div><div class="foot"><button id="undo">撤销</button><button id="clear">清空</button><button id="delete">删除存档</button></div><div id="toast" role=status></div></section>
 <aside><div id="details"></div><div id="adjust"></div><div id="hint">点卡片查看详情，点 ＋ 加入。右键点牌组内的卡可移除一张。副卡只随牌表保存，不参与单局。</div></aside></main>

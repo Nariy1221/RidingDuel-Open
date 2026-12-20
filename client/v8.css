@@ -9,7 +9,7 @@
 #app:has(#timing:not([hidden])) #msg{top:188px;font-size:17px}
 #app:has(#timing:not([hidden])) #actionNote{top:229px}
 #app:has(#controls.asking:not([hidden])) :is(#actionNote,#msg){display:none}
-#app #controls.asking #ops{position:absolute;bottom:202px;left:245px;right:145px;width:auto;min-height:0;max-height:344px;padding:12px 15px 14px;background:linear-gradient(110deg,#092537f7,#061323fa);border:1px solid #497286;border-top:3px solid #70eadf;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:11px 16px;z-index:4;box-shadow:0 12px 30px #01081777;overflow:hidden}
+#app #controls.asking #ops{position:absolute;bottom:202px;left:calc(var(--detail-right) - 24px);right:145px;width:auto;min-height:0;max-height:344px;padding:12px 15px 14px;background:linear-gradient(110deg,#092537f7,#061323fa);border:1px solid #497286;border-top:3px solid #70eadf;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:11px 16px;z-index:4;box-shadow:0 12px 30px #01081777;overflow:hidden}
 #ops .askTitle{grid-column:1/-1;color:#efffff;font-size:22px;font-weight:700;line-height:1.35}
 #ops .askTitle small{color:#7bf8ed}
 .options,.passZone{display:flex;gap:9px;align-items:stretch}
@@ -171,7 +171,7 @@
 
 /* World controls and direct card selection */
 .worldRail,.pickBar,.pilePick{position:absolute;color:#efffff;background:linear-gradient(118deg,#0c2638f7,#061222f5);border:1px solid #84ccdf66;border-top:3px solid var(--ice);border-radius:6px;box-shadow:0 9px 30px #01061366;z-index:4}
-.worldRail{left:32px;top:211px;width:229px;padding:9px 10px}
+.worldRail{left:32px;top:var(--tools-top);width:229px;padding:9px 10px}
 .worldHead,.worldEffect{display:flex;align-items:center;justify-content:space-between}
 .worldHead{font-weight:700;font-size:17px;padding:0 4px 4px}
 .worldHead b{color:var(--ice);font:700 16px Arial}
@@ -188,27 +188,55 @@
 .worldConfirm{padding:8px 2px 0;font-size:17px;line-height:1.45}
 .worldConfirm p{margin:0 0 8px}
 .worldConfirm button,.pickBar button{font-size:18px;padding:6px 15px;margin-right:6px}
-#app:has(.worldRail:not([hidden])) #large{top:411px;width:230px;max-height:354px;overflow:auto;pointer-events:auto}
-#app:has(.worldRail:not([hidden])) #large :is(canvas,img){width:113px;margin:auto}
-#app:has(.worldRail:not([hidden])) #large div{max-height:131px}
-#app:has(.worldRail:not([hidden])) #large strong{padding-top:2px}
 #app:has(#linkStage:is([data-mode=resolve],[data-mode=build],[data-mode=passage])) .worldRail{opacity:.22;z-index:0;pointer-events:none}
 #controls[data-pick] :is(#info,#ops),#app:has(#controls[data-pick]) :is(#msg,#actionNote){display:none}
 #controls[data-pick] #hand{padding-inline:214px}
-#controls[data-pick=hand] #hand button:not(.legal){filter:brightness(.43)}
+#controls[data-pick=hand] #hand button:not(.legal,.handPage){filter:brightness(.43)}
 #controls[data-pick=hand] #hand .legal{transform:translateY(-28px);outline:3px solid #56ffe2;box-shadow:0 0 18px #52ffe679}
 #controls[data-pick=hand] #hand .legal:is(:hover,:focus-visible,.marked){transform:translateY(-52px) scale(1.1);outline-color:#ffe891;z-index:3}
 .pickBar{top:167px;left:50%;transform:translateX(-50%);padding:10px 18px;display:flex;align-items:center;gap:16px;font-size:22px;white-space:nowrap;z-index:6}
 .pickBar span{color:var(--ice);font-size:18px}
-.pilePick{left:50%;transform:translateX(-50%);top:253px;width:max-content;max-width:1030px;padding:18px 20px}
-.pickGrid{display:flex;gap:14px;overflow:auto;max-width:980px;padding:8px}
+.pilePick{left:50%;transform:translateX(-50%);top:253px;width:max-content;max-width:980px;padding:18px 20px}
+.pickGrid{display:flex;gap:14px;overflow-x:auto;overflow-y:hidden;max-width:942px;padding:8px;scroll-padding-inline:8px;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.pickGrid::-webkit-scrollbar{display:none}
+.pickGrid .pickTile{scroll-snap-align:start}
+.pickView{position:relative}
+.pilePick:has(.layoutToggle){width:1028px;padding:12px 0 0}
+.pilePick:has(.layoutToggle) .pickView{padding-inline:42px}
+#app :is(.pilePick,.extraShelf) .layoutToggle{display:grid;place-items:center;width:100%;height:36px;margin-top:6px;border-top:1px solid #80eade55;background:#0c293b;color:var(--ice)}
+#app :is(.pilePick,.extraShelf) .layoutToggle:hover{background:#17516a;color:white}
+.layoutToggle:after{content:"";width:13px;height:13px;border:solid currentColor;border-width:0 3px 3px 0;transform:translateY(-3px) rotate(45deg)}
+.layoutToggle[aria-expanded=true]:after{transform:translateY(3px) rotate(225deg)}
+.pickGrid{--edgeL:0px;--edgeR:0px;mask-image:linear-gradient(to right,transparent,#000 var(--edgeL),#000 calc(100% - var(--edgeR)),transparent)}
+.pickGrid.moreLeft{--edgeL:18px}
+.pickGrid.moreRight{--edgeR:18px}
+#app :is(.pilePick,.extraShelf) .pileArrow{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:96px;padding:0;background:transparent;color:var(--ice);border-radius:5px}
+#app :is(.pilePick,.extraShelf) .pileArrow:is(:hover,:focus-visible){background:#73ebff22;color:white}
+.pileArrow::after{content:"";display:block;margin:auto;width:13px;height:13px;border:solid currentColor;border-width:3px 3px 0 0;transform:translateX(-3px) rotate(45deg)}
+.pileArrow.prev{left:2px}
+.pileArrow.next{right:2px}
+.pileArrow.prev::after{transform:translateX(3px) rotate(-135deg)}
 .pickTile{position:relative}
 #app .pickTile .pickArt{width:174px;padding:7px;border:2px solid #658296;background:#081c2c;display:flex;flex-direction:column;gap:6px;text-align:left;color:white}
 #app .pickTile .pickArt:hover{border-color:#79ffe6}
 .pickArt :is(canvas,img){width:156px;height:222px}
-.pickArt strong{font-size:17px;max-width:156px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pickMeta{min-width:0;width:100%}
+.pickArt strong{display:block;font-size:17px;max-width:156px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pickArt small{font-size:15px;color:#9ddfd9}
-#app .pickTile .detail{position:absolute;right:5px;bottom:4px;font-size:14px;padding:3px 7px}
+#app .pickTile .pickArt[aria-pressed=true]{border-color:#ffe791;background:#213045}
+#app .pickTile .pickArt:disabled{opacity:.43;filter:grayscale(.75)}
+.pickMeta .stats{display:none}
+.pilePick.compact .pickView{padding-inline:12px}
+:is(.pilePick,.extraShelf).compact .pickGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;max-width:none;max-height:395px;overflow:auto;scrollbar-width:thin;scrollbar-color:#65b4c4 #112c40;scroll-snap-type:none;mask-image:none}
+.compact .pickGrid::-webkit-scrollbar{display:block;width:5px}
+.compact .pickGrid::-webkit-scrollbar-thumb{background:#65b4c4}
+#app .compact .pickTile .pickArt{width:100%;height:88px;flex-direction:row;align-items:center;padding:4px;gap:8px}
+.compact .pickArt :is(canvas,img){width:54px;height:76px;flex:none}
+.compact .pickMeta .stats{display:block;color:#b4dbe9;font-size:14px;white-space:nowrap;margin-top:4px}
+.compact .pickMeta small{font-size:14px}
+#app .compact .pickTile .pickArt[aria-pressed=true]:after{top:3px;right:auto;left:3px;width:23px;height:23px;display:grid;place-items:center;padding:0;font-size:16px}
+#app .compact .pickArt .missBadge{top:auto;bottom:2px;left:3px;right:auto;font-size:12px;padding:3px}
+#app .compact .pickArt:has(.missBadge) .stats{display:none}
 #app .pickTile .pickArt[aria-pressed=true]:after,#hand .marked:after{content:"✓";position:absolute;right:6px;top:6px;color:#192021;background:#ffe791;font-size:23px;padding:2px 8px;border-radius:50%}
 #app:has(.worldConfirm:not([hidden])) #large{visibility:hidden}
 #app:has(.worldRail:not([hidden])):has(#large:not([hidden])) #interval{display:none}
@@ -233,7 +261,7 @@
 .zoneLabel{font-size:18px;font-weight:bold;color:var(--team);text-align:center}
 .vacant,.matCard{border:1px solid #d1eeff26;border-radius:5px;height:100%;position:relative}
 .laneGap{color:#a9c1d1aa;font-size:32px;text-align:center}
-.duelMat[data-columns="5"]:is([data-rows="1"],[data-rows="2"]){--art:155px;--cell:171px;--gap:9px}
+.duelMat[data-columns="5"]:is([data-rows="1"],[data-rows="2"]){left:calc(50% + 24px);--art:155px;--cell:171px;--gap:9px}
 .duelMat[data-rows="4"]{top:540px;padding-block:9px}
 .duelMat[data-rows="3"]{top:531px}
 .duelMat[data-rows="4"] .zoneRow+.zoneRow{margin-top:6px}
@@ -250,13 +278,8 @@
 .matText{font-size:17px;line-height:21px;min-width:0;width:100%;text-align:center}
 .matText strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .matText small,.matText em{position:absolute;bottom:25px;left:50%;transform:translateX(-50%);font:700 16px/1 "Microsoft YaHei";color:#fff;background:#061423;display:grid;place-items:center;width:var(--art);height:max(22px,calc(var(--art)*.21));white-space:nowrap;border-radius:2px}
-.matText .matSlot{top:1px;left:-4px;bottom:auto;transform:none;color:var(--team);font:italic 800 17px/21px Arial;width:18px;height:22px}
-.duelMat:is([data-rows="1"],[data-rows="2"]) .matText .matSlot{left:-9px;top:-4px}
 .matText .hiddenName{display:none}
 .matText em{color:#ffdf8c;border:1px solid #ffc7528c}
-#app:has(.fieldPick:not([hidden]):not(.leaving)) #large{max-height:425px}
-#app:has(.fieldPick:not([hidden]):not(.leaving)) #large :is(canvas,img){width:176px}
-#app:has(.fieldPick:not([hidden]):not(.leaving)) #large div{max-height:95px}
 #app:has(.fieldPick:not([hidden]):not(.leaving)) #speedbox{visibility:hidden}
 #app:has(#controls:is([data-pick=field],[data-pick=attack])) #linkStage{visibility:hidden}
 #app:has(#controls[data-pick=field]) #hand{opacity:.24;transform:translateY(156px)}
@@ -381,23 +404,30 @@
 .held.sideways,.landing.sideways{rotate:90deg}
 .held.flying{z-index:21}
 .landing{width:58px;height:82px;background:#58fbe733;box-shadow:0 0 15px #56ffdf59;border:2px dashed #74ffee}
-#hand .extraTab{order:-1;flex:0 0 76px;position:relative;padding:0;align-self:flex-end;margin:0 16px 10px 0;box-shadow:-4px -4px #163247,-6px -6px #50738b;background:#061525;border:1px solid #577a99;border-radius:5px;overflow:visible}
-#hand .extraTab :is(canvas,img){width:100%;display:block}
-#hand .extraTab small{display:block;padding:5px 0;font-size:16px;color:#dcf5ff}
-#hand .extraTab.ready{border-color:#87ffdf;box-shadow:-4px -4px #0c393b,-6px -6px #70ffcf,0 0 18px #5affe99c}
-#hand .extraTab.ready small{color:#77ffdb}
-#hand .extraTab:hover{transform:translateY(-9px)}
 #controls[data-pick=extra] :is(#hand,#ops),#app:has(.tuning) #controls :is(#ops,#hand),#app:has(.tuning) .worldRail,#app:has(#controls[data-pick=extra]) .worldRail{visibility:hidden}
-.extraShelf{position:absolute;z-index:9;bottom:14px;left:256px;right:50px;background:linear-gradient(115deg,#071525f5,#082133f2);padding:13px 22px 18px;border-radius:12px;border-top:2px solid #80e8e0;box-shadow:0 -8px 32px #0210208c;animation:extraIn .16s ease-out}
+.extraShelf{position:absolute;z-index:9;bottom:14px;left:calc(var(--detail-right) + 10px);right:50px;background:linear-gradient(115deg,#071525f5,#082133f2);padding:13px 22px 18px;border-radius:12px;border-top:2px solid #80e8e0;box-shadow:0 -8px 32px #0210208c;animation:extraIn .16s ease-out}
 @keyframes extraIn{from{transform:translateY(28px);opacity:.15}}
 .extraHead{display:flex;align-items:center;gap:24px;font-size:22px}
 .extraHead small,.tuning small{color:#b5d6e1;font-size:16px}
 .returnHand{margin-left:auto}
-.extraRow{display:flex;gap:14px;overflow-x:auto;padding:15px 5px 10px;scrollbar-color:#65b4c4 #112c40}
-.extraShelf .extraCard{position:relative;padding:0;flex:0 0 135px;width:135px;background:#0a2030;border:1px solid #7fffe5;overflow:hidden;box-shadow:0 0 9px #56ffcb42}
+.extraShelf:has(.layoutToggle){right:62px;padding:13px 0 0}
+.extraShelf:has(.layoutToggle) .extraHead{padding:0 22px 6px}
+.extraShelf .pickView{padding-inline:42px}
+.extraShelf.compact .pickView{padding-inline:12px}
+.extraRow{max-width:none;padding-block:12px 8px}
+.extraShelf.compact .extraRow{padding-block:8px}
+.extraShelf .extraCard{position:relative;padding:0;flex:0 0 135px;width:135px;background:#0a2030;border:1px solid #7fffe5;overflow:hidden;box-shadow:0 0 9px #56ffcb42;scroll-snap-align:start}
 .extraCard :is(canvas,img){display:block;width:100%;height:187px}
-.extraCard small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:16px;line-height:30px;color:#fff}
-.extraCard b{position:absolute;right:0;bottom:30px;background:#07131ced;color:#ffdc84;padding:3px 7px;font-size:17px}
+.extraCard .pickMeta{display:flex;align-items:center;justify-content:center;padding-inline:3px;gap:5px;color:white}
+.extraCard strong{font-size:16px;line-height:30px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.extraCard small{color:#ffdc84;font-size:16px}
+.extraShelf.compact .extraCard{display:flex;align-items:center;text-align:left;gap:10px;width:100%;height:88px;padding:4px}
+.extraShelf.compact .extraCard :is(canvas,img){width:54px;height:76px;flex:none}
+.extraShelf.compact .pickMeta{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0}
+.extraShelf.compact .pickMeta .stats{grid-column:1/-1;margin:0;font-weight:400}
+.extraShelf.compact .extraCard:hover{transform:none;border-color:#cbfff8}
+.extraShelf.compact .extraCard .missBadge{top:auto;bottom:3px;right:auto;font-size:12px;padding:3px}
+.extraShelf.compact .extraCard:has(.missBadge) .stats{visibility:hidden}
 .extraCard[aria-disabled=true]{filter:brightness(.52) saturate(.48);border-color:#506878;box-shadow:none}
 .extraCard:hover{filter:none;transform:translateY(-7px)}
 .extraCard.lifting{opacity:.25}
@@ -463,5 +493,47 @@
 #ops .triggerTile button>b{position:absolute;right:9px;top:50%;transform:translateY(-50%)}
 #effectAim span.triggerFocus{color:#111b24;background:#ffdb85;box-shadow:0 0 18px #ffdd7b}
 
-#hand .extraTab .syncCount{position:absolute;left:50%;top:-15px;transform:translateX(-50%);white-space:nowrap;border-radius:5px;padding:4px 8px;background:#82ffdc;color:#042c29;font-size:17px;line-height:1.15;box-shadow:0 0 14px #58ffc49e}
-#hand .extraTab.ready{border-color:#92ffdb;box-shadow:-4px -4px #0c393b,-6px -6px #70ffcf,0 0 24px #53ffe2ce}
+/* Reading uses the same left column as Speed World. Only the text scrolls. */
+#app #large:not([hidden]){display:flex;flex-direction:column;top:142px;left:20px;width:calc(var(--detail-right) - 20px);max-height:614px;overflow:hidden;pointer-events:auto;padding:9px;background:#061626f7;border-top:2px solid var(--ice)}
+#app #large :is(canvas,img){width:178px;height:auto;align-self:center;flex:none}
+#app #large div{max-height:none;overflow:hidden}
+#app #large .cardText{min-height:0;overflow-y:auto;flex:1;scrollbar-width:thin;scrollbar-color:#67cbca #102b3b;font-size:15px;line-height:1.5;padding-right:5px}
+#app #large strong{font-size:17px}
+#app #large small{font-size:14px}
+#app #controls:not(.asking,.respond) #ops{width:306px;padding:12px}
+#app #controls:not(.asking,.respond) #ops button{font-size:17px;overflow-wrap:anywhere}
+#app:has(#large:not([hidden])) .worldRail{visibility:hidden}
+#app:has(.zoneShelf:not([hidden])) :is(#controls,.worldRail){visibility:hidden}
+#app:has(.zoneShelf:not([hidden])) #context{z-index:10}
+#hand .zoneDock{position:relative;flex:0 0 76px;align-self:flex-end;margin:0 5px 9px}
+#hand .extraDock{order:-1}
+#hand .zoneDock button{padding:0;width:100%;border:1px solid #577a99;background:#061525;border-radius:5px;overflow:hidden}
+#hand .zoneTab{box-shadow:3px -3px #163247,5px -5px #50738b}
+#hand .zoneTab.empty :is(canvas,img){opacity:.35}
+#hand .zoneDock :is(canvas,img){width:100%;display:block}
+#hand .zoneDock small{display:block;padding:5px 2px;font-size:16px;color:#dcf5ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hand .zoneDock:has(.zoneReady){flex-basis:103px}
+#hand .zoneDock:has(.zoneReady) .zoneTab{box-shadow:none;border-color:#79b5c8}
+#hand .zoneDock:has(.zoneReady) .zoneTab :is(canvas,img){display:none}
+#hand .zoneDock .zoneReady{position:absolute;bottom:39px;left:0;border-color:#85ffdf;box-shadow:0 0 16px #5affe978;transition:transform .15s}
+#hand .zoneReady strong{display:block;background:#85ffdf;color:#07302e;font-size:17px;line-height:27px}
+#hand .zoneReady:is(:hover,:focus-visible){transform:translateY(-6px)}
+#hand .zoneTab:hover{border-color:#85ffdf}
+#hand .handFan{display:flex;flex:1;min-width:0;align-items:center}
+#hand .handFan:not(.paged) .handPage{display:none}
+#hand .handPage{flex:0 0 27px;padding:0;height:110px;background:#051829dc;color:#84ffef;font:32px/1 sans-serif}
+#hand .handPage:disabled{opacity:.35}
+#hand .handStrip{display:flex;align-items:end;min-width:0;container-type:inline-size;flex:1;overflow:auto hidden;scrollbar-width:none;overscroll-behavior:contain;padding:76px 5px 6px;margin:-76px 0 -6px}
+#hand .handStrip .card{--stride:clamp(42px,(100cqw - 112px)/var(--steps),118px);flex:0 0 112px;pointer-events:none;overflow:visible}
+#hand .handStrip .card:not(:last-child){margin-right:calc(var(--stride) - 112px)}
+#hand .handStrip .card:first-child{margin-left:auto}
+#hand .handStrip .card:last-child{margin-right:auto}
+#hand .handStrip .card:is(:hover,:focus-visible,.on){z-index:2;transform:translateY(-18px)}
+#hand .handStrip .card:hover{z-index:4}
+#hand .stacked .card:not(:hover,:focus-visible,.on) small{visibility:hidden}
+#hand .stacked .card:not(:hover,:focus-visible,.on){box-shadow:none}
+#hand .stacked .card:not(:hover,:focus-visible,.on) :is(canvas,img){box-shadow:-2px 0 5px #020b18cc}
+#hand .handStrip .card::before{content:'';position:absolute;inset:0 auto 0 0;width:min(112px,var(--stride));pointer-events:auto}
+#hand .handStrip .card:last-child::before{width:100%}
+#hand .handStrip .card:hover::before{bottom:-20px}
+#controls[data-pick=field] #hand .card::before{pointer-events:none}

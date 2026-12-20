@@ -1,3 +1,4 @@
+import {origin,lane} from './card-location.js'
 // The cards stay mounted across prompts, target selection and individual engine updates.
 export function chainScene({card,name,fieldAnchor,seat}){
  const root=document.createElement('div')
@@ -86,9 +87,9 @@ export function chainScene({card,name,fieldAnchor,seat}){
   track()
  }
  function describe(c){
-  const s=board.sides[c.p],pos=c.originalSlot??c.slot
+  const s=board.sides[c.p]
   const code=c.publicCode||(c.gone?0:c.zone===16?s.grave[c.slot]:[4,8].includes(c.zone)?s.field[c.slot+(c.zone===8?5:0)]?.code:0)
-  const place=side(c.p)+(c.zone===16&&pos!==c.slot?'原':'')+({4:'怪兽区 ',8:'后场 ',16:'墓地 ',32:'除外区 '}[c.zone]||'')+(pos+1)
+  const place=origin({...c,enemy:c.p!==seat})+(!code&&[4,8].includes(c.zone)?' · '+lane(c.slot):'')
   return {text:place+' '+(code?short(code):'盖卡'),place,code,status:c.gone?(c.revivedBy?'已由'+numbers[c.revivedBy]+'复活':c.outcome||'已离场'):''}
  }
  function aim(i=top){

@@ -1,7 +1,9 @@
+import {courseCover} from '../racing/wii-ids.mjs'
+import {extendCatalog} from './track-folders.mjs'
 import {readVoices} from './voices.mjs'
 import {loadCourses} from './courses.mjs'
 import {readMaps,baseCatalog} from './map-pack.mjs'
-import {existsSync,readFileSync,readdirSync,realpathSync} from 'node:fs'
+import {existsSync,statSync,readFileSync,readdirSync,realpathSync} from 'node:fs'
 import {join,relative,isAbsolute,basename,resolve} from 'node:path'
 
 const array=a=>Array.isArray(a)&&a.length>0
@@ -48,7 +50,7 @@ export function openPack(path){
  }
  scan('assets',/^(?:[a-zA-Z0-9]+\.wav|m\d+\.json|(?:card(?:Back|\d+)|dial)\.png)$/)
  scan('pics',/^(?:cover|\d+)\.(?:png|jpe?g|webp)$/i)
- scan('speed-art',/^\d+\.png$/)
+ scan('speed-art',/^\d+\.(?:png|webp)$/)
  for(const [group,keys] of [
   [['rider','recoil'],['riders','rider-joints']],
   [['monster'],['monsters']], [['project'],['tiles']],
@@ -76,10 +78,15 @@ export function openPack(path){
   json.set('monsters.json','[]')
   modules.add('monster.js')
  }
+ scan('lobby',/^(?:Stage0[1-7](?:rev)?|GrandPrix|Condor|classic|earthbound-[a-z]+|rider[01])\.(?:jpg|webp|png)$/)
+ const lobbyMedia=Object.fromEntries([...files.keys()]
+ .filter(key=>key.startsWith('lobby/')||/^speed-art\/51160037[34]\.webp$/.test(key))
+ .map(key=>[key.split('/')[1].split('.')[0],'/'+key]))
  const maps=readMaps(get,skipped)
  const courses=maps&&loadCourses(get,skipped)
- const catalog=courses?{...maps.catalog,courses:courses.data}:maps?.catalog??baseCatalog
- if(root&&!maps&&!files.size&&!json.size&&!get('local/cache/cn.json'))throw Error('未找到可用素材，请选择包含 local 或 sprint 的目录')
+ const legacy=courses?{...maps.catalog,courses:courses.data}:maps?.catalog??baseCatalog
+ const catalog=extendCatalog(root,legacy,skipped)
+ if(root&&!catalog.overlays?.classic&&!catalog.routes.length&&!files.size&&!json.size&&!get('local/cache/cn.json'))throw Error('未找到可用素材，请选择包含 local 或 sprint 的目录')
  if(root)console.log('已启用本地素材',root,files.size,'个文件',json.size,'份模型和贴图数据')
  const manifest=get('pack.json')
  const settings=manifest?JSON.parse(readFileSync(manifest,'utf8').replace(/^\uFEFF/,'')):null
@@ -87,9 +94,28 @@ export function openPack(path){
  if(names!=null&&(!Array.isArray(names)||names.length!==2||names.some(n=>typeof n!=='string'||!/^[\p{L}\p{N} ·_-]{1,10}$/u.test(n))))throw Error('pack.json 需要两个简短的队名')
  const sounds=[...files.keys()].filter(n=>n.endsWith('.wav')).map(n=>basename(n,'.wav'))
  const voices=readVoices(settings?.voices,get,sounds,skipped)
- return {catalog,scenes:courses?.scenes,files,sounds,voices,skipped,embeddedCount,cn:get('local/cache/cn.json'),names:names??['青队','橙队'],plugin:{name:'local-media',setup(build){
+ // Keep the original digest and server image. Only omit identical client bytes
+ // when the menu can fetch this direction's exact cover through the lobby.
+ function clientTrack(track){
+  const image=track.meta?.image
+  if(!image||track.id.startsWith('local-'))return track
+  const url=lobbyMedia[courseCover(track.id)]
+  if(!url)return track
+  try{
+   const file=files.get(url.slice(1))
+   const bytes=Buffer.from(image.slice(image.indexOf(',')+1),'base64')
+   if(statSync(file).size===bytes.length&&readFileSync(file).equals(bytes))
+    return {...track,meta:{...track.meta,image:null}}
+  }catch{} // Keep the validated preview if the lobby file is unavailable.
+  return track
+ }
+ function clientCatalog(){
+  const overlays=Object.fromEntries(Object.entries(catalog.overlays??{}).map(([id,t])=>[id,clientTrack(t)]))
+  return {...catalog,routes:catalog.routes.map(clientTrack),overlays}
+ }
+ return {catalog,lobbyMedia,scenes:courses?.scenes,files,sounds,voices,skipped,embeddedCount,cn:get('local/cache/cn.json'),names:names??['青队','橙队'],plugin:{name:'local-media',setup(build){
   courses?.install(build)
-  build.onLoad({filter:/[\\/]racing[\\/]map-data\.mjs$/},()=>({contents:JSON.stringify(catalog),loader:'json'}))
+  build.onLoad({filter:/[\\/]racing[\\/]map-data\.mjs$/},()=>({contents:JSON.stringify(clientCatalog()),loader:'json'}))
   if(maps)build.onLoad({filter:/[\\/]racing[\\/]map-themes\.js$/},args=>({
    contents:maps.source,loader:'js',resolveDir:resolve(args.path,'..')
   }))

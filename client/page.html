@@ -46,17 +46,13 @@ article h2{margin:0;color:#74faff}article p{font-size:20px}article button{width:
 #impact.burst{animation:boost .65s ease-out}
 @keyframes boost{from{box-shadow:inset 0 0 135px #71f6ff}to{box-shadow:none}}
 
-#start{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);background:#08142bf0;padding:12px 17px;border:1px solid #60839a;border-radius:10px;display:flex;align-items:stretch;gap:12px}
-#start button{width:345px;text-align:left;padding:10px 14px;line-height:1.5;font-weight:bold}
-#start small{display:block;font-size:17px;color:#c6d8e6;font-weight:normal}
-#start #go{width:208px;text-align:center}
 #speedbox{bottom:190px}#auto{margin-top:4px;border:1px solid #7bcde388;padding:7px 10px}
 #race{position:absolute;bottom:32px;left:50%;transform:translateX(-50%);background:#061330ea;padding:13px 23px;border-radius:8px;min-width:620px;text-align:center}
 #race strong{color:#7af8ff}#race button{margin:10px 4px 0;touch-action:none}
 #race button:active{background:#19748b}
 #app[data-phase=plan] #speedbox{bottom:236px}
 #slots{bottom:211px}#slots button{min-width:88px;padding:8px 11px}
-#hand{gap:6px}#hand .card canvas{width:112px;height:157px}
+#hand{gap:6px}
 #info{font-size:17px;width:290px}
 #ops{padding:10px;width:285px}
 #ops button{font-size:18px;padding:9px;margin-top:6px}
@@ -116,11 +112,12 @@ article{max-height:825px;overflow:auto}
 <div class="pref">背景音乐<small id="noMusic">未找到 MP3</small><button id="music" role="switch" hidden>开</button></div>
 <label class="musicLevel" hidden>音乐音量<input type="range" id="musicVolume" aria-label="背景音乐音量" min="0" max="100" value="30"><output for="musicVolume">30%</output></label>
 <div class="pref">本机诊断<small>最近 400 条，不含手牌</small><button id="diagnostics">导出记录</button></div>
+<div id="matchLinks" class="pref" hidden><span>对局</span><button id="viewBoard" hidden>查看场况</button></div>
 <footer>调整即时生效，打开设置时对局仍在进行。</footer>
 </dialog>
 <div id="field" hidden></div><div id="foe"></div>
 <div id="speedbox"><span id="speed">165</span> KM/H<br><button id="auto"></button></div>
 <div id="controls"><div id="info"></div><div id="hand"></div><div id="ops"></div></div><div id="slots"></div>
-<div id="start"><button id="w1">高速世界 Ⅰ<small>每次受伤每满 1000 点 −1 SPC</small></button><button id="w2">高速世界 Ⅱ<small>保留 SPC · 4 烧血 / 7 抽卡 / 10 破坏</small></button><button id="go" class="main" disabled>连接中…</button></div>
+<!--lobby-->
 <div id="race" hidden><div id="raceInfo"></div><div id="pedals"><button data-key="KeyA">←　A</button><button data-key="KeyW">加速　W</button><button data-key="KeyS">减速　S</button><button data-key="KeyD">D　→</button></div></div>
 <div id="modal" hidden><article id="panel"></article></div></div><script>window.stageCurtain.start()</script></html>

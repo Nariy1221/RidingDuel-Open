@@ -53,7 +53,7 @@ export function battleGuide({fieldAnchor,riderAnchor,seat,name}){
   if(stage==='declare'){
    attack=e
    const attacker=g.sides[e.p].field[e.i],target=g.sides[1-e.p].field[e.j]
-   const dest=e.j<0?'直接攻击':target?.code?name(target.code):'里侧怪兽 '+(e.j+1)
+   const dest=e.j<0?'直接攻击':target?.code?name(target.code):'里侧怪兽'
    show(stage,(e.redirect?(e.same?'继续攻击':'改选目标'):'攻击宣言')+'　'+name(attacker?.code)+' → '+dest)
   }else if(stage==='stop'||stage==='block'){
    reset();show(stage,stage==='stop'?'已放弃本次攻击':'攻击被无效')

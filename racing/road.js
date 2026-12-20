@@ -1,5 +1,6 @@
 import {mapPass} from './visibility.js'
 import {focusMix,roadInstance} from '../effects/escort.js'
+import {classicView,alignSection} from './classic-view.js'
 import {accident} from '../effects/accident.js'
 import {fieldOutline} from './field-outline.js'
 import {drawRate,castFrame,castRelease} from './beats.mjs'
@@ -14,7 +15,8 @@ import {performancePanel,trackTimings} from '../client/performance.js'
 import {adapt,graphicsContext} from './quality.js'
 import {getTrack} from './tracks.mjs'
 import {computeSprintSpec} from './track-physics.mjs'
-import {integrateLookahead} from './route.mjs'
+import {bikePose} from './bike-pose.mjs'
+import {integrateLookahead,sampleCurvature} from './route.mjs'
 import themes from './map-themes.js'
 import * as T from 'three'
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(55,16/9,.1,640)
@@ -36,6 +38,7 @@ function part(parent,x,y,z,w,h,d,c,lit=false,g=cube){
 function group(p){const g=new T.Group();p.add(g);return g}
 const sun=part(scene,0,23,-230,27,27,1,0xffefb6,true,new T.CircleGeometry(1,64))
 sun.material.fog=false
+const classic=classicView(scene)
 let seed=119
 const rand=()=> (seed=seed*16807%2147483647)/2147483647
 const sections=[]
@@ -51,9 +54,9 @@ for(let i=0;i<60;i++){
  part(s,8.3*k,.68,0,.14,.68,1.7,i%3?0x66749b:0xff724d,true)
  if(i%2===0){
  const h=rand()*46+8,x=k*(21+rand()*34)
- part(s,x,h/2-9,0,10,h,10,rand()>.5?0x332958:0x202b52)
+ part(s,x,h/2-49,0,10,h+80,10,rand()>.5?0x332958:0x202b52)
  for(let j=1;j<h;j+=3)part(s,x,h-9-j,5.02,8,.24,.03,rand()>.5?0xe589a8:0x70bbdc,true)
- part(s,x-5*k,h/2-9,3,.12,h,.27,0x6f96cf,true)
+ part(s,x-5*k,h/2-49,3,.12,h+80,.27,0x6f96cf,true)
  }
  if(i%6===0){
  part(s,8.6*k,4.5,0,.25,9,.35,0x192341)
@@ -115,6 +118,7 @@ export function setTrack(id,sprintSpec=null){
  theme=themes[track.theme]??null
  const isClassic=!theme
  sun.visible=isClassic
+ classic.enable(isClassic,[me,foe],bikeShadowGeo,bikeShadowMat)
  for(const b of batches)b.obj.visible=isClassic
  scenery=activateTheme(track.theme,track.route)
  const app=document.getElementById('app')
@@ -224,6 +228,12 @@ export function road(dt,state){
   if(f.base==null){
    f.base=dist
    f.x=f.p?foeLane:offset
+   if(sun.visible){
+    const bike=f.p?foe:me
+    f.x=bike.classicX??f.x
+    f.base=dist-(bike.classicZ??0)
+    f.contactLayer=true
+   }
    f.edge=!scenery?8.36:activeTrack.theme==='earthbound'?8.33:8.42
   }
   dist=f.base+crash.travel(f.age)
@@ -251,9 +261,10 @@ export function road(dt,state){
  if(scenery){
   scenery.update(dist,t,curve,yawAt,dt,bend,speed,trackEnv)
  }else{
+  classic.follow(route,dist)
   sections.forEach((s,i)=>{
    const z=32-((i*6+360-dist%360)%360)
-   s.position.set(curve(z),0,z);s.rotation.y=-yawAt(z)
+   alignSection(s,z,curve)
   })
   for(const s of sections)s.updateMatrix()
   for(const {obj,parts} of batches){
@@ -316,6 +327,10 @@ export function road(dt,state){
  // Follow the other rider's actual steering, even in a compressed battle shot.
  foe.bank=T.MathUtils.damp(foe.bank??0,(motion?.other?.steer||0)*-.16,8,dt)
  foe.rotation.z+=foe.bank
+ if(sun.visible){
+  bikePose(me.pose??={},offset,speed,sampleCurvature(route,dist),dt,stand)
+  bikePose(foe.pose??={},foeLane,motion?.otherV??r.enemySpeed??speed,sampleCurvature(route,dist-delta),dt,stand)
+ }
  // Keep the world-space camera path independent of the impulse on either bike.
  for(const [p,b] of [me,foe].entries()){
   const hit=b.recoil=reaction(state.hits[p])
@@ -325,6 +340,11 @@ export function road(dt,state){
   b.dive=T.MathUtils.damp(b.dive??0,braking?-.038:0,braking?12:7,dt)
   b.rotation.x+=b.dive
   b.rotation.y=hit?.yaw??0
+  if(sun.visible){
+   b.rotation.z=b.pose.roll
+   b.rotation.y+=b.pose.yaw
+   b.rotation.x+=b.pose.pitch
+  }
   if(hit){
    b.position.x=T.MathUtils.clamp(b.position.x+hit.dx,-7.1,7.1)
    b.position.z+=hit.dz
@@ -339,7 +359,12 @@ export function road(dt,state){
    b.rotation.x+=(p?-1:1)*push*spring*(rear?.34:.10)
    b.position.y=.17*Math.max(0,spring)
   }else b.position.y=0
-  b.shadow.quaternion.copy(b.quaternion).invert().multiply(flatShadow)
+  if(sun.visible){
+   b.classicX=b.position.x-curve(b.position.z)
+   b.classicZ=b.position.z
+   classic.contact(b,flatShadow)
+  }
+  else b.shadow.quaternion.copy(b.quaternion).invert().multiply(flatShadow)
  }
  const cast=state.cast
  const hand=p=>{
@@ -351,7 +376,7 @@ export function road(dt,state){
  const spin=(state.rev||0)*12
  const control=(p,bike)=>({
   stand,countdown:state.countdown,brake:bike?.brake,
-  turn:T.MathUtils.clamp((bike?.steer??(p?0:steer))+bend*185,-1,1),
+  turn:sun.visible?(p?foe:me).pose.turn:T.MathUtils.clamp((bike?.steer??(p?0:steer))+bend*185,-1,1),
   onDraw:state.onDraw,cast:cast?.p===p?cast:null,draw:state.drawOwner===p&&drawTime>=0?state.drawId:null
  })
  me.step(dt,speed/3.6,...hand(0),spin,control(0,motion?.own))
@@ -362,7 +387,7 @@ export function road(dt,state){
  const rear=tracking?Math.min(4,Math.max(0,rearGap)):0
  const bias=state.seat===1?-1:1
  const speedNorm=T.MathUtils.smoothstep(speed,105,235)
- const rumble=(stand||state.closeup||state.wide>0.3)?0:speedNorm*0.024
+ const rumble=(sun.visible||stand||state.closeup||state.wide>0.3)?0:speedNorm*0.024
  const rx=rumble?Math.sin(t*37)*rumble:0
  const ry=rumble?Math.cos(t*49)*rumble*0.8:0
  cam.position.set(offset*(.80-.24*focus)+2.25*bias+rx,4.05+.55*focus+rear*.14-speedNorm*0.26+ry,9.25+.8*focus+rear*.94)
@@ -428,7 +453,7 @@ export function road(dt,state){
 foe.position.z=-8
 export function getResourceStats(){
  return {
-  trackId:activeTrack.id,
+  trackId:activeTrack.id,poses:[me.pose,foe.pose],camera:cam.quaternion.toArray(),
   timing:{firstMs:timing.firstMs,last:timing.last},
   lighting:{sun:sun.visible,fog:scene.fog.color.getHex(),density:scene.fog.density,
    sky:hemi.color.getHex(),ground:hemi.groundColor.getHex(),ambient:hemi.intensity,

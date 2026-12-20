@@ -1,0 +1,108 @@
+/* The existing race camera fills the uncovered part of the course preview. */
+#app:has(#start:not([hidden])) #world{transform-origin:0 0;transform:translate(52px,65px) scale(.619);pointer-events:none}
+#app:has(#start:not([hidden])) :is(header,#speedbox,#wind,#shade,#logTab,#large:not(.worldCard)){visibility:hidden}
+#app:has(#start:not([hidden])) #large.worldCard{z-index:8;top:110px;left:763px;pointer-events:none}
+#app:has(#start:not([hidden])) #large.worldCard div{pointer-events:none}
+#app:has(#start:not([hidden])) #msg{z-index:7;top:847px;left:1000px;max-width:800px;padding:0 12px;color:#c2d8ed;font-size:17px;background:transparent}
+#app #tools.lobby{top:32px;right:52px;z-index:7;background:none}
+#app #tools.lobby button{font-size:18px}
+#app #start{--ice:#76ffe1;position:absolute;inset:0;transform:none;display:grid;grid-template-columns:990px 470px;grid-template-rows:104px 699px 1fr;gap:0 36px;padding:0 52px;background:transparent;border:0;box-shadow:none;z-index:6;isolation:isolate;color:#edf6ff}
+#app #start button{width:auto;min-width:0;line-height:1.3;padding:0;background:none;color:inherit;border:0;border-radius:0;font:600 18px "Microsoft YaHei";text-align:center}
+#app #start button:enabled:hover,#app #start a:hover{filter:brightness(1.23);color:white;outline:1px solid var(--ice);outline-offset:-2px}
+#start a{color:#9adaff;text-decoration:none;font-size:18px}
+.prepHead,.prepFoot,.prepLabel,.kitFoot,.kitTabs,#courseStats,#families,.courseRow{display:flex;align-items:center}
+.prepHead,.prepFoot{grid-column:1/-1;gap:22px;position:relative;z-index:1}
+.prepHead strong{font-size:35px;letter-spacing:3px;transform:skew(-10deg)}
+#roomMode{font-size:19px;color:#bbcde5;border-left:1px solid #435570;padding-left:23px}
+.prepHead label{margin:0 118px 0 auto;font-size:18px}
+#prepQuality{color-scheme:dark;background:#10213a;color:#effaff;font:inherit;border:1px solid #334762;padding:7px 10px;margin-left:12px}
+.prepFoot{margin-top:25px;justify-content:space-between;height:71px;border-top:1px solid #2b3952;color:#9fb3ce;font-size:16px}
+.prepFoot kbd{border:1px solid #495c72;padding:3px 10px;color:#ecf7ff;font:bold 16px Arial;margin-right:6px}
+.coursePane,.prepRight{position:relative}
+.courseHero{height:469px;box-shadow:0 0 0 2000px #081324;position:relative;overflow:hidden}
+.coursePane:has(#courses[hidden]) .courseHero{height:699px}
+#app:has(#start:not([hidden]) #courses[hidden]) #world{transform:translate(-72px,104px) scale(.78)}
+#courseCover,#courseCover:after{position:absolute;inset:0}
+#courseCover:after{content:"";background:linear-gradient(0deg,#020d1efc,transparent 65%),linear-gradient(90deg,#07122391,transparent 55%);box-shadow:inset 0 0 0 1px #93bfff57}
+#start img{display:block;width:100%;height:100%;object-fit:cover}
+#courseCover img{object-position:center top}
+#directions{display:flex;position:absolute;top:26px;right:26px;background:#051223d9}
+#app #start #directions button{padding:8px 24px}
+#app #start #directions [aria-pressed=true]{background:var(--ice);color:#062028;opacity:1}
+#courseGroup{position:absolute;left:32px;top:31px;background:#061328cc;border-left:4px solid var(--ice);padding:8px 16px;font:bold italic 19px Arial;letter-spacing:2px}
+#courseTitle,#courseFeature{position:absolute;left:38px;text-shadow:0 2px 16px #02142d;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;max-width:720px}
+#courseTitle{bottom:124px;font-size:59px;font-weight:1000;transform:skew(-9deg);letter-spacing:4px}
+#courseFeature{bottom:87px;font-size:23px}
+#courseStats{position:absolute;left:37px;bottom:29px;gap:24px;font-size:21px;color:#eff6ff}
+#courseStats span+span{border-left:1px solid #58637a;padding-left:23px}
+#courseStats b{color:var(--ice);font-size:19px}
+#courseRoute{position:absolute;bottom:12px;right:35px;width:185px;filter:drop-shadow(0 2px 5px #00172f)}
+#courses{position:absolute;inset:auto 0 0;height:230px;background:#081324}
+#families{gap:30px;height:72px}
+#app #start #families button{color:#a4bad6;line-height:44px}
+#app #start #families [aria-pressed=true]{color:var(--ice);border-bottom:3px solid}
+#families span{margin-left:auto;font-size:17px;color:#a3bcd3}
+#app #start .courseRow>button{width:25px;font:36px Arial}
+#courseGrid{display:grid;flex:1;grid-template-columns:repeat(6,1fr);gap:10px;position:relative}
+#app #start #courseGrid button{position:relative;background:#101f34;border:1px solid #293b56;overflow:hidden;font-size:17px;opacity:1}
+#courseGrid button div{height:76px;background:linear-gradient(140deg,#243954,#121d37);position:relative}
+#courseGrid img{position:absolute;inset:0}
+#courseGrid svg{height:100%}
+#courseGrid div:has(img) svg{position:absolute;bottom:3px;left:4px;height:42px;z-index:1;padding:3px;background:#030c20b8;border-radius:4px;color:white}
+#courseGrid div:has(img) polygon{stroke-width:7px}
+#courseGrid b{display:block;line-height:39px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+#app #start #courseGrid [aria-pressed=true]{border-color:var(--ice);background:var(--ice);color:#071929}
+#courseGrid [aria-pressed=true]:after,#start :is(#w1,#w2).on:after,.kitRow [aria-pressed=true]:after{content:"✓";position:absolute;right:0;top:0;background:var(--ice);color:#051c23;font:bold 17px Arial;padding:2px 6px}
+#app #start #expandCourses{width:100%;background:#17283f;color:#bad6ec;margin-top:9px;height:32px}
+#expandCourses:before{content:"";display:inline-block;width:12px;height:12px;transform:rotate(45deg);border:solid currentColor;border-width:0 2px 2px 0;vertical-align:4px}
+#courses.expanded{height:100%;z-index:2}
+#courses.expanded #expandCourses:before{transform:rotate(225deg);vertical-align:-4px}
+#courses.expanded .courseRow>button{display:none}
+#courses.expanded #courseGrid{grid-template-columns:repeat(4,1fr);grid-auto-rows:138px;height:584px;overflow:auto;align-content:start;scrollbar-width:thin;scrollbar-color:#6ddccc #112437}
+#courses.expanded #courseGrid button div{height:97px}
+.prepLabel{font-weight:bold;font-size:23px;letter-spacing:1px;gap:12px}
+.prepLabel:before{content:"";background:var(--ice);width:5px;height:22px;transform:skew(-13deg)}
+.prepLabel a,.prepLabel button{margin-left:auto}
+#lineup{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:13px 0 21px}
+.riderTile{min-width:0;position:relative;overflow:hidden;background:linear-gradient(118deg,#103959,#050b16);color:#6cdfff;border-top:3px solid}
+.riderTile[data-team="1"]{background:linear-gradient(118deg,#512331,#100c1a);color:#ff9d67}
+#app #start .pilot,#app #start .chooseDeck{position:relative;display:block;width:100%;opacity:1}
+[data-team="0"] .riderPhoto img{object-position:82% 50%}
+[data-team="1"] .riderPhoto img{object-position:24% 50%}
+.riderPhoto{overflow:hidden;height:156px;background:linear-gradient(#433261,#ffc2ac 55%,#10182d 56%)}
+.riderPhoto canvas{width:100%;height:100%;object-fit:cover;transform:scale(1.45);transform-origin:65% 50%}
+#app #start .pilot small{position:absolute;top:0;left:0;padding:4px 10px;background:#061627dc;font-size:15px;color:inherit;margin:0}
+.pilot strong{position:absolute;inset:auto 0 0;color:white;font-size:23px;padding:0 14px;line-height:47px;background:linear-gradient(transparent,#071326ec 77%)}
+.pilot:enabled strong:before,.pilot:enabled strong:after{content:"‹";float:left;font:34px/47px Arial}
+.pilot:enabled strong:after{content:"›";float:right}
+#app #start .chooseDeck{background:#162740;border-top:1px solid #47607e;height:47px;color:#effaff;display:flex;gap:10px;align-items:center;padding:0 15px}
+.chooseDeck span,.kitFoot span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chooseDeck:before{content:"";width:16px;height:12px;transform:rotate(-9deg);border:2px solid #a7c9de;box-shadow:-3px 3px #162740,-4px 4px #a7c9de}
+.chooseDeck:enabled:after{content:"›";margin-left:auto;font:26px Arial}
+.prepRule{padding:10px 0 2px;color:#dce9ff;font-size:17px}.prepRule b{color:#ffc783;margin:0 3px}
+#app #start .prepRight :is(#w1,#w2){position:relative;display:flex;align-items:center;gap:18px;background:#122139;border:1px solid #2b405b;width:100%;height:114px;padding:6px 16px;margin-top:11px;font-size:17px;font-weight:400;line-height:1.55;text-align:left;color:#cbdaeb;opacity:1}
+.worldArt{flex:none;width:67px;height:98px;display:grid;place-items:center;font:bold italic 34px Arial;color:white;position:relative;background:radial-gradient(ellipse at left,#7af8df,#07494b 50%,#032332);box-shadow:inset 0 0 0 2px #8fd2da}
+.worldArt img{position:absolute;inset:0}
+#start :is(#w1,#w2) strong{display:block;color:white;font-size:21px;margin-bottom:3px}
+#app #start .prepRight :is(#w1,#w2).on{background:linear-gradient(115deg,#10383e,#112436);border:2px solid var(--ice);box-shadow:none}
+#start :is(#w1,#w2).on strong{color:var(--ice)}
+#app #start #go{position:absolute;bottom:0;width:100%;height:74px;background:var(--ice);color:#051c24;font-size:29px;letter-spacing:4px;clip-path:polygon(4% 0,100% 0,100% 78%,96% 100%,0 100%,0 22%)}
+#go:after{content:"  »";font-size:34px}
+#kitShade{position:absolute;inset:0;z-index:3;background:linear-gradient(90deg,#030819dc 0 62%,transparent 67%);display:grid;place-items:center;padding-right:510px}
+#kitBox{display:block;background:#09192cfb;width:745px;box-shadow:0 24px 100px #020512;border-top:3px solid var(--ice);padding:30px 35px}
+.kitTabs{gap:30px;border-bottom:1px solid #2c465b;padding:20px 0 0}
+#app #start .kitTabs button{padding-bottom:10px;color:#bacadf}
+#app #start .kitTabs [aria-pressed=true]{border-bottom:3px solid;color:var(--ice)}
+.kitList{max-height:362px;overflow:auto;scrollbar-color:#6ddccc #112437;scrollbar-width:thin;min-height:175px;padding:20px 0}
+.kitGroup{margin:8px 0 10px;font-size:17px;color:#c3d2e9}
+.kitRow{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:16px}
+#app #start .kitRow button{display:flex;align-items:center;gap:10px;font-weight:bold;background:#142a40;padding:14px;border:1px solid #2a455b;position:relative;overflow-wrap:anywhere;text-align:left}
+.kitRow button:before{content:"";flex:none;width:42px;height:59px;background:repeating-linear-gradient(45deg,#1b4367 0 2px,#0a1a2a 2px 6px);border:2px solid #7594a1}
+#app #start .kitRow [aria-pressed=true]{background:#113c40;border-color:var(--ice);color:var(--ice)}
+.kitFoot{justify-content:space-between;gap:16px}
+#app #start .kitFoot .main{flex:none;color:#021c24;background:var(--ice);padding:0 28px;line-height:52px}
+
+
+#app #start .riderTile.editing .chooseDeck{outline:2px solid var(--ice);outline-offset:-2px;color:var(--ice)}
+#app:has(#kitShade:not([hidden])) #tools.lobby{pointer-events:none}
+#app #start .kitRow button small{display:block;font-size:14px}

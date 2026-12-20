@@ -8,7 +8,7 @@ Race for the first turn, then duel while you ride. Play against the computer or 
 
 | Windows version | Which one should I choose? |
 | --- | --- |
-| [0.6.0 source from the main branch](https://github.com/Nariy1221/RidingDuel-Open/archive/refs/heads/main.zip) | Choose this for extra tracks. The first launch needs an internet connection to set up the game automatically. |
+| [0.8.0 source code](https://github.com/Nariy1221/RidingDuel-Open/archive/refs/tags/v0.8.0.zip) | Choose this for extra tracks. The first launch needs an internet connection to set up the game automatically. |
 | [0.4.18 player bundle](https://github.com/Nariy1221/RidingDuel-Open/releases/tag/v0.4.18) | Choose this for offline setup. Download the file with `Play` in its name. Pick `x64` for most PCs or `arm64` for Windows on ARM. This version lacks track expansion support. |
 
 [Alternate download on Lanzou](https://wwarn.lanzouw.com/b0waabwta) · Access code `1234`
@@ -16,20 +16,25 @@ Race for the first turn, then duel while you ride. Play against the computer or 
 ## Start playing
 
 1. Extract the archive and double-click `Start.cmd`, or use `StartPack.cmd` if you installed an asset pack. When the window says **游戏已就绪** (ready), open the **单人游玩** (solo) or **本机双人** (local multiplayer) link in Chrome or Edge. Keep the launcher window open.
-2. Choose a rider and a Speed World, then select **准备起跑** (ready). Both players must confirm in split-screen mode.
+2. Choose a track, Speed World and graphics quality on the pre-race screen. In solo mode, select your rider and deck separately and choose a deck for the computer. Choose **组卡** to open the deck editor.
+3. Select **准备起跑** (ready). In split-screen mode, the left player chooses the track. Riders are tied to seats. Each player picks a deck and confirms readiness.
 
 ![A Synchro Summon in the base game](docs/preview.jpg)
 
 ## Asset packs and tracks
 
-The base game includes one circuit, 逐光环道, and supports full duels. A matching expansion for 0.6.0 adds **eight tracks for a total of nine**. The optional enhanced pack adds seven circuits and six reverse layouts, bringing the total to **22 choices**. It requires a build that supports `maps/enhanced`. Asset packs are separate from the source download.
+The base game includes one circuit, 逐光环道, and supports full duels. A matching expansion for 0.8.0 adds **eight tracks for a total of nine**. The optional enhanced pack adds seven circuits and six reverse layouts, bringing the total to **22 choices**. It requires a build that supports `maps/enhanced`. Asset packs are separate from the source download.
 
 | What you have | How to install it |
 | --- | --- |
 | Full pack with tracks | Extract it into the game folder. The `Pack` folder should sit beside `StartPack.cmd`. |
 | An older pack and a tracks-only update | Keep your existing `Pack` folder. Extract the update into the game folder and merge matching folders. |
 
-Restart with `StartPack.cmd`. Before the race, open **设置** (settings) to switch tracks or import and export custom routes. The host chooses the track in split-screen mode.
+Restart with `StartPack.cmd`. Select a track on the pre-race screen and choose a direction where available. To import or export custom routes, open **设置** (settings) before the race.
+
+**Update one track** — Install the matching game and enhanced pack first. Copy the supplied track folder into `Pack/maps/tracks/`, keeping its exact folder name. For example, `wii-mountain-rev` updates only the reverse mountain course. Restart with `StartPack.cmd` and refresh the page. Both players should use the same files for the selected track.
+
+Each folder contains `map.json` and an optional `preview.jpg`. The menu uses the track preview first, then looks in `Pack/local/lobby/` for a fallback. Rider portraits also live there. You can still race without previews.
 
 Still seeing one track? Check that `Pack/maps/` contains matching copies of `routes.json` and `themes.js`. Watch for an extra `Pack` folder inside the first one. [Asset pack guide in Chinese](PACKS.md)
 
@@ -40,6 +45,23 @@ Still seeing one track? Check that `Pack/maps/` contains matching copies of `rou
 - **Build decks** by opening `/decks` on the local multiplayer address. Import or export YDK files there. Export your decks before switching browsers or ports.
 
 ## Major updates
+
+### 0.8.0 · Deck building and Speed World
+
+- **Decks** — Choose from 2,563 additional Normal, Quick-Play, Continuous, Equip and Ritual Spells. Speed World reserves the Field Zone. All six presets are unchanged.
+- **Damage** — Activating a non-Speed Spell Card deals 2,000 damage to you under either Speed World. Setting it or using the effect of an already face-up card does not trigger this damage.
+- **Card art** — A matching pack provides WebP images for 148 Speed Spells and both Speed Worlds. Hover over the world selector or the current world during a duel to see the card.
+- **Duel controls** — Search by name or ID when declaring a card. The field summary shows cards revealed by ongoing effects. Keep the original game version for old replays.
+
+### 0.7.0 · Pre-race setup, duel controls and track updates
+
+- **Track updates** — The matching pack supports independent updates for 16 circuits and six reverse layouts. Six Earthbound previews now show distinctive landmarks from the updated tracks. Hummingbird uses its original colors.
+- **Before the race** — Choose a rider independently of your deck in solo mode. Check the track direction, Speed World rules and graphics quality before starting.
+- **Hands and selection** — Browse long hands with the mouse wheel or side arrows. Switch long lists between a single row and four columns. Click outside the Extra Deck to close it unless a choice is required.
+- **Card zones** — Open the Extra Deck, Graveyard or banished cards beside your hand. Select a highlighted card to activate its effect. Triggered effects have separate prompts. When reviving a monster, check whether the prompt asks for a card from your hand or a revival target.
+- **Card details** — Hover over a card to check its monster type and Tuner status. Move into the panel to scroll through the text. During a duel, open **设置** and select **查看场况** for the field summary. Solo players can also switch to **本地双人** from this menu.
+
+**Older replays** — Replay data now includes banished cards. Keep the version you used to record older matches and use it for playback to avoid a version mismatch.
 
 **0.6.0 · Field controls, enhanced tracks and audio**
 

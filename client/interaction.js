@@ -1,3 +1,4 @@
+import {monsterTraits} from './monster-traits.js'
 const $=id=>document.getElementById(id)
 export function interaction({seat,names,card,lookup,clear,pick,fieldAnchor,inspect}){
  $('app').insertAdjacentHTML('beforeend',`
@@ -9,18 +10,28 @@ export function interaction({seat,names,card,lookup,clear,pick,fieldAnchor,inspe
  let drawn=0,lastTurn=-1,lastPhase,current
  function show(code,state){
   const d=lookup(code)
+  large.classList.toggle('worldCard',!!d?.world)
   large.hidden=!d
   if(!d){current=null;return}
   const key=code+'-'+!!state?.disabled+'-'+!!state?.veiler
   if(current===key)return
   current=key
   const desc=document.createElement('div')
+  desc.className='cardText'
   desc.textContent=d.desc||(d.type&1?'通常怪兽':'')
   const heading=document.createElement('strong')
   heading.textContent=d.name
   const stats=document.createElement('small')
   if(d.type&1)stats.textContent='ATK '+d.attack+'   DEF '+d.defense
-  large.replaceChildren(card(code),heading,stats,desc)
+  const traits=document.createElement('small')
+  traits.className='monsterTraits'
+  traits.textContent=monsterTraits(d)
+  large.onwheel=e=>{
+   e.preventDefault();e.stopPropagation()
+   desc.scrollTop+=e.deltaY*(e.deltaMode===1?18:e.deltaMode===2?desc.clientHeight:1)
+  }
+  large.replaceChildren(card(code),heading,traits,stats,desc)
+  large.scrollTop=0
   if(state?.disabled){
    const note=document.createElement('div')
    note.className='mutedNote'

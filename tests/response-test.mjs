@@ -1,3 +1,5 @@
+import {graveUI} from '../client/grave.js'
+import {actionLabel} from '../client/card-location.js'
 import {roomConnection} from '../client/room-connection.js'
 import vm from 'node:vm'
 import {readFileSync} from 'node:fs'
@@ -9,14 +11,14 @@ const section=(a,b)=>src.slice(src.indexOf(a),src.indexOf(b,src.indexOf(a)))
 const socketCode=section('const connection=roomConnection(', "$('speedbox').insert")
 const code=socketCode+section('function answer(', 'const drag=handDrag(')+section('const handFaces=', 'function panel(')
 const noop=()=>{}
-const controls={drag:{cancel:noop},extra:{reset:noop,paint:noop},picks:{reset:noop,dismiss:noop,prompt:noop,world:noop},
+const controls={actionLabel,drag:{cancel:noop},extra:{reset:noop,paint:noop},picks:{enter:noop,reset:noop,dismiss:noop,prompt:noop,world:noop},
  timing:{auto:noop,paint:noop,prompt:noop,release:noop,reset:noop,enter:noop,skipping:noop},guide:{reset:noop,enter:noop},aim:{cancel:noop},handFaces:[]}
 const element=()=>({dataset:{},classList:{remove:noop,add:noop,toggle:noop},append:noop,
  replaceChildren:noop,setAttribute:noop,remove:noop,querySelector:noop})
 for(const mode of ['closed','peer','local','throw','solo']){
  const sent=[],nodes={go:{disabled:false}},side={hand:[],field:[]}
  const prompt={kind:'SELECT_CARD',title:'必须选择',rows:[{label:'A'},{label:'B'}]}
- const ctx={...controls,diag:{record:noop},roomConnection:options=>roomConnection(options,ctx),
+ const ctx={...controls,strip:{scrollLeft:0},diag:{record:noop},roomConnection:options=>roomConnection(options,ctx),
   WebSocket:class{
    constructor(){ctx.ws=this}
    readyState=1
@@ -26,7 +28,7 @@ for(const mode of ['closed','peer','local','throw','solo']){
   enabled:false,tracks:{room:true,update:noop},location:{},seat:0,other:1,solo:mode==='solo',ws:null,
   msg:{online:[true,true],stage:'duel',reset:[]},seq:7,busy:false,
   game:{prompt,events:[],sides:[side,side]},s:{},fold:false,manual:false,quick:true,multi:new Set(),
-  ui:{hideMenu:noop},grave:{close:noop,refresh:noop,prompt:noop},window:{clearDrive:noop},
+  ui:{hideMenu:noop},grave:{close:noop,refresh:noop,paint:()=>new Set()},window:{clearDrive:noop},
   $:id=>nodes[id]??=element(),document:{createElement:element},say:text=>ctx.hint=text,
   setTimeout:fn=>{ctx.retry=fn},syncPreferences:noop,header:noop,info:noop,focusCode:noop,
   btn:(id,label,click)=>{ctx[label]=click;return element()},kits:{lock:noop}
@@ -73,7 +75,7 @@ console.log('PASS response recovery, prompt controls, presentation lock and solo
 
 for(const [seat,solo] of [[0,false],[1,false],[0,true],[1,true]]){
  const sent=[],timers=[],store=new Map(),nodes={}
- const ctx={...controls,diag:{record:noop},roomConnection:options=>roomConnection(options,ctx),seat,other:1-seat,solo,location:{host:'localhost',search:'?world=1'},URLSearchParams,
+ const ctx={...controls,strip:{scrollLeft:0},diag:{record:noop},roomConnection:options=>roomConnection(options,ctx),seat,other:1-seat,solo,location:{host:'localhost',search:'?world=1'},URLSearchParams,
   sessionStorage:{getItem:key=>store.get(key)??null,setItem:(k,v)=>store.set(k,v)},
   tracks:{payload:()=>'classic'},msg:null,
   $:id=>nodes[id]??=element(),say:t=>ctx.hint=t,setTimeout:(fn,ms)=>timers.push({fn,ms}),
@@ -135,3 +137,56 @@ for(const rejoined of [false,true]){
  assert.deepEqual(sent,[])
 }
 console.log('PASS disabled during reconnect, no stale ready after audio preload')
+
+// Only a free command may add a grave action. Preserve exact instance and prompt.
+{
+ const node=()=>({...element(),children:[],append(...items){this.children.push(...items)},
+  replaceChildren(...items){this.children=items}})
+ const nodes={app:node(),hand:node()},previous=globalThis.document
+ globalThis.document={createElement:node,getElementById:id=>nodes[id]}
+ try{
+  const row={zone:16,slot:0,code:3,label:'发动 A'}
+  const game={sides:[{grave:[3,3,4]}]},state={game,online:true,db:{3:{name:'A'},4:{name:'B'}}}
+  const seen=[]
+  let menu
+  const grave=graveUI({seat:0,get:()=>state,card:node,hover:noop,clear:noop,
+   choose:(q,i)=>seen.push(i),menu:(_,label,options)=>{menu=options}})
+  function paint(kind,rows){
+   nodes.hand.replaceChildren()
+   return [...grave.paint(game.prompt={kind,rows})]
+  }
+  for(const kind of ['SELECT_CHAIN','SELECT_EFFECTYN','SELECT_CARD','SELECT_UNSELECT_CARD']){
+   assert.deepEqual(paint(kind,[row]),[])
+   assert.equal(nodes.hand.children[0].children.length,1)
+  }
+  const rows=[{...row,enemy:true},{...row,slot:2},row,{...row,effect:'回收'}]
+  assert.deepEqual(paint('SELECT_IDLECMD',rows),[2,3])
+  nodes.hand.children[0].children[1].onclick()
+  assert.equal(menu.length,2)
+  state.busy=true
+  menu[0][1]()
+  state.busy=false
+  menu[1][1]()
+  assert.deepEqual(paint('SELECT_BATTLECMD',[row,{...row,slot:1}]),[0,1])
+  menu[0][1]()
+  assert.deepEqual(seen,[3])
+  const [all,active]=nodes.hand.children[0].children
+  for(const [button,slots] of [[active,[1,0]],[all,[2,1,0]]]){
+   button.onclick()
+   const list=nodes.app.children[0].children[1]
+   assert.deepEqual(list.children.map(b=>b.dataset.slot),slots)
+  }
+  game.sides[0].banished=[3,3,4]
+  assert.deepEqual(paint('SELECT_IDLECMD',[row,{...row,zone:32},{...row,zone:32,slot:1}]),[0,1,2])
+  nodes.hand.children[1].children[1].onclick()
+  const list=nodes.app.children[0].children[1]
+  assert.deepEqual(list.children.map(b=>b.dataset.slot),[1,0])
+  list.children[0].onclick()
+  menu[0][1]()
+  assert.deepEqual(seen,[3,2])
+ }finally{
+  if(previous===undefined)delete globalThis.document
+  else globalThis.document=previous
+ }
+}
+console.log('PASS grave commands, read-only prompts, duplicate copies, stale menus and pile order')

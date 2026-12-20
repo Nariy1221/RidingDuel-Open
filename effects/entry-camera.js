@@ -133,4 +133,3 @@ function followSource(e,cam){
  cam.lookAt(origin.lerp(focus,weight))
  cam.updateMatrixWorld()
 }
-

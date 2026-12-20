@@ -17,21 +17,26 @@ import {stackTime,hitRecovery,strikeRecovery} from '../racing/beats.mjs'
 import {recordPlay,advance,frame,moveBikes} from '../racing/pace.mjs'
 import {decide} from '../ai/bot.mjs'
 import {Duel,rulesVersion} from '../engine/engine.mjs'
+import {read as readCard} from '../engine/card-data.mjs'
 import {catalog,presets,resolveChoice} from '../engine/decks.mjs'
 import {raceStep} from '../racing/race.mjs'
 import {resolveTrackSpec,wireTrackSpec} from '../racing/track-physics.mjs'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const read=f=>readFileSync(f,'utf8')
 const prints=cardFiles(catalog,pack.files)
-const bundle=(await build({plugins:[pack.plugin],absWorkingDir:process.cwd(),define:{BUILD_INFO:JSON.stringify({rules:rulesVersion.slice(0,12),version:JSON.parse(read('../package.json')).version,started:Date.now(),packFiles:pack.files.size,skipped:pack.skipped,models:pack.embeddedCount}),PACK_NAMES:JSON.stringify(pack.names),PACK_VOICE:JSON.stringify(pack.voices.client),PACK_SOUNDS:JSON.stringify(pack.sounds),CARD_SOURCES:JSON.stringify(prints.sources)},entryPoints:['../client/client.js'],bundle:true,write:false,minify:true})).outputFiles[0].contents
+const {lobbyMedia}=pack
+const bundle=(await build({plugins:[pack.plugin],absWorkingDir:process.cwd(),define:{LOBBY_MEDIA:JSON.stringify(lobbyMedia),BUILD_INFO:JSON.stringify({rules:rulesVersion.slice(0,12),version:JSON.parse(read('../package.json')).version,started:Date.now(),packFiles:pack.files.size,skipped:pack.skipped,models:pack.embeddedCount}),PACK_NAMES:JSON.stringify(pack.names),PACK_VOICE:JSON.stringify(pack.voices.client),PACK_SOUNDS:JSON.stringify(pack.sounds),CARD_SOURCES:JSON.stringify(prints.sources)},entryPoints:['../client/client.js'],bundle:true,write:false,minify:true})).outputFiles[0].contents
 const assets=new Set(readdirSync('../assets/media').filter(n=>/^[a-zA-Z0-9]+[.](json|png|wav)$/.test(n)).map(n=>'/assets/'+n))
 for(const name of pack.files.keys())if(name.startsWith('assets/'))assets.add('/'+name)
-const page=()=>read('../client/page.html').replace('<!--curtain-->',()=>read('../client/curtain.html')).replace('</style>',read('../client/local.css')+read('../client/hud.css')+read('../client/v8.css')+'</style>').replace('逐光环道 · 双车对决','骑乘决斗 · 本地双人')
+const page=()=>read('../client/page.html').replace('<!--lobby-->',()=>read('../client/lobby.html')).replace('<!--curtain-->',()=>read('../client/curtain.html')).replace('</style>',read('../client/local.css')+read('../client/hud.css')+read('../client/v8.css')+read('../client/lobby.css')+'</style>').replace('逐光环道 · 双车对决','骑乘决斗 · 本地双人')
 import {statSync} from 'node:fs'
 import {modelIndex} from '../engine/model-cards.mjs'
+// Presentation data only. Keep the rules hash and the engine's BigInt race unchanged.
+const displayCatalog=Object.fromEntries(Object.entries(catalog).map(([id,d])=>
+ [id,d.type&1?{...d,race:readCard(+id)?.race.toString()}:d]))
 const actors=new Map([...actorFiles(process.env.RD_PACK),...actorFiles(process.env.RD_MODEL_PACK)])
 const finishes=new Map([...actorFiles(process.env.RD_PACK,true),...actorFiles(process.env.RD_MODEL_PACK,true)])
-const library=JSON.stringify({presets,catalog,finishes:[...finishes.keys()].filter(code=>catalog[code]?.type&1),actors:[...actors.keys()].filter(code=>catalog[code]?.type&1),images:prints.sources,models:modelIndex(pack,catalog)})
+const library=JSON.stringify({presets,catalog:displayCatalog,finishes:[...finishes.keys()].filter(code=>catalog[code]?.type&1),actors:[...actors.keys()].filter(code=>catalog[code]?.type&1),images:prints.sources,models:modelIndex(pack,catalog)})
 const preferred=Number(process.env.PORT||5210)
 import {musicHandler} from './music.mjs'
 const music=musicHandler()
@@ -62,13 +67,13 @@ const http=createServer((req,res)=>{
   res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store'})
   return res.end(url==='/pool.json'?library:read('../editor/'+(url==='/decks'?'editor.html':url.slice(1))))
  }
- if(prints.files.has(url)){
-  const path=prints.files.get(url)
+ if(prints.files.has(url)||Object.values(lobbyMedia).includes(url)){
+  const path=prints.files.get(url)??pack.files.get(url.slice(1))
   const type=path.split('.').pop().toLowerCase().replace('jpg','jpeg')
   try{
    const stat=statSync(path)
    const tag='"'+stat.size+'-'+stat.mtimeMs+'"'
-   const headers={'ETag':tag,'Cache-Control':'private, max-age=604800, immutable'}
+   const headers={'ETag':tag,'Cache-Control':prints.files.has(url)?'private, max-age=604800, immutable':'private, no-cache'}
    if(req.headers['if-none-match']===tag){res.writeHead(304,headers);return res.end()}
    const bytes=readFileSync(path)
    res.writeHead(200,{'Content-Type':'image/'+type,...headers})
@@ -269,7 +274,7 @@ function join(ws){
     if(!ready[p]){
      // Only classic clients that never sent a track confirmation may omit the hash.
      if('trackHash' in m)legacy=false
-     if(m.trackHash!==trackSpec.hash&&!(legacy&&trackSpec.id==='classic')){
+     if(m.trackHash!==trackSpec.hash&&!(legacy&&trackSpec.id==='classic'&&trackSpec.revision==null)){
       legacy=false;invalidateTrack(p)
       send(p,{type:'trackMismatch',roomTrack:wireTrackSpec(trackSpec),localHash:m.trackHash,message:'本地赛道与房间锁定赛道「'+trackSpec.name+'」不一致，请确认同步后再准备'})
       return
