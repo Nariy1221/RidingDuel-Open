@@ -63,6 +63,7 @@ export function director(random=Math.random,sounds=[]){
     const move=[{44508094:30,60800381:29,9365703:31},{70902743:30}][p][code]
     events[j]=custom(p,code,'Attack')||tag(p,move||32)
    }
+   if(e.kind==='strike'&&!p&&e.j>=0&&!g.events.some(x=>x.kind==='damage'||x.kind==='leave')&&available.has('YOU40'))events[j]='YOU40'
    if(e.kind==='chain'){
     const zone=e.origin??e.zone
     const monster=e.monster&&monsterLine(p,e)
@@ -116,6 +117,7 @@ export function director(random=Math.random,sounds=[]){
     const c=g.sides[p].field[e.i]
     if(!c)continue
     if(e.i>=5){if(!(c.position&5)&&random()<.25)field[p][e.i]=tag(p,33);continue}
+    if(p===1&&e.extra&&e.i<5&&(c.position&5)&&![70902743,97489701].includes(c.code)&&!tuning&&available.has('YOU58')&&!events.some(Boolean))events[g.events.indexOf(e)]='YOU58'
     field[p][e.i]=summon(p,c,e.special,e.extra)
    }
   }

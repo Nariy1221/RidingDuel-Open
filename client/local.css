@@ -28,3 +28,5 @@
 #interval{font:600 17px "Microsoft YaHei";color:#a2eaff;background:#06162be3;border-left:3px solid currentColor;padding:6px 10px;margin-bottom:4px}
 #interval[data-side="追赶"]{color:#ffbe88}
 #interval[data-side="并行"]{color:#fff2ab}
+
+#app[data-fall] :is(#foe,#hand,#actionNote,#interval,#auto,#linkStage,#contact,.summon-readout,.worldRail,#large,#aim,#effectAim){display:none!important}

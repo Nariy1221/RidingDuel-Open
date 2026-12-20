@@ -120,7 +120,7 @@ for(const rejoined of [false,true]){
  const go={},sent=[]
  let finish
  const original={stage:'wait',online:[true,true],world:1,ready:[false,true]}
- const ctx={msg:original,seat:0,enabled:true,$:()=>go,startMusic:noop,
+ const ctx={msg:original,seat:0,enabled:true,$:()=>go,startMusic:noop,mix:{reset:noop,prepare:async()=>{}},
   audio:{resume:()=>new Promise(resolve=>{finish=resolve})},preload:async()=>{},
   send:type=>sent.push(type),say:noop,kits:{options:()=>({})},tracks:{hash:'classic'}}
  vm.runInNewContext(section("$('go').onclick=async", '\nsyncPreferences()'),ctx)

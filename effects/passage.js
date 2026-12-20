@@ -34,11 +34,11 @@ function stamp(kind){
 }
 const quad=new T.PlaneGeometry(),tube=new T.CylinderGeometry(1,1,1,48,1,false)
 tube.rotateX(Math.PI/2)
-export function passage(scene,id,sync,def){
+export function passage(scene,id,sync,def,counts){
  const group=new T.Group();scene.add(group)
  const tint=sync?0x17ff7c:def?0x45caff:0xffb438
- const count=sync?deck[0][3]:1
- const level=sync?deck[id][3]-count:0
+ const count=sync?(counts?.count??deck[0][3]):1
+ const level=sync?(counts?.stars??deck[id][3]-count):0
  function part(color,kind,geo=quad){
   const m=new T.MeshBasicMaterial({color,map:kind?stamp(kind):null,transparent:true,depthWrite:false,blending:T.AdditiveBlending,fog:false})
   const obj=new T.Mesh(geo,m);group.add(obj);return obj
@@ -101,7 +101,7 @@ export function passage(scene,id,sync,def){
   const end=smooth((t-start-(sync?.63:.52))/(sync?.85:.52))
   const z=1.14
   rings.forEach(([rim,core],j)=>{
-   const f=sync?(t-.24-j*.15)/.8:(t-.54)/.41
+   const f=sync?(t-.24-j*Math.min(.15,.3/(count-1||1)))/.8:(t-.54)/.41
    const k=1-(1-clamp(f))**2
    const fade=smooth(f*4)*(1-smooth((t-(sync?2.02+j*.075:1.24))/.38))
    const depth=sync?5.4-(5.4-z+4.7*(count-1-j))*k:z+2.6*(1-k)

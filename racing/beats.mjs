@@ -1,3 +1,10 @@
+export function paymentPlan(e,game,prior){
+ if(e.kind!=='chain'||e.code!==511600374||e.zone!==8||e.i!==10)return null
+ const from=prior?.sides[e.p].sp,to=game.sides[e.p].sp,count=from-to
+ if(![4,7,10].includes(count))return null
+ const interval={4:320,7:205,10:155}[count],lead=e.p===1?1960:510
+ return {from,to,count,interval,lead,duration:lead+(count-1)*interval+335}
+}
 export const castRelease=.62
 export function castFrame(t){
  return Math.round(t<castRelease?140*t/castRelease:Math.min(195,140+55*(t-castRelease)/.42))
@@ -28,9 +35,12 @@ export function beats(game,prior,cues=[]){
    case 'draw':return 1700
    case 'phase':return e.phase===8?1000:1160
    case 'reveal':return 1350
-   case 'chain':
+   case 'chain':{
+    const payment=paymentPlan(e,game,prior)
+    if(payment)return payment.duration
     if(e.zone===8&&e.i<10)return prior?.sides[e.p].field[e.i]?1200:1280
     return ({JAKfx1:1770,YOUfx1:875,YOUfx2:1290,YOUfx3:780})[cues[j]]??650
+   }
    default:return 0
   }
  })

@@ -9,6 +9,16 @@ function player(owner){
   let enabled=true, started=false, list=[], index=0, failed=0, token=0
   try{enabled=owner.localStorage.getItem('music')!=='off'}catch{}
   const refresh=()=>owner.dispatchEvent(new owner.Event('musicchange'))
+  let base=audio.volume,low=false,ramp
+  function duck(value){
+    low=value;owner.clearInterval(ramp)
+    const goal=base*(low?.48:1)
+    ramp=owner.setInterval(()=>{
+      const delta=goal-audio.volume
+      if(Math.abs(delta)<.005){audio.volume=goal;owner.clearInterval(ramp)}
+      else audio.volume+=delta*.29
+    },30)
+  }
   let timer
   function play(){
     if(!enabled || !started || !list.length)return
@@ -63,13 +73,13 @@ function player(owner){
     try{owner.localStorage.setItem('music',enabled?'on':'off')}catch{}
   }
   function volume(percent){
-    audio.volume=percent/100
+    base=percent/100;duck(low)
     try{owner.localStorage.setItem('musicVolume',String(percent))}catch{}
     refresh()
   }
-  return {start,toggle,volume,update(button,slider){
+  return {start,toggle,volume,duck,update(button,slider){
     slider.parentElement.hidden=!list.length
-    slider.value=Math.round(audio.volume*100)
+    slider.value=Math.round(base*100)
     slider.nextElementSibling.textContent=slider.value+'%'
     button.hidden=!list.length
     button.textContent=enabled?'开':'关'

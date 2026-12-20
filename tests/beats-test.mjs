@@ -20,7 +20,7 @@ assert.equal(race[1].impulses.length,1)
 const noop=()=>{}
 function harness(ctx){
  const presentation=createPresentation({
-  seat:ctx.seat,names:ctx.names,assets:ctx,now:ctx.performance.now,wait:ctx.wait,later:ctx.setTimeout,
+  seat:ctx.seat,names:ctx.names,assets:{level:noop,...ctx},now:ctx.performance.now,wait:ctx.wait,later:ctx.setTimeout,
   current:(g,version)=>ctx.game===g&&ctx.seq===version,
   sound:{voice:ctx.voice,tone:ctx.tone,prepare:noop,
    draw:(cue,lead)=>{if(ctx.enabled)ctx.playDraw(null,cue,lead)}},
@@ -88,7 +88,7 @@ for(const sync of [false,true]){
   voice:key=>{if(key)clips.push(key)},codes:[42],say:noop,name:String,names:['A','B']}
  await harness(ctx)(old,g,1)
  assert.deepEqual(delays,[sync?3300:2010])
- assert.deepEqual(labels,[sync?1490:510])
+ assert.deepEqual(labels,[sync?1740:880])
  assert.equal(ctx.s.cast,null)
  assert.equal(ctx.busy,false)
  if(sync){
@@ -138,3 +138,39 @@ console.log('PASS material batch, prompt unlock and room reset')
  assert.deepEqual(clips,['summon','trigger','material'])
 }
 console.log('PASS entrance before mandatory effect and subsequent chain link')
+
+// Check audio against actual presentation events, including separate chain batches.
+{
+ const cues=[],payments=[],voices=[],state={departures:new Map(),fields:[[0],[]],hits:[]}
+ let elapsed=0
+ const deck=(sp=10,lp=4000)=>({sides:[{field:[],hand:[],sp,lp:4000},{field:[],hand:[],lp}]})
+ const presenter=createPresentation({
+  seat:0,names:['A','B'],current:()=>true,now:()=>elapsed,
+  wait:async ms=>{if(ms!==5000)elapsed+=ms},
+  assets:{codes:[42],strike:()=>({}),ensureModel:noop,loadCards:async()=>{},name:String},
+  sound:{cue:(k,delay)=>{cues.push([k,delay]);return true},
+   voice:(k,optional,start)=>{if(k){voices.push(k);start?.(2300)}}},
+  view:{lock:noop,commit:noop,say:noop,info:noop,hit:noop,failed:e=>{throw e},
+   paySP:(p,plan)=>payments.push([p,plan.count]),
+   skid:(owner,fatal)=>{assert.equal(owner,1);assert(fatal);state.fall={owner,start:performance.now()};assert.equal(elapsed,2300)}}
+ })
+ const chain={kind:'chain',p:0,i:0,zone:4,monster:true,code:42,link:1}
+ const play=events=>presenter.present(state,deck(),{...deck(),events},1)
+ await play([chain])
+ assert.deepEqual(cues,[])
+ await play([{...chain,link:2},{kind:'negate',link:1},{kind:'resolve',link:2},{kind:'resolve',link:1}])
+ assert.deepEqual(cues.splice(0),[['chaincatch',145],['chaincut',0],['chainfree',0]])
+ for(const count of [4,7,10]){
+  const e={kind:'chain',p:0,i:10,zone:8,code:511600374,link:1}
+  await presenter.present(state,deck(),{...deck(10-count),events:[e]},1)
+  assert.deepEqual(payments.pop(),[0,count])
+  assert.deepEqual(cues.splice(0),[['glow',0]])
+ }
+ elapsed=0
+ await presenter.present(state,deck(),{...deck(10,0),winner:0,
+  events:[{kind:'declare',p:0,i:0},{kind:'strike',p:0,i:0,j:-1},{kind:'damage',p:1,n:4000,hit:'direct'}],
+  lines:{events:['attack',null,'hurt'],finale:['loss','victory']}},1)
+ assert.deepEqual(voices,['attack','victory'])
+ assert.deepEqual(cues,[['attack',320]])
+}
+console.log('PASS monster silence, chain denial, SPC payments, lethal call and one victory line')

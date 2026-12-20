@@ -1,3 +1,4 @@
+import * as mix from './duel-audio.js'
 import {validSum} from '../engine/material-sum.mjs'
 import {diagnostics,guardedFrames} from './diagnostics.js'
 import {roomConnection} from './room-connection.js'
@@ -6,7 +7,7 @@ import {loadout} from './loadout.js'
 import {loadCards,fillLater,decodedPrint,printedCard,frameFallback} from './card-textures.js'
 import {graveUI} from './grave.js'
 import {timeline,closingLabel,collisionVoice} from '../racing/motion.mjs'
-import {prepareReadout,preload,announce,display,callout,playDraw,playBump,silence} from './hud.js'
+import {prepareReadout,preload,announce,paySP,display,callout,playDraw,playBump,silence} from './hud.js'
 import {loadModel} from '../effects/monster.js'
 import {interaction} from './interaction.js'
 import {prepared,meter,fieldAnchor,pickField,road,showCards,setTrack} from '../racing/road.js'
@@ -144,13 +145,13 @@ function receive(a){
   delete $('ops').prompt
   grave.close();ui.update(null);inspected=null;lastContact=0;s.rev=0;s.countdown=null;$('contact').hidden=$('actionNote').hidden=true
   document.querySelectorAll('.summon-readout').forEach(el=>el.remove())
-  silence()
+  silence();mix.reset();delete s.fall;delete $('app').dataset.fall
   $('interval').hidden=true
   if(msg.ready[seat]===false)window.clearDrive()
   if(s.phase!=='ready'||game){s=initial();showCards(s,draw);game=null;manual=fold=false}
   stream=timeline(seat);delete s.motion;delete s.bounce;track(a);busy=false;presentation.reset()
  }
- if(a.stage==='error'){busy=false;presentation.reset();game=null}
+ if(a.stage==='error'){mix.reset();silence();delete s.fall;delete $('app').dataset.fall;busy=false;presentation.reset();game=null}
  if(a.game&&change){
   if(!game){track(a);s.x=s.race.x;s.finishFrame=true}
   stream.add(a,performance.now())
@@ -179,6 +180,7 @@ function showContact(r,jack){
  contactTimer=setTimeout(()=>tag.hidden=true,720)
  if(enabled&&audio){
   playBump(audio,collisionVoice(jack))
+  if(mix.cue(Math.abs(r.change)>=30||Math.abs(r.kick)>=1.85?'crash':'scrape',0,undefined,-Math.sign(r.kick||0)*.55))return
   const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime
   o.type='triangle'
   o.frequency.setValueAtTime(132,t)
@@ -263,10 +265,10 @@ function board(g){
 }
 const presentation=createPresentation({
  seat,names,current:(g,version)=>seq===version&&game===g,
- assets:{loadCards,ensureModel,name,codes,draw,level:code=>db[code]?.level,
+ assets:{loadCards,ensureModel,name,codes,draw,synchro:code=>!!(db[code]?.type&8192),tuner:code=>!!(db[code]?.type&4096),level:code=>db[code]?.level,
   strike:(id,blocked)=>strike(models[id],blocked)},
  sound:{
-  voice,tone,
+  voice,tone,cue:mix.supported?(...args)=>enabled&&mix.cue(...args):null,
   prepare(cue,create=false){
    if(!enabled)return
    if(create)audio??=new AudioContext()
@@ -279,6 +281,16 @@ const presentation=createPresentation({
   }
  },
  view:{
+  skid:mix.supported?(owner,fatal)=>{
+   if(s.fall)return
+   if(!fatal){enabled&&mix.cue('hurt'+owner);return}
+   silence()
+   s.fall={owner,p:owner^seat,start:performance.now(),age:0}
+   $('app').dataset.fall='true'
+   $('interval').hidden=true
+   enabled&&mix.cue('fall'+owner)
+  }:null,
+  paySP(p,plan,valid){paySP($('p'+p),plan,valid)},
   say,info,announce,showCards:scene=>showCards(scene,draw),
   lock(value){
    busy=value
@@ -509,6 +521,7 @@ const startMusic=musicControl($('music'))
 $('go').onclick=async()=>{
  if(!msg?.online[seat]||msg.stage!=='wait')return
  const request=msg
+ mix.reset()
  if(!msg.ready[seat])startMusic()
  const world=msg.world
  if(enabled&&!msg.ready[seat]){
@@ -516,7 +529,7 @@ $('go').onclick=async()=>{
   try{
    audio??=new AudioContext()
    for(const n of [1,2,3,4])preload(audio,'JAKBump'+n).catch(()=>{})
-   await Promise.all([audio.resume(),preload(audio,'start'+world)])
+   await Promise.all([audio.resume(),mix.prepare(audio),preload(audio,'start'+world)])
   }catch{say('开场音频不可用，继续起跑')}
   finally{if(request.online[seat]&&tracks.hash)$('go').disabled=false}
  }
@@ -524,7 +537,7 @@ $('go').onclick=async()=>{
 }
 syncPreferences()
 $('reset').onclick=()=>{$('modal').hidden=true;send('reset')}
-$('sound').onclick=()=>{enabled=!enabled;if(!enabled){silence()};syncPreferences();tone()}
+$('sound').onclick=()=>{enabled=!enabled;mix.mute(!enabled);if(!enabled){silence()}else{audio??=new AudioContext();audio.resume();mix.prepare(audio)};syncPreferences();tone()}
 $('auto').onclick=()=>{manual=false;fold=!fold;window.clearDrive();render()}
 const arrows={ArrowUp:'KeyW',ArrowDown:'KeyS',ArrowLeft:'KeyA',ArrowRight:'KeyD'}
 function transmit(){
@@ -586,10 +599,18 @@ function tick(now){
  if(s.flip)s.flip.age+=dt
  if(s.cast)s.cast.age+=dt
  if(s.drawTime>=0)s.drawTime+=dt
+ if(s.fall)s.fall.age=Math.max(0,(performance.now()-s.fall.start)/1000)
  if(s.action>=0)s.attackTime+=dt
  s.steer=Number(keys.has('KeyD'))-Number(keys.has('KeyA'))
  if(s.bounce&&(s.bounce.age+=dt)>.85)delete s.bounce
  if(game||s.phase==='race')sampleMotion(now)
+ if(audio){
+  mix.init(audio)
+  const moving=game?(game.winner==null||busy):s.phase==='race'
+  const m=s.motion
+  const r=moving&&m?{...m.own,enemySpeed:m.otherV,enemyMeters:m.other.meters,foeX:m.other.x}:moving||msg?.stage==='count'?{...s.race,foeX:s.foeX}:null
+  mix.ride(enabled,r,keys.has('KeyW')||!!(s.countdown!=null&&s.rev>.3),keys.has('KeyS'),!!game,manual,s.fall)
+ }
  s.focusDuel=!!(game&&(s.action>=0||s.flip?.p===1||s.cast?.p===1||game.prompt?.rows.some(r=>r.enemy&&[4,8].includes(r.zone))))
  const speed=String(road(dt,s))
  if($('speed').textContent!==speed)$('speed').textContent=speed

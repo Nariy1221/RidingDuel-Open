@@ -1,3 +1,4 @@
+import {accident} from '../effects/accident.js'
 import {drawRate,castFrame,castRelease} from './beats.mjs'
 import {createThemeLifecycle} from './theme-lifecycle.js'
 import {winglight} from '../effects/winglight.js'
@@ -137,6 +138,7 @@ for(const b of [me,foe]){
  shadow.rotation.x=-Math.PI/2;shadow.position.y=.052;shadow.scale.set(.73,2.3,1);b.add(shadow);b.shadow=shadow
 }
 const {ride,showCards,cards,stats:formationStats}=formation(scene)
+const crash=accident(scene,cam,[me,foe],cards)
 export {showCards}
 const pointerRay=new T.Raycaster()
 export function fieldAnchor({p,i}){
@@ -190,7 +192,17 @@ export function road(dt,state){
  const grid=stand||race||state.finishFrame
  if(stand){offset=state.startX??-2.4;side=0;focus=0;foeLane=2.45;if(!state.rev)t=0}
  t+=dt
- if(state.motion?.meters!=null){
+ const f=state.fall
+ if(!f)crash.clear()
+ if(f){
+  if(f.base==null){
+   f.base=dist
+   f.x=f.p?foeLane:offset
+   f.edge=!scenery?8.36:activeTrack.theme==='earthbound'?8.33:8.42
+  }
+  dist=f.base+crash.travel(f.age)
+  speed=3.6*crash.speed(f.age)
+ }else if(state.motion?.meters!=null){
   dist=state.motion.meters;speed=state.motion.v
  }else if(grid){
   dist=r.meters;speed=r.speed
@@ -221,6 +233,18 @@ export function road(dt,state){
    parts.forEach(([s,m],i)=>obj.setMatrixAt(i,tmp.multiplyMatrices(s.matrix,m)))
    obj.instanceMatrix.needsUpdate=true
   }
+ }
+ if(f){
+  arch.visible=false
+  crash.render(f)
+  cam.updateProjectionMatrix()
+  wind.clearRect(0,0,1600,900)
+  meter.beforeDraw()
+  try{
+   if(scenery){renderer.autoClear=false;renderer.clear();scenery.renderSky(renderer,cam);renderer.clearDepth()}
+   renderer.render(scene,cam);timing.submitted()
+  }finally{renderer.autoClear=true;meter.afterDraw()}
+  return Math.round(speed)
  }
  const gateMeters=activeSprint?.gateMeters??firstBend
  const z=(dist-gateMeters)*visScale

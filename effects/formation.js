@@ -106,11 +106,11 @@ export function formation(scene){
   }
   const cast=state.cast,previous=new Set(cards.children)
   function add(o,p,i,id,type,delay,len,def=false){
-   const sync=!!cast?.sync
-   const portal=type==='in'&&i<5?passage(scene,id,sync,def):null
+   const sync=!!cast?.sync&&cast.p===p&&cast.i===i
+   const portal=type==='in'&&i<5?passage(scene,id,sync,def,state.syncCounts):null
    const fx=type==='exit'||sync&&i<5?null:projection(scene,draw,id,i>=5&&id===8&&type!=='spell',false,def,type==='exit')
    const source=sync&&portal?events.find(e=>e.p===p&&e.type==='exit'&&e.id!==0)?.o.position.clone():null
-   events.push({o,p,i,id,type,age:-delay,len,portal,sync,fx,source})
+   events.push({o,p,i,id,type,onLight:type==='spell'?cast.onLight:null,age:-delay,len,portal,sync,fx,source})
   }
   for(const o of previous){
    const {p,i,id}=o.userData
@@ -120,7 +120,8 @@ export function formation(scene){
     if(reason==='resolved')continue
     const absorb=reason==='material'
     add(o,p,i,id,'exit',0,absorb?.68:i<5?.91:1.18)
-    if(!absorb)events.at(-1).breakup=shatter(scene,texture(i<5?id:-1,draw),i<5)
+    if(!absorb)events.at(-1).breakup=shatter(scene,texture(i<5?id:(o.face??-1),draw),i<5)
+    events.at(-1).onBreak=reason==='destroy'?state.onBreak:null
     o.userData.absorb=absorb
     if(i<5)scene.add(o)
    }
@@ -151,9 +152,9 @@ export function formation(scene){
     o.tag.update(id,p,def,state.values?.[p][i]??(def?deck[id][2]:attackAt(state,p,i)),state.levels?.[p][i])
    }
    cards.add(o)
-   if(!previous.has(o)&&cast){
+   if(!previous.has(o)&&cast&&!(i>=5&&state.revealed?.[p]?.[i]!=null)){
     const primary=i===cast.i&&p===cast.p
-    add(o,p,i,id,'in',primary?0:.27,i<5?(cast.sync?3.26:primary?2.02:1.75):1.1,def)
+    add(o,p,i,id,'in',primary||i>=5?0:.27,i<5?(cast.sync?3.26:primary?2.02:1.75):1.1,def)
    }
   }))
   pruneCache(state.phase==='ready'?0:MAX_OFF_FIELD)
@@ -241,6 +242,10 @@ export function formation(scene){
     if(!events.some(e=>e.o===o&&e.type==='in'))o.pose(t+i*.63,active?k:null)
    }else{
     const turning=s.flip?.p===p&&s.flip.i===i
+    if(turning){
+     if(s.flip.age>=.04&&s.flip.onTurn){s.flip.onTurn();s.flip.onTurn=null}
+     if(s.flip.age>=.59&&s.flip.onLight){s.flip.onLight();s.flip.onLight=null}
+    }
     const face=turning?s.flip.face:s.revealed?.[p]?.[i]
     if(s.models&&face==null&&o.face!==-1){
      o.face=-1
@@ -274,6 +279,7 @@ export function formation(scene){
   for(const e of events){
    const {p,i,id,o,type,len}=e,b=p?foe:me
    e.age+=dt
+   if(e.breakup&&e.onBreak&&e.age>=len*.4){e.onBreak();e.onBreak=null}
    const a=e.age,[x,z]=pos[i]
    if(type==='shift'){
     const k=Math.min(1,a/len)
@@ -299,6 +305,7 @@ export function formation(scene){
     const air=Math.max(0,Math.min(1,(a-castRelease)/.37))
     const u=Math.max(0,Math.min(1,(a-.88)/Math.max(.2,len-.88)))
     e.fx?.run(target,u,origin,air)
+    if(e.onLight&&u>=.1){e.onLight();e.onLight=null}
     if(o&&i>=5){o.visible=air>=1;e.fx.finish(air,p)}
     if(o&&i<5){
      const start=e.sync?1.74:.88
@@ -310,6 +317,7 @@ export function formation(scene){
       
      }
      e.portal.run(o,a,e.source)
+     if(!e.sync&&!e.sounded&&a>=.64){e.sounded=true;s.onRing?.(p,i)}
     }
    }
    if(a>=len){

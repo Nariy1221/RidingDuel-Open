@@ -1,5 +1,21 @@
+import * as mix from './duel-audio.js'
 function dial(title,n,level){
  return '<div class="dial"><div class="core"><b>'+title+'</b><strong>'+n+'</strong>'+(level?'<em><i>★</i> '+level+'</em>':'')+'</div></div>'
+}
+// The payment animation owns the HUD until commit. No second debit on refresh.
+export function paySP(el,{from,to,count,interval,lead},valid){
+ const revision=el.spRevision=(el.spRevision||0)+1
+ el.sp=to
+ el.spShown=from
+ for(let i=1;i<=count;i++)setTimeout(()=>{
+  if(el.spRevision!==revision||el.sp!==to)return
+  const current=valid()
+  el.spShown=current?from-i:to
+  el.querySelector('.charge b').textContent=el.spShown
+  el.querySelector('.charge span').style.setProperty('--sp',el.spShown/12*100+'%')
+  if(!current){el.spRevision++;return}
+  mix.cue(i===count?'spLast':interval>250?'spSlow':interval>170?'spMid':'spFast')
+ },lead+(i-1)*interval)
 }
 export function display(el,who,d){
  const lp=d?.lp??4000,sp=d?.sp??0
@@ -8,11 +24,25 @@ export function display(el,who,d){
  }
  const find=k=>el.querySelector(k),life=find('strong'),old=el.lp
 
+ const oldSP=el.sp
+ el.sp=d?sp:undefined
+ if(d&&oldSP!=null&&sp!==oldSP){
+  const count=Math.abs(oldSP-sp),revision=el.spRevision=(el.spRevision||0)+1
+  const change=idx=>{
+   if(el.spRevision!==revision||el.sp!==sp)return
+   const value=oldSP+Math.sign(sp-oldSP)*idx
+   find('.charge b').textContent=value
+   find('.charge span').style.setProperty('--sp',value/12*100+'%')
+   if(idx)mix.cue('ping')
+  }
+  el.spShown=oldSP
+  for(let i=1;i<=count;i++)setTimeout(()=>{if(el.spRevision===revision&&el.sp===sp){el.spShown=oldSP+Math.sign(sp-oldSP)*i;change(i)}},(lp!==old?1180:0)+(i-1)*510)
+ }else if(!d||oldSP==null){el.spRevision=(el.spRevision||0)+1;el.spShown=sp}
  el.lp=lp
  const [name,side]=who.split(' · ')
  find('.identity').innerHTML=name+'<small>'+side+'</small>'
  find('.stock').textContent='手牌 '+(d?.hand_size??0)+'  卡组 '+(d?.deck_size??40)+'  墓地 '+(d?.grave.length??0)
- find('.charge').innerHTML='SPC <b>'+sp+'</b>'+'<span style="--sp:'+sp/12*100+'%"></span>'
+ find('.charge').innerHTML='SPC <b>'+el.spShown+'</b>'+'<span style="--sp:'+el.spShown/12*100+'%"></span>'
  if(old===lp)return
  cancelAnimationFrame(el.roll)
  clearTimeout(el.recover)
@@ -24,7 +54,10 @@ export function display(el,who,d){
   find('.core').style.setProperty('--pulse',Math.min(1,n/8000))
  }
  if(!d||old==null)return paint(lp)
- void el.offsetWidth
+ mix.cue('pop')
+ mix.cue('roll',190,()=>el.lp===lp)
+  mix.cue(lp===0?'zero':'stop',990,()=>el.lp===lp)
+  void el.offsetWidth
  el.classList.add('rolling')
  el.recover=setTimeout(()=>el.classList.remove('rolling'),1470)
  function tick(now){
@@ -48,7 +81,7 @@ export function prepareReadout(){
  animation.onfinish=()=>probe.remove()
  setTimeout(()=>probe.remove(),1500)
 }
-export function announce(c,name,level,delay,duration,previous){
+export function announce(c,name,level,delay,duration,previous,sync=false){
  if(!(c.position&5))return
  const face=card=>card.position&4?dial('DEF',card.defense,level):dial('ATK',card.attack,level)
  const flip=previous&&(previous.position&5)&&!!(previous.position&4)!==!!(c.position&4)
@@ -60,13 +93,25 @@ export function announce(c,name,level,delay,duration,previous){
   const turn=box.lastChild.animate([{transform:'rotateY(0)'},{transform:'rotateY(90deg)'}],{delay:180,duration:160,fill:'forwards'})
   turn.onfinish=()=>{
    if(!box.isConnected)return
+   if(animation.currentTime>=delay+duration*.84)return
    box.lastChild.outerHTML=face(c)
+   mix.cue('panel')
    box.lastChild.animate([{transform:'rotateY(-90deg)'},{transform:'rotateY(0)'}],180)
   }
  }
  box.firstChild.textContent=name
  document.getElementById('app').append(box)
- const animation=box.animate([{opacity:0,transform:'translateY(32px) scale(.7)'},{offset:.16,opacity:1,transform:'none'},{offset:.84,opacity:1,transform:'none'},{opacity:0,transform:'scale(.94)'}],{delay,duration,fill:'both'})
+ const animation=box.animate([{opacity:0,transform:'translateY(32px) scale(.7)'},{offset:150/duration,opacity:1,transform:'none'},{offset:.84,opacity:1,transform:'none'},{opacity:0,transform:'scale(.94)'}],{delay,duration,fill:'both'})
+ // Let the first painted frame own the attack of the panel sound.
+ if(!flip){
+  function onEntry(){
+   if(!box.isConnected||animation.playState==='idle')return
+   const elapsed=animation.currentTime-delay
+   if(elapsed<=0){requestAnimationFrame(onEntry);return}
+   if(elapsed<duration*.84)mix.cue(sync?'syncPanel':'panel')
+  }
+  requestAnimationFrame(onEntry)
+ }
  animation.onfinish=()=>box.remove()
 }
 let current,interruptible,lastEnd=-Infinity,pending=0,generation=0,queue=Promise.resolve()
@@ -113,9 +158,9 @@ export async function playBump(ctx,key){
   const source=ctx.createBufferSource(),gain=ctx.createGain()
   source.buffer=buffer
   gain.gain.value=pending ? .43 : .59
-  source.connect(gain);gain.connect(ctx.destination)
+  source.connect(gain);gain.connect(mix.output(ctx))
   source.onended=()=>{if(bump===source)bump=null;source.disconnect();gain.disconnect()}
-  source.start()
+  source.start();mix.duck(buffer.duration*1000)
   bump=source
  }catch{buffers.delete(key)}
  finally{if(version===generation)loadingBump=false}
@@ -164,13 +209,14 @@ export function callout(ctx,key,optional=false,onStart,volume=1,valid,start){
   if(ticket)ticket.source=source
   source.buffer=buffer
   const gain=ctx.createGain();gain.gain.value=.76*volume
-  source.connect(gain);gain.connect(ctx.destination)
+  source.connect(gain);gain.connect(mix.output(ctx))
   await new Promise(done=>{
    source.onended=()=>{
     if(current===source){current=null;lastEnd=ctx.currentTime}
     source.disconnect();gain.disconnect();done()
    }
    source.start(Math.max(ctx.currentTime,start??0),late)
+   mix.duck((Math.max(0,(start??0)-ctx.currentTime)+buffer.duration-late)*1000)
    onStart?.(buffer.duration*1000)
   })
  }).catch(()=>{buffers.delete(key)}).finally(()=>{
