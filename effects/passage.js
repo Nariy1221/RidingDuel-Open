@@ -34,9 +34,9 @@ function stamp(kind){
 }
 const quad=new T.PlaneGeometry(),tube=new T.CylinderGeometry(1,1,1,48,1,false)
 tube.rotateX(Math.PI/2)
-export function passage(scene,id,sync,def,counts){
+export function passage(scene,id,sync,def,counts,mode){
  const group=new T.Group();scene.add(group)
- const tint=sync?0x17ff7c:def?0x45caff:0xffb438
+ const tint=sync?0x17ff7c:0xffb438
  const count=sync?(counts?.count??deck[0][3]):1
  const level=sync?(counts?.stars??deck[id][3]-count):0
  function part(color,kind,geo=quad){
@@ -76,6 +76,7 @@ export function passage(scene,id,sync,def,counts){
   })
  }
  const streaks=Array.from({length:sync?46:16},(_,i)=>part(i%4?tint:0xffffff,null,tube))
+ group.name="summon-gate";group.userData.ringCount=count*2
  const head=part(0xffffff,'star'),glow=part(tint,'glow'),spark=part(0xffffff,'glow')
  const floor=part(tint,'glow');floor.rotation.x=-Math.PI/2
  const cut=new T.Plane(new T.Vector3(0,0,-1))
@@ -85,13 +86,14 @@ export function passage(scene,id,sync,def,counts){
   if(body)for(const mesh of body.children)mesh.material.clippingPlanes=null
   body=null
  }
- function run(o,t,source){
+ function run(o,t,source,slotHeight=o.position.y,anchor){
   const pos=o.position
   const height=o.height*o.scale.x
-  group.position.copy(pos);group.position.y+=height*.52
+  group.position.copy(pos);group.position.y=slotHeight+height*.52
+  if(anchor)group.position.copy(anchor)
   // Separate near and far rings in the rider's sightline even for the centre slot.
-  group.rotation.y=-.12*smooth(1-Math.abs(pos.x-.85)/3)
-  const r=Math.max(sync?1.84:1.04,Math.min(2.78,o.currentSpan*.57))
+  group.rotation.y=sync?0:-.12*smooth(1-Math.abs(pos.x-.85)/3)
+  const r=Math.max(sync?1.84:o.actor?.78:1.04,Math.min(2.78,o.currentSpan*.57))
   if(o.actor)group.position.y=Math.max(group.position.y,r*1.3+.09)
   const blast=sync?gate(t,1.41,1.54,1.81,2.16):gate(t,.88,1,1.12,1.33)
   const charge=sync?gate(t,.84,1.41,1.43,1.7):0
@@ -106,7 +108,8 @@ export function passage(scene,id,sync,def,counts){
    const k=1-(1-clamp(f))**2
    const fade=smooth(f*4)*(1-smooth((t-(sync?2.02+j*.075:1.24))/.38))
    const depth=sync?5.4-(5.4-z+4.7*(count-1-j))*k:z+2.6*(1-k)
-   const radius=r*(.17+.83*smooth(f*3))*(1+.1*blast+.32*(1-fade))
+   const size=r*(.17+.83*smooth(f*3))*(1+.1*blast+.32*(1-fade))
+   const radius=o.actor?Math.min(size,(group.position.y-.07)/1.13):size
    for(const m of [rim,core]){
     m.position.z=depth;m.scale.setScalar(radius*2.62)
     m.rotation.z=t*(j%2?-1:1)*1.9+j
@@ -120,16 +123,17 @@ export function passage(scene,id,sync,def,counts){
    const offset=1.1*Math.sin(Math.PI*f)
    for(const m of [a,b]){
     m.position.set(Math.cos(angle)*offset,Math.sin(angle)*offset,3.7-f*(3.2+2.1*j))
-    if(source){
-     m.position.x+=(source.x-pos.x)*(1-f)
-     m.position.y+=(source.y+1.1-group.position.y)*(1-f)
-     m.position.z+=(source.z-3.7-pos.z)*(1-f)
+    const from=Array.isArray(source)?source[j%source.length]:source
+    if(from){
+     m.position.x+=(from.x-pos.x)*(1-f)
+     m.position.y+=(from.y+1.1-group.position.y)*(1-f)
+     m.position.z+=(from.z-3.7-pos.z)*(1-f)
     }
     m.material.opacity=vis;m.scale.setScalar((m===a?1.5:.85)*(.75+.38*charge))
    }
   })
-  const front=3.4-shoot*24
-  const rear=3.4+6*smooth((t-1.42)/.14)-12*smooth((t-1.75)/.4)
+  const front=3.4-shoot*232
+  const rear=3.4+42*smooth((t-1.42)/.16)-48*smooth((t-1.81)/.35)
   if(beam){
    const width=1.57*blast*(1+.092*Math.sin(t*46))
    beam.visible=blast>0
@@ -139,16 +143,17 @@ export function passage(scene,id,sync,def,counts){
   }
   const pulse=Math.max(charge*.62,blast)*(sync?1:.72)
   glow.position.z=sync?2.7:z;glow.scale.setScalar(8*pulse);glow.material.opacity=pulse*.84
-  head.position.z=sync?front:z;head.scale.setScalar(5*pulse);head.material.opacity=pulse
+  head.position.z=sync?front:z;head.scale.setScalar((o.actor?Math.min(5,2*group.position.y):5)*pulse);head.material.opacity=pulse
   spark.position.z=z;spark.scale.set(10*pulse,.48*pulse,1);spark.material.opacity=pulse
-  floor.position.set(0,.05-group.position.y,-2);floor.scale.set(5,15,1);floor.material.opacity=pulse*.68
+  floor.position.set(0,.05-group.position.y,sync?-34:-2);floor.scale.set(5,sync?130:15,1);floor.material.opacity=pulse*.68
   for(let j=0;j<streaks.length;j++){
    const m=streaks[j],angle=j*2.4,dist=(.66+(j%11)/16)*r
    const f=clamp((t-(sync?1.42:.89)-j%9*.023)/(sync?.85:.56))
-   m.position.set(Math.cos(angle)*dist,Math.sin(angle)*dist,2.1-f*(sync?20:8))
+   m.position.set(Math.cos(angle)*dist,Math.sin(angle)*dist,2.1-f*(sync?56:8))
    const w=(.008+.018*(j%3)/2)*Math.sin(f*Math.PI)
-   m.scale.set(w,w,(sync?5:2.5)*Math.sin(Math.PI*f));m.material.opacity=Math.sin(Math.PI*f)
+   m.scale.set(w,w,(sync?13:2.5)*Math.sin(Math.PI*f));m.material.opacity=Math.sin(Math.PI*f)
   }
+  if(t>(sync?2.65:1.72))group.visible=false
   // Extended actors contain the entire entrance trajectory in their vertex clip.
   if(o.actor)return
   if(t<start)return

@@ -8,6 +8,13 @@ export function reaction(h){
  if(!h)return null
  const t=h.age,force=h.force,dir=h.side
  if(t>=1.48)return null
+ // Ordinary damage leans once. Keep the loss-of-control sequence for falls.
+ if(h.kind){
+  const hit=force*wave(t,0,.15,.84)
+  return {force,dir,dx:dir*force*.52*wave(t,.02,.27,1.04),dz:force*.94*wave(t,.025,.31,1.09),
+   roll:-dir*.28*hit,yaw:dir*.15*hit,pitch:.036*hit,back:.76*hit,
+   tuck:force*.64*wave(t,.13,.32,.84),bend:dir*hit*.61,neck:hit*.56}
+ }
  const kick=wave(t,0,.14,.44),returning=wave(t,.14,.46,.91),settle=wave(t,.52,.79,1.19)
  const lean=kick-.63*returning+.23*settle
  const slide=wave(t,.02,.36,1.32)

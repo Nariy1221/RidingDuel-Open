@@ -1,3 +1,9 @@
+import {fieldActors} from './field-actor.js'
+import {meteorFlight} from './meteor.js'
+import {weapon,cannon} from './weapon.js'
+import {styles} from './attack-paths.js'
+import {shards} from './impact.js'
+import {surface} from './surface.js'
 import * as T from 'three'
 
 const valid=(ok)=>{if(!ok)throw Error('模型增量数据无效')}
@@ -8,19 +14,41 @@ const finite=(v,max=100)=>Number.isFinite(v)&&Math.abs(v)<=max
 export function decodeActor(data,code){
  const {parts,images,clips,span,lift,period,height,low}=data
  valid(data.version===1&&data.code===code&&Number.isInteger(code))
- valid([span,lift,period,height,low].every(v=>finite(v,20))&&span>0&&period>.1&&height>0&&low<=0)
+ const fixed=fieldActors[code]
+ valid(!!fixed===!!data.fixed&&(!fixed||span===fixed.size&&lift===fixed.lift))
+ valid(finite(span,fixed?240:20)&&[lift,period,height,low].every(v=>finite(v,20))&&span>0&&period>.1&&height>0&&low<=0)
+ if(data.entry){
+  const {tail,floor,aim,path,size}=data.entry
+  if(path)valid(finite(data.entry.span,30)&&data.entry.span>.1&&finite(size,150)&&size>0&&Array.isArray(path)&&path.length===181&&path.every(a=>Array.isArray(a)&&a.length===3&&a.every(x=>finite(x,600))))
+  valid(finite(tail,2)&&tail>0&&finite(floor,40)&&Array.isArray(aim)&&aim.length===3&&aim.every(x=>finite(x,600)))
+ }
  valid(Array.isArray(images)&&images.length<=32&&images.every(x=>/^data:image\/(?:png|webp);base64,/.test(x)))
  valid(Array.isArray(parts)&&parts.length>0&&parts.length<=64)
+ if(data.wrists)valid(code===74860293&&Array.isArray(data.wrists)&&data.wrists.length===1001&&
+  data.wrists.every(row=>Array.isArray(row)&&row.length===2&&row.every(v=>Array.isArray(v)&&v.length===3&&v.every(n=>finite(n,20)))))
+ if(data.anchors){
+  const n=({48:1,171:1,159:3,111:1,139:2,124:1})[styles[code]]
+  valid(n&&Array.isArray(data.anchors)&&data.anchors.length===49&&data.anchors.every(row=>
+   Array.isArray(row)&&row.length===n&&row.every(p=>Array.isArray(p)&&p.length===3&&p.every(v=>finite(v,20)))))
+ }
  let count=0
- for(const [image,uv,index] of parts){
+ for(const [image,uv,index,ao,zone] of parts){
+  if(ao!=null||zone!=null)for(const channel of [ao,zone])valid(Array.isArray(channel)&&channel.length*2===uv?.length&&channel.every(n=>finite(n,2)))
   valid(Number.isInteger(image)&&images[image]&&Array.isArray(uv)&&uv.length>0&&uv.length%2===0&&uv.every(v=>finite(v)))
   valid(Array.isArray(index)&&index.length>0&&index.length%3===0&&index.every(i=>Number.isInteger(i)&&i>=0&&i<uv.length/2))
   count+=uv.length/2
  }
  valid(count<=65535)
- for(const key of ['idle','guard','enter','attack','hit']){
+ if(data.reach)valid(Array.isArray(data.reach)&&data.reach.length===3&&data.reach.every(v=>finite(v,10)))
+ if(data.mouth)valid(Array.isArray(data.mouth)&&data.mouth.length>0&&data.mouth.length<=count&&
+  data.mouth.every(([j,k])=>Number.isInteger(j)&&parts[j]&&Number.isInteger(k)&&k>=0&&2*k<parts[j][1].length))
+ if(clips.transition){
+  const stride=data.transitionStride??20
+  valid(!fixed&&[20,50].includes(stride)&&clips.transition.length>=2*stride&&clips.transition.length%stride===0)
+ }
+ for(const key of fixed?['idle']:['idle','guard','enter','attack','hit',...(clips.guardHit?['guardHit']:[]),...(clips.transition?['transition']:[])]){
   const frames=clips[key]
-  valid(Array.isArray(frames)&&frames.length>1&&frames.length<=600)
+  valid(Array.isArray(frames)&&frames.length>1&&frames.length<=(key==='transition'&&count<=4800?1200:600))
   for(const frame of frames){
    valid(Array.isArray(frame)&&frame.length===7&&frame.slice(0,6).every(n=>finite(n)))
    valid(typeof frame[6]==='string'&&frame[6].length===count*8)
@@ -48,51 +76,49 @@ export async function loadActor(code){
  return data
 }
 
-// Continuous two-sided lighting avoids a hard switch on thin wings.
-function surface(map){
- const material=new T.MeshBasicMaterial({map,side:T.DoubleSide,alphaTest:.22})
- material.onBeforeCompile=shader=>{
-  const vary='varying vec3 actorNormal,actorEye;\n'
-  shader.vertexShader=vary+shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
-   actorNormal=normalMatrix*normal;
-   actorEye=-mvPosition.xyz;`)
-  shader.fragmentShader=vary+shader.fragmentShader.replace('#include <opaque_fragment>',`
-   vec3 n=actorNormal*inversesqrt(max(1.e-8,dot(actorNormal,actorNormal)));
-   vec3 v=normalize(actorEye);
-   float nv=clamp(dot(n,v),-1.,1.);
-   n*=2.*smoothstep(-.30,.30,nv)-1.;
-   float key=smoothstep(-.48,.91,dot(n,normalize(vec3(-.8,.92,.53))));
-   float light=smoothstep(.006,.12,dot(outgoingLight,vec3(.22,.67,.11)));
-   float edge=pow(1.-abs(nv),2.2);
-   outgoingLight*=vec3(.61,.68,.84)+vec3(.73,.65,.54)*key;
-   outgoingLight+=vec3(.09,.23,.37)*edge*light;
-   #include <opaque_fragment>`)
- }
- return material
-}
-
-const ice=new T.Color(0x6aaadb),white=new T.Color(0xffffff)
+const white=new T.Color(0xffffff)
 const sat=x=>T.MathUtils.clamp(x,0,1)
-export function animatedActor(data){
+export function animatedActor(data,env={}){
  const root=new T.Group(),body=new T.Group(),halo=new T.Group()
  const shield=new T.Mesh(new T.IcosahedronGeometry(.64,1),new T.MeshBasicMaterial({
   color:0x82dafa,wireframe:true,transparent:true,opacity:0,depthWrite:false
  }))
  root.add(body,halo,shield)
  shield.position.y=data.height*.5
- root.actor=data
+ root.actor=data;root.fixed=!!data.fixed
  root.span=1;root.height=data.height;root.entryTop=data.height
  const {clips}=data
- const tracks=data.parts.map(([image,uv,index])=>{
+ const guard={value:0},contact={guard15:guard,hit15:{value:0},fade15:{value:0}}
+ let emit,effect,dragon,departurePose
+ if(data.code===24696097&&data.parts.length===1&&clips.enter.length>=49){
+  root.flight=(...args)=>{
+   dragon??=meteorFlight(root)
+   root.flightBodies=dragon.bodies
+   dragon.draw(...args)
+  }
+ }
+ if(data.anchors||data.wrists)root.project=(goal,spread,u)=>{
+  effect??=data.wrists?cannon(root,data.wrists):weapon(root,styles[data.code],data.anchors)
+  root.weaponPhase=u
+  effect.draw(goal,spread,u)
+ }
+ const tracks=data.parts.map(([image,uv,index,ao,zone])=>{
   const geometry=new T.BufferGeometry(),pos=new T.BufferAttribute(new Float32Array(uv.length/2*3),3)
   pos.setUsage(T.DynamicDrawUsage)
   geometry.setAttribute('position',pos)
   geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geometry.setIndex(index)
-  const material=surface(data.images[image])
+  geometry.setAttribute('occlusion',new T.Float32BufferAttribute(ao??new Float32Array(uv.length/2).fill(1),1))
+  geometry.setAttribute('zoneAttr',new T.Float32BufferAttribute(zone??new Float32Array(uv.length/2),1))
+  const material=data.fixed?new T.MeshBasicMaterial({map:data.images[image],side:T.DoubleSide,fog:false,alphaTest:.2}):surface(data.images[image],data.code,env,{value:0},contact)
   const mesh=new T.Mesh(geometry,material)
   mesh.frustumCulled=false;body.add(mesh)
   return {geometry,pos,material}
  })
+ if(data.mouth)root.muzzle=()=>{
+  const p=new T.Vector3(),v=new T.Vector3()
+  for(const [j,k] of data.mouth)p.add(v.fromBufferAttribute(tracks[j].pos,k))
+  return root.localToWorld(p.divideScalar(data.mouth.length))
+ }
  function sample(frames,frame,blend=1){
   const i=Math.floor(frame),a=frames[i],b=frames[Math.min(i+1,frames.length-1)],u=frame-i
   let offset=0
@@ -110,30 +136,114 @@ export function animatedActor(data){
  }
  root.status=(p,def,guard=+def)=>{root.guard=guard}
  root.fade=(amount,light=0)=>{
+  guard.value=root.guard
   for(const {material:m} of tracks){
-   if(m.transparent!==(amount<1)){m.transparent=amount<1;m.needsUpdate=true}
-   m.opacity=amount;m.depthWrite=amount>=.5
-   m.color.copy(white).lerp(ice,root.guard*.77).multiplyScalar(1+light*.7)
+   if(data.fixed){
+    m.opacity=amount;m.transparent=amount<1
+    m.color.copy(white).lerp(new T.Color(0x80a5dc),root.guard)
+    continue
+   }
+   const transparent=amount<1||env.style?.value===5
+   if(m.transparent!==transparent){m.transparent=transparent;m.needsUpdate=true}
+   m.uniforms.alpha.value=m.opacity=amount;m.depthWrite=amount>=.5&&env.style?.value!==5
+   m.color.copy(white).multiplyScalar(1+light*.7)
   }
  }
- function pose(t,u,clip){
+ // Transition samples are captured after joint-space interpolation at
+ // multiple idle phases. At each edge use the actual idle or attack clip.
+ function transition(u,phase){
+  const id=styles[data.code],frames=clips.transition
+  const up=id===162?.098:[2,4,48].includes(id)?.125:[159,139,14].includes(id)?.215:.17
+  const down=id===162?.87:[111,171,5,14].includes(id)?.745:.79
+  if(!frames||u>=up&&u<=down)return false
+  const start=u<up,stride=data.transitionStride??20,end=stride/2+1
+  const f=(start?u/up:(1-u)/(1-down))*end
+  const slot=Math.floor(f),phases=frames.length/stride,p=phase*phases,j=Math.floor(p)
+  let total=0
+  function add(list,index,w){
+   if(w<=0)return
+   total+=w
+   sample(list,index,w/total)
+  }
+  function mix(i,w){
+   if(i===0)add(clips.idle,phase*(clips.idle.length-1),w)
+   else if(i===end)add(clips.attack,(start?up:down)*(clips.attack.length-1),w)
+   else{
+    const offset=start?i-1:stride-i
+    add(frames,stride*j+offset,w*(1-(p-j)))
+    add(frames,stride*((j+1)%phases)+offset,w*(p-j))
+   }
+  }
+  mix(slot,1-(f-slot));mix(slot+1,f-slot)
+  return true
+ }
+ function pose(t,u,clip,weight=1,tail=16/30){
   const phase=(t/data.period)%1
+  if(data.fixed){sample(clips.idle,phase*(clips.idle.length-1));return}
   const idle=()=>{
    if(root.guard<1)sample(clips.idle,phase*(clips.idle.length-1))
    if(root.guard>0)sample(clips.guard,phase*(clips.guard.length-1),root.guard)
   }
   if(clip==='Summon'){
-   const f=u*30,fade=T.MathUtils.smoothstep(f,clips.enter.length,clips.enter.length+16)
+   const f=u*30,fade=T.MathUtils.smoothstep(f,clips.enter.length,clips.enter.length+tail*30)
    if(fade>0)idle()
    sample(clips.enter,Math.min(f,clips.enter.length-1),1-fade)
    return fade
   }
-  if(clip==='Death')sample(clips.hit,sat(u)*(clips.hit.length-1))
-  else if(u!=null)sample(clips.attack,sat(u)*(clips.attack.length-1))
+  if(clip==='Hit'||clip==='Death'){
+   const dying=clip==='Death'
+   const elapsed=dying?u*(root.guard>.5?1.46:1.62):Math.max(0,u*1.32-.15)
+   // Preserve the actual contact pose. The captured recoil has several
+   // rebounds, so use only its first displacement from neutral to peak.
+   if(dying)departurePose??=tracks.map(({pos})=>pos.array.slice())
+   else idle()
+   const frames=root.guard>.5&&clips.guardHit?clips.guardHit:clips.hit
+   const at=n=>frames[Math.round((frames.length-1)*n/44)]
+   const a=at(5),b=at(8)
+   const rise=T.MathUtils.smoothstep(elapsed,0,dying?.115:.17)
+   const relax=T.MathUtils.smoothstep(elapsed,.17,dying?.57:.82)
+   const amount=weight*rise*(1-relax*(dying?.25:1))*(dying?.84:.68)
+   let offset=0
+   for(const [i,{pos}] of tracks.entries()){
+    const out=pos.array
+    if(dying)out.set(departurePose[i])
+    for(let d=0;d<3;d++)for(let k=d;k<out.length;k+=3){
+     out[k]+=amount*(b[d]-a[d]+b[6][k+offset]*b[d+3]-a[6][k+offset]*a[d+3])
+    }
+    offset+=out.length;pos.needsUpdate=true
+   }
+   return
+  }
+  if(clip==='Attack'){
+   if(transition(sat(u),phase))return
+   if(weight<1)idle()
+   sample(clips.attack,sat(u)*(clips.attack.length-1),weight)
+   return
+  }
+  if(u!=null)sample(clips.attack,sat(u)*(clips.attack.length-1))
   else idle()
  }
- root.pose=(t,u,clip)=>{
-  const fade=pose(t,u,clip)
+ root.pose=(t,u,clip,weight,tail)=>{
+  dragon?.clear()
+  if(effect)effect.root.visible=false
+  if(clip!=='Death')departurePose=null
+  const hit=clip==='Hit'||clip==='Death',j=clip==='Death'?u*(root.guard>.5?1.46:1.62):hit?u*1.32-.15:0
+  contact.hit15.value=j>0?(root.guard>.5?.11:.31)*Math.exp(-15*j):0
+  contact.fade15.value=clip==='Death'?T.MathUtils.smoothstep(u,.18,.93):0
+  if(hit&&!emit){
+   const counts=tracks.map(x=>x.geometry.index.count),total=counts.reduce((a,b)=>a+b)
+   const points=Array.from({length:300},(_,i)=>{
+    let j=Math.floor(i*total/300),k=0
+    while(j>=counts[k])j-=counts[k++]
+    const first=clips.idle[0]
+    let index=tracks[k].geometry.index.getX(j)*3
+    for(let i=0;i<k;i++)index+=tracks[i].pos.array.length
+    return new T.Vector3(...[0,1,2].map(d=>first[d]+first[6][index+d]*first[d+3]))
+   })
+   emit=shards(root,points)
+  }
+  emit?.(contact.fade15.value,j>0&&j<.42?j/.42:0)
+  const fade=pose(t,u,clip,weight,tail)
   for(const {geometry} of tracks){
    geometry.computeVertexNormals()
    // Picking uses a cached sphere, invalid after a long entry flight.
@@ -141,11 +251,32 @@ export function animatedActor(data){
   }
   return fade
  }
+ // Current posed minimum after banking. Exclude particles, tags and shield.
+ root.clearRoad=(margin=.025)=>{
+  root.updateMatrix()
+  const m=root.matrix.elements
+  let floor=Infinity
+  for(const {pos} of tracks){
+   const a=pos.array
+   for(let i=0;i<a.length;i+=3)floor=Math.min(floor,a[i]*m[1]+a[i+1]*m[5]+a[i+2]*m[9]+m[13])
+  }
+  if(floor<margin)root.position.y+=margin-floor
+ }
  root.dispose=()=>{
   for(const {geometry,material} of tracks){geometry.dispose();material.dispose()}
+  dragon?.dispose()
+  effect?.dispose()
+  emit?.dispose()
   shield.geometry.dispose();shield.material.dispose()
   root.tag?.dispose();root.removeFromParent()
  }
  root.guard=0;root.pose(0,null)
+ const bounds=new T.Box3()
+ for(const {geometry} of tracks){
+  geometry.computeBoundingBox()
+  bounds.union(geometry.boundingBox)
+  geometry.boundingBox=null
+ }
+ root.dimensions=bounds.getSize(new T.Vector3())
  return root
 }

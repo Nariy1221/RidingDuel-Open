@@ -1,3 +1,5 @@
+import {mapPass} from './visibility.js'
+import {focusMix,roadInstance} from '../effects/escort.js'
 import {accident} from '../effects/accident.js'
 import {fieldOutline} from './field-outline.js'
 import {drawRate,castFrame,castRelease} from './beats.mjs'
@@ -96,7 +98,7 @@ function warmTrack(trackObj){
  try{
   renderer.setScissor(0,0,1,1)
   renderer.setScissorTest(true)
-  renderer.render(scene,cam)
+  pass.draw(scene,cam)
   if(trackObj.skyScene)renderer.render(trackObj.skyScene,cam)
  }catch{}
  finally{
@@ -138,6 +140,7 @@ for(const b of [me,foe]){
  shadow.rotation.x=-Math.PI/2;shadow.position.y=.052;shadow.scale.set(.73,2.3,1);b.add(shadow);b.shadow=shadow
 }
 const {ride,showCards,cards,stats:formationStats}=formation(scene)
+const pass=mapPass(renderer,scene,()=>scenery?.root??batches)
 const crash=accident(scene,cam,[me,foe],cards)
 export {showCards}
 const outline=fieldOutline(renderer,cam,({p,i})=>i===-1?foe:cards.children.find(c=>c.userData.p===p&&c.userData.i===i))
@@ -208,6 +211,7 @@ for(const material of new Set(gateParts.map(o=>o.material))){
 }
 const step=(x,y,k)=>x+(y-x)*(1-Math.exp(-k))
 export function road(dt,state){
+ pass.stats.removed=0
  const {phase,drawTime,action,steer}=state
  const race=phase==='race',stand=phase==='ready',r=state.race
  // raceStep already advanced the bike on the frame that awards first turn.
@@ -234,6 +238,7 @@ export function road(dt,state){
   speed=state.motion?cruise:step(speed,cruise,dt*(state.stun>0?3:1.18))
   dist+=dt*(speed+prev)/7.2
  }
+ state.trackMeters=dist
  const boost=T.MathUtils.smoothstep(speed,175,220)
  const route=scenery?.route||activeTrack.route
  const visScale=scenery?1.85:1
@@ -252,19 +257,20 @@ export function road(dt,state){
   })
   for(const s of sections)s.updateMatrix()
   for(const {obj,parts} of batches){
-   parts.forEach(([s,m],i)=>obj.setMatrixAt(i,tmp.multiplyMatrices(s.matrix,m)))
+   parts.forEach(([s,m],i)=>obj.setMatrixAt(i,roadInstance(state,s,m,tmp)))
    obj.instanceMatrix.needsUpdate=true
   }
  }
  if(f){
   arch.visible=false
   crash.render(f)
+  cards.fallFrame(state,me,foe,t,dt)
   cam.updateProjectionMatrix()
   wind.clearRect(0,0,1600,900)
   meter.beforeDraw()
   try{
-   if(scenery){renderer.autoClear=false;renderer.clear();scenery.renderSky(renderer,cam);renderer.clearDepth()}
-   renderer.render(scene,cam);timing.submitted()
+   if(scenery){renderer.autoClear=false;renderer.clear();scenery.renderSky(pass.sky,cam);renderer.clearDepth()}
+   pass.draw(scene,cam);timing.submitted()
   }finally{renderer.autoClear=true;meter.afterDraw()}
   return Math.round(speed)
  }
@@ -278,7 +284,7 @@ export function road(dt,state){
  const formationMix=T.MathUtils.smoothstep(dist,gateMeters+4,gateMeters+120)
  const motion=state.motion
  const delta=motion?.gap??(r.meters-r.enemyMeters)
- state.duelMix=step(state.duelMix??0,state.focusDuel?1:0,dt*6)
+ state.duelMix=focusMix(state,dt)
  const tracking=state.seat!=null
  const freeGap=T.MathUtils.clamp(delta,-150,45)
  const follow=tracking?T.MathUtils.smoothstep(Math.abs(freeGap),4,13)*(1-state.duelMix):0
@@ -350,7 +356,8 @@ export function road(dt,state){
  })
  me.step(dt,speed/3.6,...hand(0),spin,control(0,motion?.own))
  foe.step(dt,(motion?.otherV??(race?r.enemySpeed:speed))/3.6,...hand(1),spin,control(1,motion?.other))
- ride(me,foe,t,state,dt)
+ crash.hurt(state.hits)
+ ride(me,foe,t,state,dt,{xAt:curve,yawAt,turn:T.MathUtils.clamp(la.leanBend/.0019,-1,1)})
  focus=step(focus,stand?0:1-formationMix,dt*4)
  const rear=tracking?Math.min(4,Math.max(0,rearGap)):0
  const bias=state.seat===1?-1:1
@@ -395,12 +402,12 @@ export function road(dt,state){
   if(scenery){
    renderer.autoClear=false
    renderer.clear()
-   scenery.renderSky(renderer,cam)
+   scenery.renderSky(pass.sky,cam)
    renderer.clearDepth()
-   renderer.render(scene,cam)
+   pass.draw(scene,cam)
    renderer.autoClear=true
   }else{
-   renderer.render(scene,cam)
+   pass.draw(scene,cam)
   }
   timing.submitted()
  }finally{meter.afterDraw()}

@@ -87,12 +87,12 @@ for(const sync of [false,true]){
   setTimeout:(fn,ms)=>timers.push({fn,ms}),announce:(c,n,l,start)=>labels.push(start),
   voice:key=>{if(key)clips.push(key)},codes:[42],say:noop,name:String,names:['A','B']}
  await harness(ctx)(old,g,1)
- assert.deepEqual(delays,[sync?3300:2010])
- assert.deepEqual(labels,[sync?1740:880])
+ assert.deepEqual(delays,[sync?2541:1548])
+ assert.deepEqual(labels,[sync?1340:678])
  assert.equal(ctx.s.cast,null)
  assert.equal(ctx.busy,false)
  if(sync){
-  assert.equal(timers[0].ms,1490)
+  assert.equal(timers[0].ms,1147)
   ctx.seq++
   timers[0].fn()
   assert.deepEqual(clips,[])
@@ -131,7 +131,7 @@ console.log('PASS material batch, prompt unlock and room reset')
    {kind:'chain',p:0,i:0,zone:16,code:11069680}],lines:{events:[null,'trigger','material'],field:[{0:'summon'},{}]}}
  let timer
  const ctx={s:{departures:new Map()},game:g,seq:1,seat:0,performance:{now:()=>0},
-  wait:async ms=>{if(ms===3300)timer()},setTimeout:fn=>{timer=fn},voice:k=>{if(k)clips.push(k)},
+  wait:async ms=>{if(ms===2541)timer()},setTimeout:fn=>{timer=fn},voice:k=>{if(k)clips.push(k)},
   codes:[60800381],names:['A','B'],say:noop,name:String,info:noop,tone:noop,trigger:noop,
   announce:noop,ensureModel:noop,loadCards:async()=>{},failed:e=>{throw e}}
  await harness(ctx)(old,g,1)

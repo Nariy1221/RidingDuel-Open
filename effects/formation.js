@@ -1,3 +1,9 @@
+import {lighting,basicFinish} from './environment.js'
+import {effectLayer} from './event-layer.js'
+import {departure,fragments} from './departure.js'
+import {meteorEchoes} from './meteor.js'
+import {combat} from './combat.js'
+import {accompany,riderDynamics} from './escort.js'
 import {castRelease} from '../racing/beats.mjs'
 import {equipTrap,shift,shatter} from './card-motion.js'
 import {poseTime} from './strike.js'
@@ -5,6 +11,10 @@ import {passage} from './passage.js'
 import {projection,ease} from './project.js'
 import {printMap} from './print-map.js'
 import * as T from 'three'
+import {tiers} from './tiers.js'
+import {placeField,watchField} from './field-actor.js'
+import {entryCamera} from './entry-camera.js'
+import {tempo,entrance} from '../racing/tempo.mjs'
 import {animatedActor} from './actor.js'
 import {redGate} from './red-gate.js'
 import {monster} from './monster.js'
@@ -56,6 +66,12 @@ function card(draw,texture){
 const MAX_OFF_FIELD=16
 const MAX_FACES=64
 export function formation(scene){
+ const lights=lighting(scene)
+ const gray=new T.Color(.36,.39,.45)
+ const layer=effectLayer(scene)
+ const echoes=meteorEchoes(scene)
+ const clash=combat(scene)
+ const followEntry=entryCamera(scene)
  const cards=new T.Group();scene.add(cards)
  const cache=new Map()
  const faces=new Map()
@@ -102,38 +118,62 @@ export function formation(scene){
  }
  function showCards(state,draw){
   if(state.phase==='ready'){
+   echoes(cards,state,0)
    for(const e of events){e.portal?.dispose();e.fx?.dispose();e.breakup?.dispose();if(e.type==='exit')scene.remove(e.o)}
    events=[]
   }
   const cast=state.cast,previous=new Set(cards.children)
   function add(o,p,i,id,type,delay,len,def=false){
-   const sync=!!cast?.sync&&cast.p===p&&cast.i===i
+   if(type==='in'&&o?.fixed){
+    events.push({o,p,i,id,type:'descend',age:-delay,len:2})
+    return
+   }
+   const arrival=type==='in'?state.arrivals?.get(p*10+i):null
+   const sync=arrival?.sync??(!!cast?.sync&&cast.p===p&&cast.i===i)
    const rise=type==='in'&&sync&&o?.actor?.red
-   const portal=type==='in'&&i<5?(rise?redGate(scene):passage(scene,id,sync,def,state.syncCounts)):null
-   const start=rise?1.39:sync?1.74:.88
-   if(portal&&o.actor)len=start+(o.actor.clips.enter.length+16)/30
+   const portal=type==='in'&&i<5?(rise?redGate(scene):passage(scene,id,sync,def,arrival?.counts??state.syncCounts,state.tempo)):null
+   const plan=arrival?.plan??entrance(state.tempo,sync,rise)
+   const rate=portal?plan.rate:1,start=plan.start
+   if(portal)len=(sync?3.26:len)*rate
+   if(type==='exit'&&i<5)len*=tempo(state.tempo).release
+   const meta=o.actor?.entry
+   const tailScale=state.tempo==='full'?1.24:state.tempo==='fast'?.73:1
+   const tail=!meta?16/30:rise?meta.tail*tailScale:Math.max(.62,meta.tail*tailScale,Math.min(1.6,meta.floor*.19))
+   if(portal&&o.actor){
+    len=start+o.actor.clips.enter.length/30+tail+(def?(state.tempo==='full'?.67:state.tempo==='fast'?.34:.53):0)
+    state.entryEnds??=new Map()
+    state.entryEnds.set(p*10+i,performance.now()+(delay+len)*1000)
+   }
    const fx=type==='exit'||sync&&i<5?null:projection(scene,draw,id,i>=5&&id===8,false,def,type==='exit')
-   const source=sync&&portal?events.find(e=>e.p===p&&e.type==='exit'&&e.id!==0)?.o.position.clone():null
-   events.push({o,p,i,id,type,age:-delay,len,portal,sync,fx,source,start,rise,started:sync?performance.now()+delay*1000:null})
+   const source=sync&&portal?events.filter(e=>e.p===p&&e.type==='exit'&&e.o.userData.absorb).map(e=>e.o.position.clone()):null
+   events.push({o,p,i,id,type,age:-delay,len,portal,sync,fx,source,start,rate,rise,tail,after:plan.after,started:portal?performance.now()+delay*1000:null})
   }
   for(const o of previous){
    const {p,i,id}=o.userData
-   if(o.actor&&state.fields[p][i]!==id){
+   if(state.fields[p][i]!==id||state.departures.has(10*p+i)){
     // A material, tribute or chain may remove the card while its pose is still playing.
     events=events.filter(e=>{
      if(e.o!==o||e.type==='exit')return true
-     e.portal?.dispose();e.fx?.dispose()
+     e.portal?.dispose();e.fx?.dispose();e.breakup?.dispose()
      return false
     })
     o.visible=true
    }
-   if(state.phase!=='ready'&&state.fields[p][i]!==id){
+   if(state.phase!=='ready'&&(state.fields[p][i]!==id||state.departures.has(10*p+i))){
     const reason=state.departures.get(10*p+i)
+    for(const cue of state.cues??[])if(cue.key===10*p+i&&!cue.last){
+     cue.last=o.position.clone();cue.last.y+=i<5?o.height*o.scale.y*.49:.7
+    }
     if(state.models&&i<5&&id===5&&state.fields[p][i]!=null)continue
     if(reason==='resolved')continue
+    if(reason==='control')continue
     const absorb=reason==='material'
-    add(o,p,i,id,'exit',0,absorb?.68:i<5?.91:1.18)
-    if(!absorb)events.at(-1).breakup=shatter(scene,texture(i<5?id:(o.face??-1),draw),i<5)
+    add(o,p,i,id,'exit',0,absorb?.68:i<5&&reason==='destroy'&&o.actor?(o.guard?1.46:1.62):i<5?.91:1.18)
+    const exit=events.at(-1)
+    exit.reason=reason
+    if(i<5&&['tribute','grave'].includes(reason))exit.breakup=departure(scene,o,reason==='grave',state.tempo==='fast')
+    else if(i<5&&!o.actor&&reason==='destroy')exit.breakup=fragments(scene,o,state.tempo==='fast')
+    else if(i>=5)exit.breakup=shatter(scene,texture(o.face??-1,draw),false)
     events.at(-1).onBreak=reason==='destroy'?state.onBreak:null
     o.userData.absorb=absorb
     if(i<5)scene.add(o)
@@ -146,7 +186,8 @@ export function formation(scene){
    const data=i<5&&id!==5?state.actors?.[id]:null
    const key=p+'-'+i+'-'+id+(data?'-actor':''),def=state.def[p].has(i)
    if(!cache.has(key)){
-    const obj=data?animatedActor(data):i<5?monster(state.models?.[id]??id):card(draw,texture)
+    const obj=data?animatedActor(data,lights.env):i<5?monster(state.models?.[id]??id,lights.env):card(draw,texture)
+    if(!data&&i<5&&id!==5)basicFinish(obj.children[0],lights.env)
     if(i<5){obj.tag=label();obj.add(obj.tag)}
     else if(!state.models)obj.children[0].material.color.setHex(p?0xffbb8a:0x8eefff)
     cache.set(key,obj)
@@ -154,27 +195,40 @@ export function formation(scene){
     const hit=cache.get(key);cache.delete(key);cache.set(key,hit)
    }
    const o=cache.get(key)
+   // A new instance of the same card can take its old slot during a chain.
+   // Retire any previous departure before reusing its cached geometry.
+   events=events.filter(e=>{
+    if(e.type!=='exit'||e.o!==o)return true
+    e.breakup?.dispose();scene.remove(o);previous.delete(o)
+    return false
+   })
    if(i<5&&previous.has(o)&&def!==o.userData.def){
     events.push({type:'shift',o,p,i,id,age:0,len:1,fx:shift(scene,o,texture(id,draw),def)})
+   }
+   const source=state.transfers?.get(10*p+i)
+   if(source!=null){
+    const old=[...previous].find(x=>10*x.userData.p+x.userData.i===source)
+    if(old)o.transfer={origin:old.position.clone(),age:0}
    }
    o.userData={p,i,id,def}
    if(i<5){
     o.status(p,def)
-    if(!previous.has(o)){o.anchor=null;o.currentSpan=null;o.children[2].scale.setScalar(1)}
+    if(o.actor)for(const m of o.children[0].children)if(m.material.uniforms?.cut)m.material.uniforms.cut.value=0
+    if(!previous.has(o)){if(source==null)o.transfer=null;o.fieldStart=null;o.anchor=null;o.currentSpan=null;o.children[2].scale.setScalar(1)}
     o.tag.update(id,p,def,state.values?.[p][i]??(def?deck[id][2]:attackAt(state,p,i)),state.levels?.[p][i])
    }
    cards.add(o)
-   if(!previous.has(o)&&cast&&!cast.spell&&!(i>=5&&state.revealed?.[p]?.[i]!=null)){
-    const primary=i===cast.i&&p===cast.p
+   if(source==null&&!previous.has(o)&&cast&&!cast.spell&&!(i>=5&&state.revealed?.[p]?.[i]!=null)){
+    const primary=state.arrivals?.has(p*10+i)||i===cast.i&&p===cast.p
     add(o,p,i,id,'in',primary||i>=5?0:.27,i<5?(cast.sync?3.26:primary?2.02:1.75):1.1,def)
    }
   }))
+  packed=tiers(cards,state)
+  state.tierHeight=packed.topY
+  state.transfers?.clear()
   pruneCache(state.phase==='ready'?0:MAX_OFF_FIELD)
  }
- // Keep bulky monsters out of the narrow gap between bikes.
- const stations=[[3.65,1.78,-1.5],[.96,4.85,-.36],[-1.24,3.15,-7.9],[-1.49,2.08,-1.1],[1.14,1.96,2.97]]
- const escorts=[[3.15,4.16,-.5],[3.23,.97,-4.55],[-1.12,2.36,-8.85],[-1.6,1.88,-1.23],[1.14,1.96,2.97]]
- const isDragon=(id,s)=>id===3||id===4||s.actors?.[id]?.span>=6
+ const isDragon=(id,s)=>!s.actors?.[id]?.fixed&&(id===3||id===4||s.actors?.[id]?.span>=6)
  function rack(me,foe,s,p,i){
   const sign=(p^(s.seat||0))?1:-1
   const b=p?foe:me,other=p?me:foe
@@ -187,9 +241,27 @@ export function formation(scene){
   const rear=Math.max(b.position.z,other.position.z)
   return _rackOut.set(s.mid+sign*(1.11+1.2*j),.42,rear+4.09-.28*Math.abs(j-2)+.10*(b.position.z-rear))
  }
- function ride(me,foe,t,s,dt){
-  const teams=s.fields.map(row=>row.slice(0,5).map((id,i)=>({id,i})).filter(c=>c.id!=null)
+ let packed={goals:new Map()},watch=null
+ const beforeField=scene.onBeforeRender
+ scene.onBeforeRender=function(renderer,world,cam,...args){
+  beforeField?.call(this,renderer,world,cam,...args)
+  if(watch&&cam.isPerspectiveCamera)watchField(cam,watch.o,watch.player)
+ }
+ function ride(me,foe,t,s,dt,road={xAt:()=>0,yawAt:()=>0,turn:0}){
+  watch=null
+  const dynamics=[riderDynamics(me,s.motion,0,dt),riderDynamics(foe,s.motion,1,dt)]
+  const teams=s.fields.map(row=>row.slice(0,5).map((id,i)=>({id,i})).filter(c=>c.id!=null&&!s.actors?.[c.id]?.fixed)
    .sort((a,b)=>deck[b.id][1]-deck[a.id][1]||a.i-b.i))
+  let high=false
+  for(const team of teams){
+   const flyers=team.filter(c=>isDragon(c.id,s)||s.actors?.[c.id]?.lift>.5).sort((a,b)=>a.i-b.i)
+   high||=flyers.length>1
+   const low=team.filter(c=>!flyers.includes(c))
+   const roles=[2,3,4,0,1].filter(n=>n>=Math.min(2,flyers.length))
+   for(const [i,c] of flyers.entries())c.role=i
+   for(const [i,c] of low.entries())c.role=roles[i]
+  }
+  s.tierHeight=Math.max(packed.topY,high&&!s.wiiRoof?20:0)
   const spread=teams.some(team=>team.length>=2)
   const loaded=Math.max(...s.fields.map(row=>row.slice(5).filter(id=>id!=null).length))
   const aces=teams.map(team=>team.some(c=>isDragon(c.id,s)))
@@ -213,15 +285,28 @@ export function formation(scene){
     const guard=def?blend:1-blend
     o.guard=guard
     if(changing)o.status(p,def,guard)
-    o.tag.visible=!moving&&!changing&&s.flip?.p!==p;o.fade(1);o.children[1].visible=true;o.children[2].visible=guard>0
+    o.tag.visible=!moving&&!changing&&s.flip?.p!==p;o.fade(1);o.children[1].visible=true;o.children[2].visible=false
    }
-   const active=s.action===10*p+i
+   if(o.fixed){
+    const dist=s.trackMeters??s.motion?.meters??0
+    o.fieldStart??=dist
+    placeField(o,me.position,dist-o.fieldStart,p)
+    o.pose(t,null);o.tag.visible=false
+    o.followX=o.position.x-b.position.x;o.followZ=o.position.z-b.position.z
+    if(s.watchField){
+     const player=me.position.clone()
+     player.y+=1.55
+     watch={o,player}
+    }
+    continue
+   }
+   const active=s.action===10*p+i||s.action>=0&&s.target===10*p+i&&s.strike?.exchange?.pair
    const k=active?poseTime(s.strike,s.attackTime):0
    if(i<5){
     const density=spread?1:1.42
     const rank=teams[p].findIndex(c=>c.i===i)
     const ace=isDragon(id,s)&&rank===0
-    const [lateral,base,forward]=(aces[p]?escorts:stations)[rank]
+    const forward=o.anchor?.z??-1.5
     const power=spanFor(attackAt(s,p,i))
     // Give the lead dragon a taller flight path and keep attack buffs visible.
     const heroScale=(count<=1?2.07:1.91)*(id===4?.90:1)
@@ -231,26 +316,30 @@ export function formation(scene){
     let scale=o.currentSpan/o.span*(1-roof*.35)
     if(roof>0&&o.height>0)scale=Math.min(scale,(s.wiiHeight-1.28)/o.height)
     const dragon=active&&s.strike.dragon
-    const jump=Math.sin(k*Math.PI)
+    const jump=o.actor?.code===24696097?0:Math.sin(k*Math.PI)
     const opponent=p?me:foe
     const sign=(p^(s.seat||0))?1:-1
-    const lane=b.position.x+sign*(spread||ace?lateral:2.35)
-    const wantedX=ace?T.MathUtils.lerp(mid+sign*(spread?6.26:6.14),b.position.x+sign*2.9,s.seat==null?0:T.MathUtils.smoothstep(Math.abs(foe.position.z),4,12)):T.MathUtils.clamp(lane,-7.5,7.5)
-    const wantedY=o.actor?Math.max(.52+o.actor.lift,spread?base*.72:0):ace?(spread?base:2.84)-.2*o.guard:spread?base-.17*o.guard:1.45-.38*o.guard
-    const wantedZ=o.actor?Math.min(forward,-1.6)-Math.min(3.6,target*.4):spread?forward:-.48
-    const anchor=o.anchor??=new T.Vector3(wantedX,wantedY,wantedZ)
-    anchor.x=T.MathUtils.damp(anchor.x,wantedX,6,dt)
-    anchor.y=T.MathUtils.damp(anchor.y,wantedY,6,dt)
-    anchor.z=T.MathUtils.damp(anchor.z,wantedZ,6,dt)
-    o.position.set(anchor.x,anchor.y+h+jump*.26,b.position.z+anchor.z+Math.tanh((opponent.position.z-b.position.z)*.55)*jump*(dragon?.45:1.2))
+    const air=isDragon(id,s)||!!o.actor?.lift&&o.actor.lift>.5
+    const role=teams[p][rank]?.role??0
+    o.escortRole=role
+    const anchor=accompany(o,b,dynamics[p],role,sign,target,o.actor?.lift??0,air,t,dt,packed.goals.get(o),road)
+    o.position.set(anchor.x,Math.max(.025,anchor.y+h+jump*.26),b.position.z+anchor.z+Math.tanh((opponent.position.z-b.position.z)*.55)*jump*(dragon?.45:1.2))
+    if(o.transfer){
+     const u=Math.min(1,(o.transfer.age+=dt)/.82)
+     o.position.lerp(o.transfer.origin,1-ease(u))
+     const arc=Math.sin(Math.PI*u)
+     o.position.y+=arc*(p?2.7:1.15)
+     o.position.z+=arc*(p?1.65:-1.65)
+     if(u===1)o.transfer=null
+    }
     o.followX=o.position.x-b.position.x;o.followZ=o.position.z-b.position.z
     const near=Math.min(Math.hypot(opponent.position.x-o.position.x,opponent.position.z-o.position.z),Math.hypot(o.followX,o.followZ))
-    if(!spread||rank===0)o.position.y+=2*(1-T.MathUtils.smoothstep(near,1.3,2.3))
+    o.position.y+=1.7*(1-T.MathUtils.smoothstep(near,1.3,2.3))
     if(roof>0){
      o.position.x=T.MathUtils.lerp(o.position.x,T.MathUtils.clamp(o.position.x,-5.35,5.35),roof)
      o.position.y=Math.min(o.position.y,Math.max(.85,s.wiiHeight-.43-o.height*scale))
     }
-    o.rotation.set(0,Math.PI,b.rotation.z*.28)
+
     if(dragon){
      const tuck=ease(k/.19)*(1-ease((k-s.strike.key+.09)/.1))
      o.position.y-=tuck*Math.max(0,o.height*scale*.6-1)
@@ -260,8 +349,9 @@ export function formation(scene){
     if(o.actor){
      const entering=events.find(e=>e.o===o&&e.type==='in')
      if(entering&&active)entering.cancelled=true
-     if(!entering||active)o.pose(t+i*.63,active?k:null)
-     o.children[2].visible=o.guard>0&&s.strike?.blocked&&s.target===10*p+i&&Math.abs(s.attackTime-s.strike.impact)<.36
+     o.entering=!!entering&&!active
+     if(!entering&&(!active||s.strike?.echo!=null))o.pose(t+i*.63,null)
+     if(!air&&!active&&!entering)o.clearRoad()
      o.children[2].material.opacity=.24
     }else if(!events.some(e=>e.o===o&&e.type==='in'))o.pose(t+i*.63,active?k:null)
    }else{
@@ -297,30 +387,47 @@ export function formation(scene){
     }
    }
   }
-  // Aim after both formations have moved. Unwrap through +/- pi during passes.
-  if(s.action>=0&&s.strike){
-   const find=slot=>cards.children.find(o=>10*o.userData.p+o.userData.i===slot)
-   const from=find(s.action),d=s.strike
-   if(from){
-    const target=find(s.target)??(s.action<10?foe:me)
-    const dx=target.position.x-from.position.x,dz=target.position.z-from.position.z
-    if(!d.hit&&(dx*dx+dz*dz)>.001){
-     const a=Math.atan2(-dx,-dz)
-     const prev=d.turn??a
-     d.turn=prev+Math.atan2(Math.sin(a-prev),Math.cos(a-prev))
-    }
-    const weight=ease(s.attackTime/(d.launch*.78))*(1-ease((s.attackTime-d.impact)/.64))
-    from.rotation.y+=(d.turn??0)*weight
+  for(const o of cards.children){
+   const key=o.userData.p*10+o.userData.i
+   if(o.userData.i>=5)continue
+   const cue=s.cues?.findLast(c=>c.key===key&&['no','brake','rayStop','lock','unlock'].includes(c.kind))
+   const u=cue?cue.age/cue.len:0
+   const S=(a,b,x)=>T.MathUtils.smoothstep(x,a,b)
+   if(cue?.kind==='brake'){
+    const dst=cards.children.find(x=>x.userData.p*10+x.userData.i===cue.target)
+    const goal=dst?.position??(key<10?foe:me).position
+    const age=u*2.89,f=S(.22,1.29,age)*(1-S(1.4,2.89,age)),back=Math.sin(Math.PI*S(1.32,2.89,age))
+    const dir=goal.clone().sub(o.position);dir.y=0
+    const reach=Math.min(5.34,dir.length()*.636)
+    dir.normalize()
+    const turn=Math.atan2(dir.x,dir.z)-o.rotation.y
+    o.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*f-1.5*back
+    o.position.addScaledVector(dir,reach*f)
+    o.position.z-=.13*f+1.13*back
+    o.position.y+=.62*f+.26*back
+    o.rotation.z+=.29*f-.68*back
+    if(o.actor&&f>0)o.pose(t,.74*(o.actor.code===60800381?.58:.56)*f,'Attack')
+   }
+   const dim=cue?.kind==='unlock'?.86*(1-S(0,.49,u)):cue?.kind==='lock'?.86*S(0,.4,u):
+    s.disabled?.has(key)?.86:cue?.kind==='no'?.86*S(0,.19,u)*(1-S(.4,.73,u)):0
+   for(const mesh of o.children[0].children){
+    const m=mesh.material
+    if(m?.uniforms?.silence)m.uniforms.silence.value=dim
+    else if(dim&&m?.color)m.color.lerp(gray,dim)
    }
   }
+  clash(cards,s,me,foe,t)
+  echoes(cards,s,t,me,foe)
   for(const e of events){
    const {p,i,id,o,type,len}=e,b=p?foe:me
    // Match the wall clock used by presentation even if the riding timestep is clamped.
    e.age=e.started!=null?Math.max(e.age,(performance.now()-e.started)/1000):e.age+dt
    const a=e.age
-   if(e.breakup&&e.onBreak&&e.age>=len*.4){e.onBreak();e.onBreak=null}
+   if(e.onBreak&&e.age>=len*.4){e.onBreak();e.onBreak=null}
    if(e.cancelled){
     e.age=len
+   }else if(type==='descend'){
+    o.position.y+=120*(1-ease(Math.max(0,a)/2))
    }else if(type==='shift'){
     const k=Math.min(1,a/len)
     const guard=e.fx.run(k)
@@ -333,31 +440,71 @@ export function formation(scene){
    }else if(type==='exit'){
     const k=Math.min(1,a/len),absorb=o.userData.absorb
     o.tag.visible=false
-    o.position.x=b.position.x+o.followX
-    o.position.z=b.position.z+o.followZ
-    o.pose(t,absorb?null:k,absorb?null:'Death')
-    o.fade(1-ease((k-.44)/.56),k*.88)
+    if(o.fixed)placeField(o,me.position,(s.trackMeters??s.motion?.meters??0)-o.fieldStart,p)
+    else{
+     o.position.x=b.position.x+o.followX
+     o.position.z=b.position.z+o.followZ
+    }
+    const dissolve=e.reason==='destroy'&&o.actor&&!o.fixed
+    if(dissolve){
+     // One hit clock through dissolution, including when the engine removes
+     // the target on the contact frame.
+     o.pose(t,k,'Death')
+    }else if(e.reason==='destroy')o.pose(t,k,'Death')
+    if(e.reason==='return'){
+     o.position.lerp(b.position,ease(k))
+     o.position.y+=Math.sin(Math.PI*k)*1.5
+     o.scale.multiplyScalar(Math.exp(-dt*3))
+    }
+    if(e.reason==='banish'){
+     o.rotation.y+=dt*8
+     o.scale.x*=Math.exp(-dt*4);o.scale.z*=Math.exp(-dt*4)
+    }
+    if(e.reason==='stopSync'||e.reason==='stopSummon'){
+     o.position.y+=dt*.36
+     for(const mesh of o.children[0].children)if(mesh.material.uniforms?.cut)mesh.material.uniforms.cut.value=ease((k-.12)/.72)
+    }
+    if(dissolve)o.fade(1)
+    else o.fade(1-ease((k-.44)/.56),k*.88)
     if(absorb){o.position.y+=dt*1.5;o.scale.multiplyScalar(Math.exp(-dt*4))}
-    e.breakup?.run(o.position,k,p?1.24:1)
+    e.breakup?.run(o.position,k,p?1.24:1,t)
    }else{
+    const gateAge=o.actor&&a>=e.start?e.start/e.rate+(a-e.start)/(e.after??e.rate):a/e.rate
     const origin=releasePoint(b,p,s)
-    const air=Math.max(0,Math.min(1,(a-castRelease)/.37))
-    const u=Math.max(0,Math.min(1,(a-.88)/Math.max(.2,(o?.actor?2.02:len)-.88)))
+    const air=Math.max(0,Math.min(1,(gateAge-castRelease)/.37))
+    const u=Math.max(0,Math.min(1,(gateAge-.88)/Math.max(.2,(o?.actor?2.02:len/e.rate)-.88)))
     e.fx?.run(o.position,u,origin,air)
     if(o&&i>=5){o.visible=air>=1;e.fx.finish(air,p)}
     if(o?.actor){
-     const elapsed=a-e.start
+     const elapsed=a-e.start,slotHeight=o.position.y
+     const meta=o.actor.entry,body=o.actor.clips.enter.length/30
+     const raw=meta&&!e.rise,heading=o.actor.code===24696097?Math.atan2(38.02,202.29):0
+     const entryY=raw?Math.max(slotHeight,meta.floor*(o.scale.y/(meta.span||o.scale.y)),.09-o.actor.low*o.scale.y):slotHeight
+     if(raw&&s.followEntry)e.base={x:o.position.x,y:entryY,z:o.position.z,home:slotHeight,heading}
+     const anchor=raw?new T.Vector3(...meta.aim).multiplyScalar(o.scale.x/(meta.span||o.scale.x)).applyAxisAngle(new T.Vector3(0,1,0),heading).add(new T.Vector3(o.position.x,entryY,o.position.z)):null
      o.visible=elapsed>=0
      o.tag.visible=elapsed>.54
      if(elapsed>=0){
-      const blend=o.pose(t+i*.63,elapsed,'Summon')
-      o.position.y+=(1-blend)*Math.max(0,.07-o.actor.low*o.scale.x-o.position.y)
-      o.fade(ease(elapsed/.17),.68*(1-ease(elapsed/.48)))
+      if(o.userData.def)o.guard=T.MathUtils.smoothstep(elapsed,body+e.tail,len-e.start)
+      const mix=o.pose(t+i*.63,elapsed,'Summon',1,e.tail)
+      if(raw){
+       const phase=Math.min(1,elapsed*30/(o.actor.clips.enter.length-1))
+       // Undo the old baked turn at the end of the flight. Turn only during the idle blend.
+       const yaw=Math.PI+heading*(T.MathUtils.smoothstep(phase,.8,1)-mix)
+       o.rotation.set(o.rotation.x*mix,T.MathUtils.lerp(Math.PI,o.rotation.y,mix)+yaw-Math.PI,o.rotation.z*mix,'YXZ')
+       o.position.y=T.MathUtils.lerp(entryY,slotHeight,mix)
+      }
+      o.clearRoad(.07)
+      if(!meta)o.fade(ease(elapsed/.17),.68*(1-ease(elapsed/.48)))
      }
-     if(a<=(e.sync?3.26:2.02))e.portal.run(o,a,e.source)
-     if(!e.sync&&!e.sounded&&a>=.64){e.sounded=true;s.onRing?.(p,i)}
+     if(!e.closed){
+      const end=e.sync?3.26:2.02
+      e.portal.run(o,Math.min(gateAge,end),e.source,slotHeight,anchor)
+      if(gateAge>=end){e.portal.dispose();e.portal=null;e.closed=true}
+     }
+     if(!e.sync&&!e.sounded&&gateAge>=.64){e.sounded=true;s.onRing?.(p,i)}
     }else if(o&&i<5){
-     const start=e.sync?1.74:.88
+     const start=e.start
      const v=T.MathUtils.clamp((a-start)/(len-start),0,1)
      o.visible=v>0;o.tag.visible=v>.88
      if(v>0){
@@ -365,8 +512,8 @@ export function formation(scene){
       o.fade(ease(v*6),.98*(1-ease(v*2.4)))
       
      }
-     e.portal.run(o,a,e.source)
-     if(!e.sync&&!e.sounded&&a>=.64){e.sounded=true;s.onRing?.(p,i)}
+     e.portal.run(o,gateAge,e.source)
+     if(!e.sync&&!e.sounded&&gateAge>=.64){e.sounded=true;s.onRing?.(p,i)}
     }
    }
    if(a>=len){
@@ -374,6 +521,9 @@ export function formation(scene){
     if(type==='exit'&&i<5)scene.remove(o)
    }
   }
+  lights.update(cards,s,t,me,foe,road)
+  layer(s,cards,me,foe,dt)
+  followEntry(events,s,dt)
   const hadFinished=events.some(e=>e.age>=e.len)
   if(hadFinished){
    events=events.filter(e=>e.age<e.len)
@@ -390,6 +540,12 @@ export function formation(scene){
    activeEvents:events.length,
    disposedObjects
   }
+ }
+ cards.fallFrame=(s,me,foe,t,dt)=>{
+  clash(cards,{action:-1},me,foe,t)
+  lights.update(cards,s,t,me,foe)
+  layer(s,cards,me,foe,dt)
+  followEntry([],s,dt)
  }
  return {cards,showCards,ride,stats}
 }

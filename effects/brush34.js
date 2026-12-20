@@ -7,7 +7,7 @@ export function brush(scene){
  const root=new T.Mesh(geom,new T.ShaderMaterial({side:T.DoubleSide,forceSinglePass:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
  vertexShader:'attribute vec4 tintFx; varying vec4 fx;void main(){fx=tintFx;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:'varying vec4 fx;void main(){gl_FragColor=fx;}'}))
- root.frustumCulled=false;root.renderOrder=6;scene.add(root)
+ root.name="effect-chain";root.frustumCulled=false;root.renderOrder=6;scene.add(root)
  let count=0,eye,right,up
  function tri(x,y,z,c,a,b=a,d=a){
   if(count>=max-3||Math.max(a,b,d)<.001)return

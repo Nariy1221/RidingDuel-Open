@@ -20,7 +20,7 @@ function socket(o,id,k){
 }
 export function paintStrike(g,cam,s,cards,me,foe){
  const d=s.strike,t=s.attackTime
- if(!d||t>d.impact+.87)return
+ if(!d||d.actorStrike||t>d.impact+.87)return
  const {dragon,id,impact,blocked,launch}=d
  const find=n=>cards.children.find(c=>10*c.userData.p+c.userData.i===n)
  const actor=find(s.action),victim=find(s.target)

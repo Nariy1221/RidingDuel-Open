@@ -95,7 +95,7 @@ const shadow=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
 }))
 shadow.visible=false;shadow.rotation.x=-pi/2;scene.add(shadow)
 function begin(f,b){
- side=f.owner? -1:1
+ side=f.side===1||f.side===-1?f.side:f.owner?-1:1
  if(f.widthAt||f.contactLayer)f.entryX=f.x/scaleAt(0)
  first=clamp(f.entryX??f.x,-3.5,3.5)
  // Keep the original shoulder allowance outside the local riding lane.
@@ -124,20 +124,27 @@ function begin(f,b){
 
  b.userData.rotationDistance=0
 }
+function burst(b,dt,ray,star){
+ if(!(dt>=0&&dt<.41))return
+ const p=b.position.clone();p.y=1.15;p.z+=.45
+ const f=S(0,.41,dt)
+ star(p,.93*(1-f),0xffdc7b,1-f)
+ for(let j=0;j<39;j++){
+  const v=V(Math.cos(j*2.4),Math.sin(j*2.4),hash(j)-.3).multiplyScalar(.73+hash(j+2)*2.3)
+  ray(p.clone().addScaledVector(v,f*.5),p.clone().addScaledVector(v,f+.17),.025,0xffab39,1-f,0)
+ }
+}
+let flashing=false
+function hurt(hits){
+ const next=hits?.some(h=>h&&h.age<.41)
+ if(next||flashing)paint(cam,({ray,star})=>bikes.forEach((b,i)=>burst(b,hits?.[i]?.age,ray,star)))
+ flashing=!!next
+}
 function particles(b,a){
  const enabled=true,post=a-impact,slip=a-scrape
  const normal=time-hit
  paint(cam,({ray,star,draw})=>{
-  for(const dt of [normal,a]){
-   if(dt<0||dt>.5)continue
-   const p=b.position.clone();p.y=1.15;p.z+=.45
-   const f=S(0,.41,dt)
-   star(p,.93*(1-f),0xffdc7b,1-f)
-   for(let j=0;j<39;j++){
-    const v=V(Math.cos(j*2.4),Math.sin(j*2.4),hash(j)-.3).multiplyScalar(.73+hash(j+2)*2.3)
-    ray(p.clone().addScaledVector(v,f*.5),p.clone().addScaledVector(v,f+.17),.025,0xffab39,1-f,0)
-   }
-  }
+  for(const dt of [normal,a])burst(b,dt,ray,star)
   if(!enabled)return
   function spray(p,age,count,crash){
    for(let i=0;i<count;i++){
@@ -176,6 +183,11 @@ function render(f){
  const a=time,post=a-impact,v='rear'
  cam.fov=53
  pose(b,time)
+ const correction=side*Math.max(0,side*tip.x-edge)
+ if(correction&&a>=scrape){
+  b.position.x-=correction;lowest.x-=correction;front.x-=correction
+  bounds.min.x-=correction;bounds.max.x-=correction
+ }
  shadow.position.copy(bounds.getCenter(V()));shadow.position.y=.073
  shadow.scale.set((bounds.max.x-bounds.min.x)*1.55,(bounds.max.z-bounds.min.z)*1.55,1)
  const upright=f.contactLayer?.38:0
@@ -197,5 +209,5 @@ function clear(){
  for(const o of smoke)o.visible=false
  for(const b of bikes){b.visible=true;b.shadow.visible=true;b.rotation.order='XYZ';b.position.y=0}
 }
-return {render(f){shadow.visible=true;render(f)},clear,travel,speed:a=>a>=impact?4.8*(1-clamp((a-impact)/settle,0,1)):v0-drag*Math.max(0,a-fall)}
+return {hurt,render(f){shadow.visible=true;render(f)},clear,travel,speed:a=>a>=impact?4.8*(1-clamp((a-impact)/settle,0,1)):v0-drag*Math.max(0,a-fall)}
 }

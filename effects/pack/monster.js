@@ -1,5 +1,6 @@
 import * as T from 'three'
 import db from './monsters.json'
+import {surface} from '../surface.js'
 const SHARED_OCTA=new T.OctahedronGeometry()
 const SHARED_HALO=new T.RingGeometry(.91,.97,48)
 const SHARED_SHIELD=new T.IcosahedronGeometry(1.28,1)
@@ -7,7 +8,33 @@ const GLOW_COL=new T.Color(0xb9faff)
 const GUARD_COL=new T.Color(0x67bcff)
 const GUARD_EMISSIVE=new T.Color(0x144bff)
 const pendingLoads=new Map()
-export async function loadModel(n){
+// Optional high-resolution skin. Keep the verified model's original motions.
+async function finishFor(data,code){
+ const r=await fetch('/finishes/'+code+'.json',{signal:AbortSignal.timeout(4000)})
+ if(!r.ok)throw Error('skin unavailable')
+ const skin=await r.json(),bones=data.Wait[0].length
+ const valid=n=>Number.isFinite(n)&&Math.abs(n)<1e6
+ const images=new Map()
+ if(skin.version!==1||skin.parts?.length!==data.parts.length)throw Error('skin mismatch')
+ for(const [i,[key,x,uv,tr,weights,ao,zone]] of skin.parts.entries()){
+  const count=weights.length
+  if(!count||count>65535||key!==data.parts[i][0]||x.length!==3*count||uv.length!==2*count||
+   ao.length!==count||zone.length!==count||![x,uv,ao,zone].every(a=>a.every(valid))||
+   !tr.length||tr.length%3||!tr.every(v=>Number.isInteger(v)&&v>=0&&v<count)||
+   !weights.every(w=>w.length&&w.length%2===0&&w.every((v,j)=>j%2?valid(v):Number.isInteger(v)&&v>=0&&v<bones)))
+   throw Error('invalid skin geometry')
+  const url=skin.tex[key]
+  if(typeof url!=='string'||!/^data:image\/(png|webp);base64,/.test(url))throw Error('invalid skin texture')
+  if(!images.has(url)){
+   const image=new Image()
+   image.src=url
+   images.set(url,image)
+  }
+ }
+ await Promise.all([...images.values()].map(image=>image.decode()))
+ return {...data,parts:skin.parts,tex:skin.tex,finishCode:code}
+}
+export async function loadModel(n,finishCode){
  const id=n+10
  if(db[id])return id
  if(!pendingLoads.has(id)){
@@ -15,9 +42,12 @@ export async function loadModel(n){
    try{
     const r=await fetch('/assets/m'+String(n).padStart(2,'0')+'.json',{signal:AbortSignal.timeout(4000)})
     if(!r.ok)throw Error('Model '+n)
-    const data=await r.json()
+    let data=await r.json()
     if(!data?.parts?.length||!data.tex||!data.center||!data.size||
        !['Wait','Attack','Summon','Death'].every(key=>data[key]?.length))throw Error('模型数据不完整 '+n)
+    if(finishCode)try{data=await finishFor(data,finishCode)}catch(error){
+     console.warn('专属材质不可用，保留原模型',finishCode,error)
+    }
     for(const url of Object.values(data.tex))textured(url)
     db[id]=data
     return id
@@ -86,7 +116,8 @@ function idlePose(track,frame,center){
  }
  return p
 }
-export function monster(id){
+export function monster(id,env){
+ const guardAmount={value:0}
  const body=new T.Group(),root=new T.Group();root.add(body)
  const ownedGeos=[]
  if(!db[id])root.pose=generic(body,id)
@@ -94,11 +125,18 @@ export function monster(id){
   const a=db[id],scale=Math.min(id===3||id===4?4.65/a.size[0]:2.8/a.size[0],2.4/a.size[1])
   body.scale.setScalar(scale)
   const tracks=[]
-  for(const [k,x,uv,tr,weights] of a.parts){
+  for(const [k,x,uv,tr,weights,ao,zone] of a.parts){
    const geo=new T.BufferGeometry(),pos=new T.Float32BufferAttribute(x,3)
    geo.setAttribute('position',pos);geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(tr)
    ownedGeos.push(geo)
-   const mesh=new T.Mesh(geo,new T.MeshBasicMaterial({map:textured(a.tex[k]),side:T.DoubleSide,alphaTest:.22}))
+   const map=textured(a.tex[k])
+   let material
+   if(env&&a.finishCode){
+    geo.setAttribute('occlusion',new T.Float32BufferAttribute(ao,1))
+    geo.setAttribute('zoneAttr',new T.Float32BufferAttribute(zone,1))
+    material=surface(map,a.finishCode,env,guardAmount)
+   }else material=new T.MeshBasicMaterial({map,side:T.DoubleSide,alphaTest:.22})
+   const mesh=new T.Mesh(geo,material)
    mesh.frustumCulled=false;body.add(mesh);tracks.push({x,pos,weights})
   }
   let mat
@@ -138,6 +176,13 @@ export function monster(id){
    }
   }
  }
+ if(env&&db[id]?.finishCode){
+  const pose=root.pose
+  root.pose=(...args)=>{
+   pose(...args)
+   for(const mesh of body.children)mesh.geometry.computeVertexNormals()
+  }
+ }
  // Normalize the idle silhouette once. Wing beats must not change the scale.
  const size=db[id]?new T.Vector3(...db[id].size).multiplyScalar(body.scale.x)
                 :new T.Box3().setFromObject(body,true).getSize(new T.Vector3())
@@ -150,19 +195,22 @@ export function monster(id){
  root.fade=(amount,light=0)=>{
   for(const part of body.children){
    const m=part.material
-   if(m.transparent!==(amount<1)){m.transparent=amount<1;m.needsUpdate=true}
-   m.opacity=amount;m.depthWrite=amount>=.5
+   const holo=m.isShaderMaterial&&env.style.value===5
+   if(m.transparent!==(amount<1||holo)){m.transparent=amount<1||holo;m.needsUpdate=true}
+   if(m.isShaderMaterial)m.uniforms.alpha.value=amount
+   m.opacity=amount;m.depthWrite=amount>=.5&&!holo
    m.color.copy(m.userData.base).lerp(GLOW_COL,light)
   }
   halo.material.opacity=.78*amount;shield.material.opacity=.24*amount
  }
  const materials=body.children.map(m=>[m.material,m.material.color.clone()])
  root.status=(p,def,guard=def?1:0)=>{
+  guardAmount.value=guard
   shield.visible=def
   halo.material.color.setHex(def?0x3ca8ff:p?0xff845e:0x5dffea)
   for(const [m,c] of materials){
    m.color.copy(c)
-   m.color.lerp(GUARD_COL,guard)
+   if(!m.isShaderMaterial)m.color.lerp(GUARD_COL,guard)
    if(m.emissive)m.emissive.copy(c).lerp(GUARD_EMISSIVE,guard)
    if(!m.userData.base)m.userData.base=new T.Color()
    m.userData.base.copy(m.color)

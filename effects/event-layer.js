@@ -1,0 +1,314 @@
+import {styles} from './attack-paths.js'
+import * as T from 'three'
+import {cancelPaint} from './cancel.js'
+import {brush} from './brush34.js'
+import {tempo} from '../racing/tempo.mjs'
+const S=(a,b,x)=>T.MathUtils.smoothstep(x,a,b)
+const vector=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
+
+function enqueue(s,kind,key,code,extra={}){
+ const cues=s.cues??=[]
+ const pace=tempo(s.tempo)
+ cues.push({kind,key,code,age:0,len:(kind==='on'?.8:1.05)*pace.chain,...extra})
+ if(cues.length>36)cues.shift()
+}
+export function cueEvent(s,e,seat,previous){
+ if(e.kind!=='strike')for(const pos of e.visual?.protected??[]){
+  enqueue(s,'safe',(pos.p^seat)*10+pos.i,0,{len:1.16*tempo(s.tempo).chain})
+ }
+ for(const move of e.visual?.swaps??[]){
+  const owner=move.p^seat
+  enqueue(s,'control',owner*10+move.i,0,{target:(1-owner)*10+move.to})
+ }
+ const key=((e.sourceP??e.p)^seat)*10+(e.i??-1)
+ if(e.kind==='chain'){
+  if(e.link===1||!s.layers){s.layers={};s.resolving=null}
+  const source=[4,8].includes(e.zone)&&e.i>=0&&e.i<10?key:(e.p^seat)*10+9
+  const type=e.monster?'on':e.trap?'trap':'spell'
+  s.layers[e.link]={key:source,code:e.code,type}
+  enqueue(s,type,source,e.code,{link:e.link})
+ }
+ if(e.kind==='target'&&[4,8,16,32].includes(e.dest?.zone)){
+  const {zone,slot}=e.dest,owner=e.dest.p^seat
+  const dst=zone>=16?20+owner*2+(zone===32?1:0):owner*10+slot+(zone===8?5:0)
+  enqueue(s,'target',dst,0,{from:s.layers?.[e.link]?.key,zone})
+ }
+ if(e.kind==='negate'){
+  const l=s.layers?.[e.link]
+  if(l){
+   l.denied=true
+   enqueue(s,l.type==='trap'?'trapOff':l.type==='spell'?'spellOff':'no',l.key,l.code,{reason:e.reason})
+  }
+ }
+ if(e.kind==='reveal'&&Array.isArray(e.adjust)){
+  const source=Object.values(s.layers??{}).find(x=>x.code===24696097&&!x.denied)
+  if(source)source.revealed=e.count
+  if(source)enqueue(s,'flip',source.key,source.code,{marks:e.adjust.slice(0,5),len:2.45})
+ }
+ if(e.kind==='block'){
+  const id=s.fields?.[e.p^seat]?.[e.i]
+  const style=styles[previous?.sides?.[e.p]?.field?.[e.i]?.code??s.actors?.[id]?.code]
+  const beam=style==null?id===3||id===4:[0,5,8,14,111,124,139,159,162,171].includes(style)
+  enqueue(s,beam?'rayStop':'brake',key,0,{len:(beam?2.12:2.89)*tempo(s.tempo).chain,target:(1-(e.p^seat))*10+(e.j<0?9:e.j)})
+ }
+ if(e.kind==='solving'){
+  s.resolving=e.link??e.stack.at(-1)?.link
+  const l=e.stack.at(-1)
+  if(l&&!l.negated&&!l.lostSource){
+   const k=s.layers?.[l.link]?.key??((l.sourceP??l.p)^seat)*10+l.slot+(l.zone===8?5:0)
+   if(s.layers?.[l.link])s.layers[l.link].protect=!!e.denials?.length
+   enqueue(s,'resolve',k,l.code)
+  }
+ }
+ if(e.kind==='resolve'){
+  s.resolving=null
+  const l=s.layers?.[e.link]
+  if(l&&!l.denied&&!e.lostSource){
+   if(e.code===44508094&&l.protect)enqueue(s,'protect',l.key,e.code,{len:2.53*tempo(s.tempo).chain})
+   if(e.code===73580471&&l.clear)enqueue(s,'rose',l.key,e.code,{len:2.27*tempo(s.tempo).chain})
+   if(e.code===52687916&&e.visual?.zones?.length)enqueue(s,'ice',l.key,e.code,{zones:e.visual.zones})
+   if(e.code===24696097&&l.revealed>1)enqueue(s,'copies',l.key,e.code,{count:l.revealed})
+  }
+  if(s.layers)delete s.layers[e.link]
+ }
+ if(e.kind==='leave'&&e.why==='destroy'){
+  // A protected source can survive its own wipe. Only the resolving
+  // link can claim cards destroyed during this resolution.
+  const layer=s.layers?.[s.resolving]
+  if(layer?.code===73580471&&!layer.denied)layer.clear=true
+ }
+ if(e.kind==='leave'&&e.visual?.kind?.startsWith('stop'))enqueue(s,e.visual.kind==='stopSync'?'columnOff':'gateOff',key)
+ if(e.kind==='leave'&&e.visual?.kind==='tribute'){
+  const cost=Object.values(s.layers??{}).find(l=>l.code===44508094&&l.key===key)
+  const source=s.layers?.[1]
+  if(cost&&source&&cost!==source)enqueue(s,'cost',key,44508094,{target:source.key})
+ }
+ if(e.kind==='protect')enqueue(s,'safe',key,e.code)
+ if(e.kind==='damage'&&e.n>0&&e.hit==='effect')enqueue(s,'hurt',(e.p^seat)*10+9,0,{from:s.layers?.[s.resolving]?.key})
+ if(e.kind==='leave'&&e.i<5&&e.visual&&['return','banish','control','destroy'].includes(e.visual.kind))enqueue(s,e.visual.kind,key,0,{target:e.visual.kind==='control'?(e.visual.p^seat)*10+e.visual.i:null})
+}
+export function cueChanges(s,old,g,seat){
+ if(!old)return
+ for(let p=0;p<2;p++){
+  const before=old.sides[p],after=g.sides[p]
+  if(!before||!after)continue
+  const base=(p^seat)*10
+  if(after.lp>before.lp)enqueue(s,'heal',base+9)
+  after.field.slice(0,5).forEach((c,i)=>{
+   const prev=before.field[i]
+   if(!prev||!c||prev.code!==c.code||!(prev.position&5)||!(c.position&5))return
+   if(!!prev.disabled!==!!c.disabled)enqueue(s,c.disabled?'lock':'unlock',base+i,c.code)
+   const diff=c.attack-prev.attack||c.defense-prev.defense
+   if(diff)enqueue(s,diff>0?'up':'down',base+i,c.code)
+  })
+ }
+}
+const colors={safe:0x75ffd6,on:0xffca47,spell:0x2ef8b8,trap:0xfd5bcd,resolve:0xffefd0,target:0x83e4ff,
+ up:0xffb633,down:0x9f72ff,heal:0x61ffbf,hurt:0xff5736,return:0x65eaff,banish:0xc377ff,control:0xff86af,destroy:0xff9b30}
+export function effectLayer(scene){
+ let paint,frame
+ const tags=new Map()
+ function label(zone,key=zone){
+  if(tags.has(key))return tags.get(key)
+  const canvas=document.createElement('canvas')
+  canvas.width=356;canvas.height=112
+  const c=canvas.getContext('2d')
+  c.fillStyle='#081a35ed';c.fillRect(3,3,350,106);c.strokeStyle='#76d9ff';c.lineWidth=6;c.strokeRect(3,3,350,106)
+  c.fillStyle='#c9f6ff';c.font='bold 60px Microsoft YaHei';c.textAlign='center'
+  c.fillText(({2:'手牌',4:'场上',8:'场上',16:'墓地',32:'除外区'})[zone],178,78)
+  const sprite=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(canvas),depthTest:false,depthWrite:false}))
+  sprite.renderOrder=10;scene.add(sprite);tags.set(key,sprite)
+  return sprite
+ }
+ const before=scene.onBeforeRender
+ scene.onBeforeRender=function(renderer,world,cam,...args){
+  before?.call(this,renderer,world,cam,...args)
+  for(const tag of tags.values())tag.visible=false
+  if(!paint&&!frame?.s.cues?.length&&!frame?.s.disabled?.size)return
+  paint??=brush(scene)
+  paint(cam,tools=>{
+   if(!frame||frame.s.phase==='ready'||frame.s.fall)return
+   const {s,cards,me,foe}=frame
+   const point=k=>{
+    if(k>=20){
+     const enemy=k>=22,side=enemy?1:-1
+     return (enemy?foe:me).position.clone().add(vector(side*(k%2?3.1:1.65),k%2?3.4:2.45,-3.8))
+    }
+    const o=cards.children.find(x=>10*x.userData.p+x.userData.i===k)
+    const rider=k>=10?foe:me
+    if(!o)return rider.position.clone().add(vector(0,1.55,-1))
+    return o.position.clone().add(vector(0,k%10<5?o.height*o.scale.x*.54:.7,0))
+   }
+   const {offset,ring,star,draw,hash,tau,tri,leaf,curve,ray}=tools
+   const cues=s.cues??[]
+   for(const k of s.disabled??[]){
+    if(!cues.some(e=>e.key===k&&['lock','unlock'].includes(e.kind))){
+     const o=cards.children.find(x=>10*x.userData.p+x.userData.i===k)
+     cancelPaint(tools,{point:point(k),d:{x:3,y:o?.height*o?.scale.y||2.8}},'lock',1)
+    }
+   }
+   for(const e of cues){
+    const phase=e.age/e.len
+    const obj=cards.children.find(o=>10*o.userData.p+o.userData.i===e.key)
+    const p=obj?point(e.key):e.last??point(e.key)
+    if(obj)e.last=p
+    const size=obj?.currentSpan||3,height=obj?.height*obj?.scale.y||2.8
+    const R=Math.max(1.7,height*.61,size*.37)
+    const type=({spell:'magic',return:'back',banish:'out',control:'take',destroy:'break'})[e.kind]??e.kind
+    const actor={point:p,d:{x:size,y:height},end:point(e.target??e.key)}
+    const accent=({44508094:0x75eaff,73580471:0xff397c,52687916:0x82dfff,24696097:0x88ffc9})[e.code]
+    const c=accent||colors[e.kind]||0x64f3da,h=0xfff5cb
+    const age=phase*1.05,f=S(0,.83,age),a=1-S(.54,1.02,age)
+    const V=vector
+  const polar=(p,r,b,k=1,z=0)=>offset(p,r*Math.cos(b),k*r*Math.sin(b),z)
+
+    const rider=e.key>=10?foe:me
+    const target=e.key>=10?me:foe
+    const zones=(e.zones??[]).map(z=>target.position.clone().add(vector(z===2?-2:z===4?0:2,z===4?2.6:4.7,-2)))
+    const stop=type==='rayStop'?2.12*phase-1.22:type==='brake'?2.89*phase-.94:type==='lock'||type==='unlock'?age:age-.21
+    if(type==='magic'||type==='trap')cancelPaint(tools,actor,type,age)
+    else cancelPaint(tools,actor,type,stop)
+    if(type==='copies'){
+     for(let j=0;j<e.count;j++)star(offset(p,(j-(e.count-1)*.5)*1.22,3.7,.5),.54,[0xff5258,0xffbc32,0x4bffb8,0x9988ff][j]||c,a)
+     burst(p,5,c,41,true)
+    }
+  function stream(p,d,u,color,n=1){
+   for(let j=0;j<n;j++)curve(v=>{const b=u*v;return polar(p.clone().lerp(d,b),.34*Math.sin(Math.PI*b),b*14+age*6+j*tau/n)},24,.045,color,a)
+  }
+  function burst(p,r,color,n,stars=false){
+   for(let j=0;j<n;j++){
+    const b=j*2.4+f*.67,v=polar(p,r*(.25+hash(j))*f,b,.85,hash(j+3)*2)
+    if(stars)star(v,.14+hash(j)*.31,color,a)
+    else tri(v,polar(v,.16,b+1),polar(v,.38+hash(j)*.68,b),j%3?color:h,a,a*.5,0)
+   }
+  }
+  function rose(p,u,n,r,alpha){
+   for(let j=0;j<n;j++){
+    const b=j*2.4+u*3.7,l=polar(p,r*(.24+hash(j))*(.26+.74*u),b,.69,hash(j+1)*4)
+    leaf(l,.16+hash(j+5)*.31,b+u*9,j%3?0xff286f:0xffacc8,alpha)
+   }
+   for(let j=0;j<5;j++)curve(x=>polar(p,Math.sin(x*Math.PI)*r*.52,j*tau/5+x*1.48+u),19,.044,c,alpha)
+  }
+   if(type==='rose'){
+    const origin=me.position.clone().lerp(foe.position,.5).add(V(0,4,-4))
+    rose(origin,S(0,2.25,phase*2.27),112,11,1-S(1.4,2.27,phase*2.27))
+   }
+   if(type==='protect'){
+    for(const o of cards.children){
+     if(o.userData.i>=5||!o.visible)continue
+     const v=point(10*o.userData.p+o.userData.i);v.y=Math.max(1.72,v.y)
+     const power=S(0,.38,phase*2.53)*(1-S(1.78,2.53,phase*2.53))
+     for(let j=0;j<9;j++)star(polar(v,2.05,j*tau/9+e.age,.72),.28,c,power)
+     ring(v,2.05,c,power,.72,0,1,.04)
+    }
+   }
+    if(type==='target'){
+     if(e.zone>=16){
+      const tag=label(e.zone,'target'+e.key)
+      tag.visible=true;tag.position.copy(p);tag.position.y+=.92
+      tag.scale.set(2.22,.97,1).multiplyScalar(a);tag.updateMatrixWorld(true)
+     }
+     if(e.from!=null){
+      const start=point(e.from)
+      curve(t=>{const q=start.clone().lerp(p,t);q.y+=Math.sin(t*Math.PI)*.72;return q},22,.024,c,.72*a)
+      const tip=start.clone().lerp(p,f);tip.y+=Math.sin(f*Math.PI)*.72
+      star(tip,.21,h,a)
+     }
+    }
+   if(type==='resolve'||type==='target'){
+    ring(p,.55+.83*f,c,a,.85,age*tau,.86,.043)
+    if(type==='resolve')star(p,(1-f)*1.4,c,a)
+   }
+   if(type==='on'){
+    ring(p,R*(1.32-f*.42),c,a,.94,age*4,.85,.055)
+    ring(p,R*(.76+f*.45),h,a,.27,-age*5,.81,.036)
+    if(e.code===73580471)rose(p,f,34,R*1.32,a)
+    else for(let j=0;j<16;j++)star(polar(p,R*(1.63-f*.8),j*tau/16+age),.29,j%3?c:h,a)
+   }
+   if(type==='rise'){
+    const u=type==='rise'?1-f:f
+    for(let j=0;j<34;j++){
+     const v=polar(p,R*hash(j),j*2.4,.42)
+     v.y+=R*(hash(j+2)-u)*1.7
+     star(v,.34,c,a)
+    }
+    ring(p,R*(1-u*.56),c,a,.31,0,1,.06)
+   }
+   if(type==='cost')stream(p,actor.end,f,c,3)
+   if(type==='no')burst(p,R*1.5,c,45,true)
+   if(type==='safe'){
+    // A brief rim closes over the protected unit, including its lower half.
+    const radius=Math.min(3.25,R)*(.74+.26*S(0,.18,phase))
+    const edge=a*(1-.5*f)
+    for(let j=0;j<36;j++){
+     const b=j*tau/36,end=b+tau/36
+     const l=polar(p,radius,b),r=polar(p,radius,end)
+     tri(p,l,r,c,.006*a,.11*edge,.11*edge)
+     tri(l,r,polar(p,radius*.78,b+tau/72),c,.22*edge,.22*edge,0)
+    }
+    ring(p,radius,c,edge,1,0,1,.032)
+    for(let j=0;j<3;j++){
+     const b=j*tau/3+age*1.7
+     ring(p,radius*1.06,h,edge,1,b,.17,.017)
+     star(polar(p,radius,b),.18,h,edge)
+    }
+   }
+   if(type==='break')burst(p,R*1.35,0xff984a,42)
+   if(type==='out'||type==='back'){
+    const v=type==='back'?p.clone().lerp(rider.position.clone().add(V(0,1,0)),f):p
+    if(type==='back')stream(p,v,1,c,2)
+    for(const d of [v])for(let j=1;j<6;j++)ring(d,(1-f*.85)*j*.43,type==='back'?c:0x70ceff,a,.83,age*6+j,.77,.055)
+   }
+   if(type==='on'&&e.code===52687916){
+    for(let j=0;j<6;j++)draw(p,polar(p,R*1.52,j*tau/6+f),.054,c,a)
+   }
+   if(type==='ice'){
+    for(const [i,d] of zones.entries()){
+     const tag=label(e.zones[i])
+     tag.visible=true;tag.position.copy(d);tag.position.y+=1.5
+     tag.scale.set(2.68,1.17,1).multiplyScalar(1-S(.72,1,phase));tag.updateMatrixWorld(true)
+     if(age>.58)for(let j=1;j<6;j++)ring(d,(1-S(.58,1,age)*.85)*j*.43,0x70ceff,a,.83,age*6+j,.77,.055)
+     stream(p,d,S(0,.59,age),c,3)
+     for(let j=0;j<6;j++){
+      const b=j*tau/6,tip=polar(d,2.3*f,b)
+      tri(polar(d,.42,b-1),polar(d,.42,b+1),tip,j%2?c:0xeaffff,f*.2,f*.8,f)
+      draw(d,tip,.039,c,f)
+     }
+    }
+   }
+   if(type==='up'||type==='down'){
+    const sign=type==='up'?1:-1
+    for(let j=0;j<3;j++)for(const x of [-1,1])draw(offset(p,x*1.33,sign*(f*3-2-j*.7),1),offset(p,0,sign*(f*3-1-j*.7),1),.115,sign>0?0xffb638:0xbb5aff,a)
+   }
+   if(type==='take'){ring(p,2,c,1-S(1.1,1.6,age),.62);stream(p,actor.end,1,c,2)}
+   if(type==='heal'||type==='hurt'){
+    const v=rider.position.clone().add(V(0,1.2,0))
+    if(type==='hurt'){stream(point(e.from??(e.key>=10?9:19)),v,S(0,.33,age),0xff5834);burst(v,2.5,0xff672a,40)}
+    else for(let j=0;j<13;j++){
+     const b=polar(v,1.78*hash(j),j*2.4);b.y+=f*2
+     for(const d of [0,1.57])draw(polar(b,.26,d),polar(b,-.26,d),.06,0x55ff99,a)
+    }
+   }
+   if(type==='flip'){
+    for(let j=0;j<5;j++){
+     const v=S(j*.4,j*.4+.26,e.age),mark=e.marks[j],b=offset(p,(j-2)*1.6,-2.57+.25*v,2)
+     const col=v>.52?(mark?0x6effbe:0xb8c5dc):0xbd8841,w=.63*Math.cos(v*Math.PI)
+     const card=[[-w,-.89],[w,-.89],[w,.89],[-w,.89]].map(([x,y])=>offset(b,x,y))
+     tri(card[0],card[1],card[2],col,.27);tri(card[2],card[3],card[0],col,.27)
+     card.forEach((v,i)=>draw(v,card[(i+1)%4],.032,col,1))
+     if(mark&&v>.62)star(b,.49,col,1)
+    }
+   }
+   if(type==='flip'){
+    const n=e.marks.filter((v,j)=>v&&e.age>=j*.4).length
+    for(let j=0;j<n;j++)star(offset(p,(j-(n-1)*.5)*1.22,3.7,.5),.54,[0xff5258,0xffbc32,0x4bffb8,0x9988ff][j]||c,1)
+   }
+   }
+  })
+ }
+ return (s,cards,me,foe,dt)=>{
+  frame={s,cards,me,foe}
+  if(s.phase==='ready'){s.cues=null;s.layers=null;s.resolving=null}
+  else if(s.cues?.length)s.cues=s.cues.filter(e=>(e.age+=dt)<e.len)
+ }
+}

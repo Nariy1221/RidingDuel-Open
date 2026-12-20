@@ -2,12 +2,12 @@ import {readdirSync,realpathSync,statSync} from 'node:fs'
 import {join,relative,isAbsolute} from 'node:path'
 
 // Optional, data-only overlay. Never resolve a path supplied by the HTTP request.
-export function actorFiles(directory){
+export function actorFiles(directory,finish=false){
  const files=new Map()
  if(!directory)return files
  try{
   const root=realpathSync(directory)
-  const dir=realpathSync(join(root,'local','assets'))
+  const dir=realpathSync(join(root,'local','assets',finish?'finishes':'.'))
   const outside=path=>{const rel=relative(root,path);return rel.startsWith('..')||isAbsolute(rel)}
   if(outside(dir))return files
   for(const entry of readdirSync(dir,{withFileTypes:true})){
