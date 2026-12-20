@@ -8,7 +8,7 @@ Race for the first turn, then duel while you ride. Play against the computer or 
 
 | Windows version | Which one should I choose? |
 | --- | --- |
-| [0.7.0 source from the main branch](https://github.com/Nariy1221/RidingDuel-Open/archive/refs/heads/main.zip) | Choose this for extra tracks. The first launch needs an internet connection to set up the game automatically. |
+| [0.8.0 source code](https://github.com/Nariy1221/RidingDuel-Open/archive/refs/tags/v0.8.0.zip) | Choose this for extra tracks. The first launch needs an internet connection to set up the game automatically. |
 | [0.4.18 player bundle](https://github.com/Nariy1221/RidingDuel-Open/releases/tag/v0.4.18) | Choose this for offline setup. Download the file with `Play` in its name. Pick `x64` for most PCs or `arm64` for Windows on ARM. This version lacks track expansion support. |
 
 [Alternate download on Lanzou](https://wwarn.lanzouw.com/b0waabwta) · Access code `1234`
@@ -23,7 +23,7 @@ Race for the first turn, then duel while you ride. Play against the computer or 
 
 ## Asset packs and tracks
 
-The base game includes one circuit, 逐光环道, and supports full duels. A matching expansion for 0.7.0 adds **eight tracks for a total of nine**. The optional enhanced pack adds seven circuits and six reverse layouts, bringing the total to **22 choices**. It requires a build that supports `maps/enhanced`. Asset packs are separate from the source download.
+The base game includes one circuit, 逐光环道, and supports full duels. A matching expansion for 0.8.0 adds **eight tracks for a total of nine**. The optional enhanced pack adds seven circuits and six reverse layouts, bringing the total to **22 choices**. It requires a build that supports `maps/enhanced`. Asset packs are separate from the source download.
 
 | What you have | How to install it |
 | --- | --- |
@@ -46,7 +46,7 @@ Still seeing one track? Check that `Pack/maps/` contains matching copies of `rou
 
 ## Major updates
 
-### 0.8.0-rc.1 · Deck building and Speed World
+### 0.8.0 · Deck building and Speed World
 
 - **Decks** — Choose from 2,563 additional Normal, Quick-Play, Continuous, Equip and Ritual Spells. Speed World reserves the Field Zone. All six presets are unchanged.
 - **Damage** — Activating a non-Speed Spell Card deals 2,000 damage to you under either Speed World. Setting it or using the effect of an already face-up card does not trigger this damage.
