@@ -651,7 +651,7 @@ function render(){
  const hand=game.sides[seat].hand
  handFaces.length=hand.length
  const idle=q?.kind==='SELECT_IDLECMD'
- if(!connection.rejected&&q?.kind==='SELECT_PLACE'){
+ if(!connection.rejected&&q?.kind==='SELECT_PLACE'&&!q.multi){
   for(const n of [0,1,4,2,3]){
    const i=q.rows.findIndex(r=>r.place===n)
    if(i>=0)return answer(i)
@@ -715,6 +715,23 @@ function render(){
  title.setAttribute('role','status')
  list.className='actionList';bar.className='actionBar'
  box.append(title,list,bar)
+ if(q.kind==='ANNOUNCE_CARD'&&q.rows.length>60){
+  const input=document.createElement('input')
+  input.type='search';input.placeholder='输入卡名或卡号';input.setAttribute('aria-label',input.placeholder)
+  title.append(' ',input)
+  const search=()=>{
+   const key=input.value.trim().toLowerCase()
+   list.replaceChildren()
+   q.rows.forEach((r,i)=>{
+    if(list.childElementCount>=60||!r.label.toLowerCase().includes(key))return
+    list.append(btn('ops',r.label,()=>choose(q,i)))
+   })
+   if(!list.childElementCount)list.textContent='没有匹配的卡片'
+   list.scrollTop=0
+  }
+  input.oninput=search;search()
+  return
+ }
  if(q.blocked){
   const lock=document.createElement('button')
   lock.disabled=true;lock.className='attackLock';lock.textContent='无法攻击'
@@ -833,7 +850,7 @@ for(const b of document.querySelectorAll('[data-key]')){
 window.onkeydown=e=>{
  if(settings.open)return
  if(msg?.stage==='wait'&&kits.key(e))return
- if(e.repeat||e.target.tagName==='SELECT')return
+ if(e.repeat||e.target.tagName==='SELECT'||e.target.tagName==='INPUT')return
  if(grave.visible()){if(e.code==='Escape')grave.close();return}
  if($('controls').classList.contains('respond')&&!$('controls').hidden){
   if(e.code==='Space'&&e.target.tagName!=='BUTTON')e.preventDefault()

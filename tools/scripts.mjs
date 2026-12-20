@@ -9,7 +9,9 @@ const prefix='CardScripts-'+commit+'/'
 const archive=fileURLToPath(new URL('../.runtime/scripts.tar.gz',import.meta.url))
 const legacy=new URL('../.runtime/'+prefix,import.meta.url)
 const sha='a20165957f1f4694718a293db1d0476528502d1c5264b6462a3affb42e4d877d'
-const required=['constant.lua','utility.lua','unofficial/c511600373.lua','unofficial/c511600374.lua']
+// This pinned tree stores only the corrected Red-Eyes script under pre-errata.
+const redEyes='pre-errata/c88264978.lua'
+const required=[redEyes,'constant.lua','utility.lua','unofficial/c511600373.lua','unofficial/c511600374.lua']
 const installed=()=>!existsSync(archive)&&['.complete',...required].every(name=>existsSync(new URL(name,legacy)))
 
 export async function prepareScripts(){
@@ -38,12 +40,12 @@ export function openScripts(){
   const length=parseInt(data.toString('ascii',i+124,i+136),8)
   if(data[i+156]===48&&path.startsWith(prefix)){
    const name=path.slice(prefix.length)
-   if(/^(?:(?:un)?official\/)?[\w]+\.lua$/.test(name)){
+   if(name===redEyes||/^(?:(?:un)?official\/)?[\w]+\.lua$/.test(name)){
     entries.set(name,data.toString('utf8',i+512,i+512+length))
    }
   }
   i+=512+Math.ceil(length/512)*512
  }
- if(entries.size!==19130||required.some(name=>!entries.has(name)))throw Error('规则脚本索引不完整')
+ if(entries.size!==19131||required.some(name=>!entries.has(name)))throw Error('规则脚本索引不完整')
  return name=>entries.get(name)
 }

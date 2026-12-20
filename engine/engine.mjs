@@ -1,7 +1,7 @@
 import {AttackHistory} from './attack-history.mjs'
 import {printedRules} from './printed-rules.mjs'
 import {levels,validSum,sumChoice} from './material-sum.mjs'
-import {read} from './card-data.mjs'
+import {read,declarationPool} from './card-data.mjs'
 import {openScripts} from '../tools/scripts.mjs'
 import {readFileSync} from 'node:fs'
 import {createHash,randomBytes} from 'node:crypto'
@@ -15,10 +15,24 @@ const cache=new Map()
 function lua(name){
  if(!/^[a-zA-Z0-9_]+\.lua$/.test(name))return null
  if(cache.has(name))return cache.get(name)
- for(const path of ['','official/','unofficial/']){
+ for(const path of ['','official/','unofficial/',...(name==='c88264978.lua'?['pre-errata/']:[])]){
   let text=source(path+name)
   if(text==null)continue
   if(name==='utility.lua'){
+   // The pinned core checks deck size but can accept a payment that would be banished.
+   // Dimensional Fissure marks non-public cards even when the actual top card is a spell.
+   text+=`
+    do
+     local canPay=Duel.IsPlayerCanDiscardDeckAsCost
+     function Duel.IsPlayerCanDiscardDeckAsCost(tp,count)
+      if not canPay(tp,count) then return false end
+      if count==0 then return true end
+      local top=Duel.GetDecktopGroup(tp,count)
+      return not top:IsExists(function(c)
+       return (c:IsHasEffect(81674782) and Duel.IsPlayerCanRemove(tp,c)) or not c:IsAbleToGraveAsCost()
+      end,1,nil)
+     end
+    end`
    // A field replacement uses REASON_RULE, bypassing normal card protections.
    const place='function Duel.PlaceFieldSpell(c,tp,target_p)'
    if(!text.includes(place))throw Error('Field replacement helper changed')
@@ -102,6 +116,9 @@ export function effectText(v){
  if(v==null)return
  const n=BigInt(v),id=Number(n>>20n),slot=Number(n&0xfffffn)
  return ({
+  98777036:['受到战斗伤害后从手牌特召','送墓手牌怪兽，取得同等级怪兽控制权','变为墓地怪兽的等级'],
+  3429238:['攻击力减半，本回合可直接攻击','丢弃一张手牌并暂时除外自身','准备阶段回场并回收墓地怪兽'],
+  63101919:['放置一个魔力指示物','送手牌去墓地，放置魔力指示物','移除全部魔力指示物造成伤害'],
   40975574:['从手牌特殊召唤','选择表侧怪兽，按攻击力回复 LP'],
   53855409:['从手牌特殊召唤自身','特殊召唤 2 只衍生物'],
   74860293:['选择场上的卡破坏'],
@@ -132,7 +149,7 @@ function menu(m){
   title='选择手牌或场上操作'
   for(const [key,action,label] of [['summons',A.SELECT_SUMMON,'召唤'],['special_summons',A.SELECT_SPECIAL_SUMMON,'特召'],['pos_changes',A.SELECT_POS_CHANGE,'转表示'],['summons',A.SELECT_SUMMON,'守备召唤'],['spell_sets',A.SELECT_SPELL_SET,'盖放'],['activates',A.SELECT_ACTIVATE,'发动']]){
    m[key].forEach((c,index)=>{
-    add(key==='activates'?act(c):(c.location===64?'同调':label)+' '+show(c),{action,index},c)
+    add(key==='activates'?act(c):(c.location===64&&catalog[c.code]?.type&8192?'同调':label)+' '+show(c),{action,index},c)
     if(key==='summons')rows.at(-1).normalPosition=label==='守备召唤'?4:1
    })
   }
@@ -157,24 +174,60 @@ function menu(m){
   break
  case M.SELECT_SUM:{
   const values=m.selects.map(c=>c.amount),required=m.selects_must.map(c=>c.amount)
-  multi={sum:m.amount,values,required,min:m.min,max:Math.min(m.max,values.length),count:values.length}
+  const atLeast=!!m.select_max
+  multi={sum:m.amount,values,required,min:m.min,max:atLeast?values.length:Math.min(m.max,values.length),count:values.length,...(atLeast?{atLeast}:{} )}
   multi.pick=sumChoice(multi)
-  title='选择等级合计 '+m.amount+' 的素材'+(required.length?'（已含 '+required.map(v=>levels(v).join('/')).join(' + ')+'）':'')
+  title='选择等级合计'+(atLeast?'至少 ':' ')+m.amount+' 的素材'+(required.length?'（已含 '+required.map(v=>levels(v).join('/')).join(' + ')+'）':'')
   m.selects.forEach((c,i)=>add('★'+levels(c.amount).join('/')+' '+show(c),{indicies:[i]},c))
   break
  }
+ case M.SELECT_COUNTER:
+  title='移除 '+m.count+' 个指示物'
+  m.cards.forEach((c,slot)=>{
+   for(let n=0;n<Math.min(c.count,m.count);n++)add(show(c)+' · '+(n+1)+' / '+c.count,{slot})
+  })
+  multi={min:m.count,max:m.count,count:rows.length,combine:'counters',slots:m.cards.length}
+  break
+ case M.ANNOUNCE_NUMBER:
+  title='宣言数字'
+  m.options.forEach((n,value)=>add(String(n),{value}))
+  break
+ case M.ANNOUNCE_CARD:
+  title='宣言卡名'
+  for(const {id,name} of declarationPool(m.opcodes))add((catalog[id]?.name||name)+' · '+id,{card:id})
+  break
+ case M.ANNOUNCE_RACE:case M.ANNOUNCE_ATTRIB:{
+  const race=m.type===M.ANNOUNCE_RACE
+  const names=race?'战士 魔法师 天使 恶魔 不死 机械 水 炎 岩石 鸟兽 植物 昆虫 雷 龙 兽 兽战士 恐龙 鱼 海龙 爬虫 念动力 幻神兽 创造神 幻龙 电子界 幻想魔':'地 水 炎 风 光 暗 神'
+  title='宣言'+m.count+'种'+(race?'种族':'属性')
+  names.split(' ').forEach((label,i)=>{
+   const bit=1n<<BigInt(i)
+   if(BigInt(m.available)&bit)add(label+(race?'族':'属性'),race?{races:[bit]}:{attributes:[Number(bit)]})
+  })
+  if(m.count>1)multi={min:m.count,max:m.count,count:rows.length,combine:race?'races':'attributes'}
+  break
+ }
+ case M.SELECT_DISFIELD:
  case M.SELECT_PLACE:
-  title='选择放置位置'
+  title=m.type===M.SELECT_DISFIELD?'选择 '+m.count+' 个区域':'选择放置位置'
   for(const side of [0,1])for(const location of [4,8])for(let sequence=0;sequence<5;sequence++){
    if(!(m.field_mask&(1<<(sequence+16*side+(location===4?0:8)))))add((side?'对方':'')+(location===4?'怪兽区 ':'魔陷区 ')+(sequence+1),{places:[{player:m.player^side,location,sequence}]})
   }
+  if(m.count>1)multi={min:m.count,max:m.count,count:rows.length,combine:'places'}
   break
  case M.SELECT_EFFECTYN:title='发动 '+name(m.code)+' 的效果？';add('发动效果',{yes:true},m);add('不发动',{yes:false});break
- case M.SELECT_YESNO:title=Number(m.description)===30?'重新选择攻击目标？':effectText(m.description)||'是否继续发动效果？';both('是','否');break
- case M.SELECT_OPTION:title=m.options.some(v=>Number(BigInt(v)>>20n)===25784595)?'白骨恶魔 · 选择等级变化':'选择效果'
+ case M.SELECT_YESNO:
+  title=({30:'重新选择攻击目标？',31:'是否直接攻击对方玩家？'})[Number(m.description)]||effectText(m.description)||'是否继续发动效果？'
+  both('是','否');break
+ case M.SELECT_OPTION:
+  if(m.options.length===2&&Number(m.options[0])===60&&Number(m.options[1])===61){
+   title='猜硬币正反面'
+   add('正面',{index:0});add('反面',{index:1});break
+  }
+  title=m.options.some(v=>Number(BigInt(v)>>20n)===25784595)?'白骨恶魔 · 选择等级变化':'选择效果'
   m.options.forEach((v,index)=>add(effectText(v)||'效果 '+(index+1),{index}));break
  case M.SELECT_UNSELECT_CARD:
-  title='选择卡片或同调素材'
+  title='选择卡片或素材'
   ;[...m.select_cards,...m.unselect_cards].forEach((c,index)=>add((index<m.select_cards.length?'选择 ':'撤回 ')+show(c),{index},c))
   if(m.can_finish||m.can_cancel)add(m.can_finish?'确认素材':'取消',{index:null})
   break
@@ -221,12 +274,17 @@ export class Duel{
   if(Array.isArray(i)&&multi){
    if(i.length<multi.min||i.length>multi.max||new Set(i).size!==i.length||!i.every(x=>Number.isInteger(x)&&x>=0&&x<multi.count))return false
    if(!validSum(multi,i))return false
-   a={...rows[0].data,indicies:multi.sum?[...multi.required.map(()=>0),...i]:i}
+   if(multi.combine==='counters'){
+    const counters=Array(multi.slots).fill(0)
+    for(const j of i)counters[rows[j].data.slot]++
+    a={type:rows[0].data.type,counters}
+   }else if(multi.combine)a={type:rows[0].data.type,[multi.combine]:i.flatMap(j=>rows[j].data[multi.combine])}
+   else a={...rows[0].data,indicies:multi.sum?[...multi.required.map(()=>0),...i]:i}
   }else if(Number.isInteger(i)&&(!multi||i>=multi.count))a=rows[i]?.data
   if(!a)return false
   const trick=this.prompt.kind==='SELECT_IDLECMD'&&rows[i]?.code===14778250&&rows[i]?.label.startsWith('特召')
   if(this.prompt.kind==='SELECT_IDLECMD'||this.prompt.accel){
-   this.syncTarget=rows[i]?.zone===64?rows[i].code:0
+   this.syncTarget=rows[i]?.zone===64&&(this.prompt.accel||rows[i].data.action===A.SELECT_SPECIAL_SUMMON)&&catalog[rows[i].code]?.type&8192?rows[i].code:0
    this.battles.materials=[]
    this.summoning=!!this.syncTarget
   }
@@ -405,7 +463,7 @@ export class Duel{
       }
       
       if([4,8].includes(m.to.location)&&m.to.sequence<5&&m.to.location!==m.from.location)
-       push('arrival',{revivedTarget,p:m.to.controller^this.first,i:index(m.to),extra:m.from.location===64,revived:m.from.location===16&&m.to.location===4,special:!!(m.reason&2048)||m.from.location===16})
+       push('arrival',{revivedTarget,p:m.to.controller^this.first,i:index(m.to),extra:m.from.location===64&&!!(catalog[m.card]?.type&8192),revived:m.from.location===16&&m.to.location===4,special:m.from.location===64||!!(m.reason&2048)||m.from.location===16})
       if([4,8].includes(m.from.location)){
        const why=m.reason&1?'destroy':m.reason&8?'material':'resolved'
        const binding=this.revivals.find(b=>b.p===from&&b.i===i)
