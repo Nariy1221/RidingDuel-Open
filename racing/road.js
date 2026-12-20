@@ -2,7 +2,6 @@ import {accident} from '../effects/accident.js'
 import {fieldOutline} from './field-outline.js'
 import {drawRate,castFrame,castRelease} from './beats.mjs'
 import {createThemeLifecycle} from './theme-lifecycle.js'
-import {winglight} from '../effects/winglight.js'
 import {firstBend} from './race.mjs'
 import {reaction,damageOverlay} from '../effects/recoil.js'
 import {paintStrike} from '../effects/strike.js'
@@ -415,7 +414,6 @@ export function road(dt,state){
   wind.lineWidth=1.15+(j%3)*.65;wind.beginPath();wind.moveTo(800+x*r,355+y*r);wind.lineTo(800+x*(r+.06+u*(.18+speedNorm*.09)),355+y*(r+.06+u*(.18+speedNorm*.09)));wind.stroke()
  }
  if(scenery&&!state.closeup)theme.draw(wind,route,dist,dist-delta)
- if(state.flight>.1)winglight(wind,cam,cards,state,t)
  if(state.action>=0)paintStrike(wind,cam,state,cards,me,foe)
  state.hits.forEach((h,p)=>damageOverlay(wind,cam,p?foe:me,h,p))
  return Math.round(speed)
