@@ -37,7 +37,7 @@ Pack/
     pics/                      卡号.jpg、卡号.png、卡号.webp、cover.jpg
     voices/                    两个座位的语音配置（可选）
     assets/                    语音、扩展模型与备用卡图
-    speed-art/                 高速魔法卡号.png
+    speed-art/                 高速魔法和高速世界（511600373、511600374）的卡号.webp 或卡号.png
   sprint/
     driving.json               可选驾驶动画，需与两位骑手的关节顺序、绑定姿态匹配
     riders.json                两位骑手及车辆
@@ -49,6 +49,7 @@ Pack/
     attack-tiles.json          攻击图集
 ```
 
+- 高速魔法优先使用 `local/speed-art/卡号.webp`。同号的 `local/pics` 图片和旧版 `speed-art` PNG 依次作为备用。换包时先将旧 Pack 文件夹移到别处备份，再将含 Pack 文件夹的压缩包解压到游戏根目录，避免旧文件占用空间。只识别 speed-art PNG 的旧版游戏需要更新后再用独立目录中的 WebP。
 - 可选 pack.json 示例为 `{"names":["晨星","流火"]}`。每个名字最多十个字符。不提供时沿用默认队名。
 - 可选 local/cache/cn.json 可带入本地中文卡名及效果缓存，格式与 engine/sync-cn.py 生成的文件一致。仅导入可信的资料。
 - 卡号采用十进制，不补前导零。备用卡图为 assets/card加卡号.png，卡背为 assets/cardBack.png。修改图片后重启并刷新。

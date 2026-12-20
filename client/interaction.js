@@ -10,6 +10,7 @@ export function interaction({seat,names,card,lookup,clear,pick,fieldAnchor,inspe
  let drawn=0,lastTurn=-1,lastPhase,current
  function show(code,state){
   const d=lookup(code)
+  large.classList.toggle('worldCard',!!d?.world)
   large.hidden=!d
   if(!d){current=null;return}
   const key=code+'-'+!!state?.disabled+'-'+!!state?.veiler

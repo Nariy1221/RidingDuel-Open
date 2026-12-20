@@ -121,6 +121,10 @@ header .player.r{flex-direction:row}
 #large small:empty{display:none}
 #large .monsterTraits{font:500 15px/1.35 "Microsoft YaHei",sans-serif;color:#bce0f0;white-space:normal}
 #large div{max-height:145px;overflow:auto}
+#round{pointer-events:auto;cursor:help}
+#large.worldCard{top:150px;width:260px}
+#large.worldCard :is(img,canvas){width:216px;margin:auto;aspect-ratio:20/29}
+#large.worldCard div{max-height:300px}
 #app .respond .reply p{max-height:170px;overflow:auto}
 #large div,.respond .reply p,#entries small{white-space:pre-line;overflow-wrap:anywhere}
 #large div{pointer-events:auto;overscroll-behavior:contain}

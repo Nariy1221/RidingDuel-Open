@@ -161,7 +161,7 @@ function receive(a){
   s.countdown=a.stage==='count'?a.left/20:null
   s.rev=a.stage==='count'&&a.left<=37?Math.min(1,(38-a.left)/9):0
   const raceHint=a.sprint?.hint||tracks.room?.sprint?.hint||'全速冲刺 · 率先过线者先攻'
-  say(a.stage==='race'?raceHint:a.left>68?'高速世界 Ⅱ 设置':a.left>14?'骑乘决斗！':'加速！')
+  say(a.stage==='race'?raceHint:a.left>68?(msg.world===1?'高速世界 Ⅰ 设置':'高速世界 Ⅱ 设置'):a.left>14?'骑乘决斗！':'加速！')
   if(a.stage==='count')$('raceInfo').textContent='起跑倒计时　'+Math.ceil(a.left/20)
   return
  }
@@ -498,6 +498,17 @@ const ui=interaction({seat,names,card:preview,lookup:code=>db[code],clear:clearC
  if(choices.length&&q?.multi&&validSum(q.multi,[...multi]))choices.push(['确定选择',()=>answer([...multi])])
  ui.menu({p,i},name(code),choices)
 }})
+// These two permanent field cards never enter a player's hand or deck.
+for(const [id,world] of [['w1',1],['w2',2],['round',null]]){
+ const el=$(id)
+ el.onmouseenter=()=>{
+  if(!msg||busy||!['wait','duel'].includes(msg.stage))return
+  ui.show(511600372+(world??msg.world))
+ }
+ el.onmouseleave=()=>{
+  if($('large').classList.contains('worldCard'))ui.show(game?focusCode():undefined)
+ }
+}
 const picks=selectionUI({seat,forecastChoice,choose,answer,info,name,card:preview,lookup:id=>db[id],multi,refresh:render,valid:()=>validSum(game.prompt.multi,[...multi])})
 const aim=fieldAim({get:()=>({live:picks.live,g:game,q:game?.prompt,seq,enabled:!!game&&!busy&&!fold&&!connection.pending&&msg?.stage==='duel'&&msg.online.every(Boolean)&&(!$('controls').dataset.pick||!!picks.live)&&!grave.visible()&&$('modal').hidden&&$('log').hidden&&!$('settings').open}),
  send,answer,seat,points:aimPoints,pick:pickField,highlight:highlightField,anchor:fieldAnchor,
@@ -888,7 +899,7 @@ function tick(now){
 }
 $('controls').hidden=$('race').hidden=true
 prepareReadout()
-say('连接本机房间…');Promise.all([loadCards(),fetch('/pool.json').then(r=>r.json()),prepared]).then(([,data])=>{setDB(data.catalog,data.models);kits.init(data);return loadCards(data.presets.flatMap(d=>[...d.main,...d.extra])).then(connect)}).catch(e=>{window.stageCurtain.hide();say('卡池载入失败 · '+e.message)})
+say('连接本机房间…');Promise.all([loadCards([511600373,511600374]),fetch('/pool.json').then(r=>r.json()),prepared]).then(([,data])=>{setDB(data.catalog,data.models);kits.init(data);return loadCards(data.presets.flatMap(d=>[...d.main,...d.extra])).then(connect)}).catch(e=>{window.stageCurtain.hide();say('卡池载入失败 · '+e.message)})
 function startFrames(){guardedFrames(tick,(error,count)=>{
  diag.record('render-error',count,seq)
  console.error('绘制中断',error)

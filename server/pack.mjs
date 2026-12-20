@@ -50,7 +50,7 @@ export function openPack(path){
  }
  scan('assets',/^(?:[a-zA-Z0-9]+\.wav|m\d+\.json|(?:card(?:Back|\d+)|dial)\.png)$/)
  scan('pics',/^(?:cover|\d+)\.(?:png|jpe?g|webp)$/i)
- scan('speed-art',/^\d+\.png$/)
+ scan('speed-art',/^\d+\.(?:png|webp)$/)
  for(const [group,keys] of [
   [['rider','recoil'],['riders','rider-joints']],
   [['monster'],['monsters']], [['project'],['tiles']],
@@ -79,7 +79,6 @@ export function openPack(path){
   modules.add('monster.js')
  }
  scan('lobby',/^(?:Stage0[1-7](?:rev)?|GrandPrix|Condor|classic|earthbound-[a-z]+|rider[01])\.(?:jpg|webp|png)$/)
- scan('speed-art',/^51160037[34]\.webp$/)
  const lobbyMedia=Object.fromEntries([...files.keys()]
  .filter(key=>key.startsWith('lobby/')||/^speed-art\/51160037[34]\.webp$/.test(key))
  .map(key=>[key.split('/')[1].split('.')[0],'/'+key]))
