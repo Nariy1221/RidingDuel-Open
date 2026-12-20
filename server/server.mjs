@@ -30,15 +30,16 @@ const page=()=>read('../client/page.html').replace('<!--curtain-->',()=>read('..
 import {statSync} from 'node:fs'
 import {modelIndex} from '../engine/model-cards.mjs'
 const actors=new Map([...actorFiles(process.env.RD_PACK),...actorFiles(process.env.RD_MODEL_PACK)])
-const library=JSON.stringify({presets,catalog,actors:[...actors.keys()].filter(code=>catalog[code]?.type&1),images:prints.sources,models:modelIndex(pack,catalog)})
+const finishes=new Map([...actorFiles(process.env.RD_PACK,true),...actorFiles(process.env.RD_MODEL_PACK,true)])
+const library=JSON.stringify({presets,catalog,finishes:[...finishes.keys()].filter(code=>catalog[code]?.type&1),actors:[...actors.keys()].filter(code=>catalog[code]?.type&1),images:prints.sources,models:modelIndex(pack,catalog)})
 const preferred=Number(process.env.PORT||5210)
 import {musicHandler} from './music.mjs'
 const music=musicHandler()
 const http=createServer((req,res)=>{
  const url=req.url.split('?')[0]
- const actor=/^\/actors\/([1-9]\d{0,8})\.json$/.exec(url)
+ const actor=/^\/(actors|finishes)\/([1-9]\d{0,8})\.json$/.exec(url)
  if(actor){
-  const path=actors.get(+actor[1])
+  const path=(actor[1]==='actors'?actors:finishes).get(+actor[2])
   if(!path)return res.writeHead(404).end()
   try{
    const bytes=readFileSync(path)
@@ -107,6 +108,7 @@ const wss=new WebSocketServer({server:http,maxPayload:4096,verifyClient:({origin
 const replayDir=process.env.RD_REPLAY_DIR
 if(replayDir&&!isAbsolute(replayDir))throw Error('复盘目录须为绝对路径')
 import {watchTiming,cancelTiming} from './timing.mjs'
+import {visibleEvents} from '../engine/visual-moves.mjs'
 import {accelPreview,tuningOptions,commitTuning,prepareReplay,attackMenu,answerAttack,aimOptions} from './rollbacks.mjs'
 function room(cpu=-1){
 const choices=[]
@@ -179,7 +181,7 @@ function sync(replay=false,reply=null){
   const game=duel?.view(p)
   if(game?.prompt)attackMenu(duel,game)
 
-  if(game){if(!replay)game.events=[];game.history=history;game.lines=lines}
+  if(game){game.events=replay?visibleEvents(duel):[];game.history=history;game.lines=lines}
   send(p,{type:'state',reply:reply?.seat===p?{id:reply.id,status:reply.status}:undefined,cpu,leader,stage,seq,ready,world,track:wireTrackSpec(trackSpec),left,reset,stamp,online:players.map(Boolean),game,notice,race:riderFrame()})
   if(game?.prompt&&stage==='duel'&&players.every(Boolean)){
    const version=seq,origin=duel.prompt

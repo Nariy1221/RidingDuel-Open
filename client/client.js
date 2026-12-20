@@ -38,7 +38,23 @@ const keys=new Set()
 const name=id=>db[id]?.name||'盖卡'
 const arr=f=>[0,1].map(f)
 const actors={}
-function initial(){return {actors,seat,phase:'ready',hits:[null,null],departures:new Map(),active:0,sp:[0,0],fields:arr(()=>Array(10).fill(null)),def:arr(()=>new Set()),buffs:arr(()=>Array(5).fill(0)),levels:[[],[]],values:[[],[]],models,action:-1,drawTime:-1,attackTime:0,x:-1.65,startX:seat?2.4:-2.4,foeX:seat?-2.4:2.4,steer:0,throttle:0,stun:0,race:{meters:0,enemyMeters:0,speed:0,enemySpeed:0,x:0}}}
+const looks={look:3,environment:3,airflow:true,trail:true,custom:true}
+try{
+ const saved=JSON.parse(localStorage.ridingLooks||'{}')
+ for(const [key,max] of [['look',5],['environment',3]])if(Number.isInteger(saved[key])&&saved[key]>=0&&saved[key]<=max)looks[key]=saved[key]
+ looks.custom=saved.custom!==false
+ // Old settings stored both switches as off even before the player touched them.
+ if(!('signature' in saved))for(const id of ['airflow','trail'])looks[id]=saved[id]!==false
+}catch{}
+const showPrefs={mode:'standard',follow:false,shake:0,impact:true}
+try{
+ const saved=localStorage.ridingTempo
+ if(['full','standard','fast'].includes(saved))showPrefs.mode=saved
+ if([0,.26,1,1.65].includes(+localStorage.ridingShake))showPrefs.shake=+localStorage.ridingShake
+ showPrefs.impact=localStorage.ridingImpact!=='off'
+ showPrefs.follow=localStorage.ridingEntryFollow==='on'
+}catch{}
+function initial(){return {actors,seat,looks,tempo:showPrefs.mode,shake:showPrefs.shake,impactLight:showPrefs.impact,followEntry:showPrefs.follow,phase:'ready',hits:[null,null],departures:new Map(),active:0,sp:[0,0],fields:arr(()=>Array(10).fill(null)),def:arr(()=>new Set()),buffs:arr(()=>Array(5).fill(0)),levels:[[],[]],values:[[],[]],models,action:-1,drawTime:-1,attackTime:0,x:-1.65,startX:seat?2.4:-2.4,foeX:seat?-2.4:2.4,steer:0,throttle:0,stun:0,race:{meters:0,enemyMeters:0,speed:0,enemySpeed:0,x:0}}}
 let s=initial()
 function btn(parent,label,fn,cl=''){
  const b=document.createElement('button');b.textContent=label;b.onclick=fn;b.className=cl;$(parent).append(b);return b
@@ -84,7 +100,7 @@ function preview(code){
  return node
 }
 let available={}
-const actorIds=new Set(),pendingActors=new Map()
+const actorIds=new Set(),finishIds=new Set(),pendingActors=new Map()
 const pendingModels=new Map()
 function ensureModel(code){
  const legacy=ensureLegacy(code)
@@ -104,7 +120,7 @@ function ensureLegacy(code){
  const slot=codes.indexOf(+code)
  if(models[slot]===n+10)return
  if(!pendingModels.has(n)){
-  pendingModels.set(n,loadModel(n).catch(error=>{console.warn('模型不可用，使用通用外观',n,error);return null}))
+  pendingModels.set(n,loadModel(n,finishIds.has(+code)?+code:null).catch(error=>{console.warn('模型不可用，使用通用外观',n,error);return null}))
  }
  return pendingModels.get(n).then(id=>{
   if(id!=null)models[slot]=id
@@ -307,11 +323,13 @@ function updateMuted(){
 }
 function board(g){
  s.revealed=[[],[]]
+ s.disabled=new Set()
  s.active=g.active^seat
  for(let p=0;p<2;p++){
   const row=g.sides[p^seat];s.sp[p]=row.sp;s.def[p].clear()
   row.field.forEach((c,i)=>{
    const key=p*10+i
+   if(c?.disabled)s.disabled.add(key)
    if(c?.disabled&&!mutedCards.has(key)){
     const icon=document.createElement('span')
     icon.className='mutedMonster'
@@ -355,15 +373,7 @@ const presentation=createPresentation({
   }
  },
  view:{
-  skid:mix.supported?(owner,fatal)=>{
-   if(s.fall)return
-   if(!fatal){enabled&&mix.cue('hurt'+owner);return}
-   silence()
-   s.fall={owner,p:owner^seat,start:performance.now(),age:0}
-   $('app').dataset.fall='true'
-   $('interval').hidden=true
-   enabled&&mix.cue('fall'+owner)
-  }:null,
+  skid:skidReaction,
   paySP(p,plan,valid){paySP($('p'+p),plan,valid)},
   revealTuners(e){
    const box=document.createElement('section'),cards=document.createElement('div')
@@ -701,12 +711,44 @@ $('help').onclick=()=>panel('本地双人 · 骑乘决斗','<p>单人可选场�
 $('tools').insertAdjacentHTML('beforebegin','<div id="table"></div>')
 const settings=$('settings')
 function syncPreferences(){
- for(const [id,value,label] of [['quick',quick,'快捷出牌'],['sound',enabled,'语音与音效']]){
+ for(const [id,value,label] of [['airflow',looks.environment===2||looks.environment===3&&looks.airflow,'气流线'],['trail',looks.environment===2||looks.environment===3&&looks.trail,'速度尾迹'],['customLook',looks.custom,'专属材质'],['entryFollow',showPrefs.follow,'登场跟拍'],['impactLight',showPrefs.impact,'命中冲击光'],['quick',quick,'快捷出牌'],['sound',enabled,'语音与音效']]){
   const button=$(id)
+  if(id==='airflow'||id==='trail')button.disabled=looks.environment!==3
   button.setAttribute('aria-label',label)
   button.setAttribute('aria-checked',String(value))
   button.textContent=value?'开':'关'
  }
+}
+function saveLook(){
+ try{localStorage.ridingLooks=JSON.stringify(looks)}catch{say('偏好仅本次生效')}
+}
+for(const id of ['look','environment']){
+ $(id).value=String(looks[id])
+ $(id).onchange=()=>{looks[id]=Number($(id).value);saveLook();syncPreferences()}
+}
+for(const id of ['airflow','trail'])$(id).onclick=()=>{looks[id]=!looks[id];saveLook();syncPreferences()}
+$('customLook').onclick=()=>{looks.custom=!looks.custom;saveLook();syncPreferences()}
+$('showTempo').value=showPrefs.mode
+$('showTempo').onchange=()=>{
+ s.tempo=showPrefs.mode=$('showTempo').value
+ try{localStorage.ridingTempo=s.tempo}catch{say('偏好仅本次生效')}
+}
+if($('battleShake')){
+ $('battleShake').value=showPrefs.shake
+ $('battleShake').onchange=()=>{
+  s.shake=showPrefs.shake=+$('battleShake').value
+  try{localStorage.ridingShake=s.shake}catch{say('偏好仅本次生效')}
+ }
+ $('impactLight').onclick=()=>{
+  s.impactLight=showPrefs.impact=!showPrefs.impact
+  try{localStorage.ridingImpact=s.impactLight?'on':'off'}catch{say('偏好仅本次生效')}
+  syncPreferences()
+ }
+}
+$('entryFollow').onclick=()=>{
+ s.followEntry=showPrefs.follow=!showPrefs.follow
+ try{localStorage.ridingEntryFollow=s.followEntry?'on':'off'}catch{say('偏好仅本次生效')}
+ syncPreferences()
 }
 $('quick').onclick=()=>{quick=!quick;try{localStorage.ridingQuick=quick?'on':'off'}catch{say('偏好仅本次生效')}syncPreferences()}
 const tracks=trackPicker({$,seat,solo,setTrack,send,say,getStage:()=>msg?.stage})
@@ -813,7 +855,7 @@ function tick(now){
  if(s.cast)s.cast.age=s.cast.spell?(performance.now()-s.cast.started)/1000:s.cast.age+dt
  if(s.drawTime>=0)s.drawTime+=dt
  if(s.fall)s.fall.age=Math.max(0,(performance.now()-s.fall.start)/1000)
- if(s.action>=0)s.attackTime+=dt
+ if(s.action>=0)s.attackTime=Math.max(s.attackTime,s.strike?.began!=null?(now-s.strike.began)/1000:s.attackTime+dt)
  s.steer=Number(keys.has('KeyD'))-Number(keys.has('KeyA'))
  if(s.bounce&&(s.bounce.age+=dt)>.85)delete s.bounce
  if(game||s.phase==='race')sampleMotion(now)
@@ -824,7 +866,8 @@ function tick(now){
   const r=moving&&m?{...m.own,enemySpeed:m.otherV,enemyMeters:m.other.meters,foeX:m.other.x}:moving||msg?.stage==='count'?{...s.race,foeX:s.foeX}:null
   mix.ride(enabled,r,keys.has('KeyW')||!!(s.countdown!=null&&s.rev>.3),keys.has('KeyS'),!!game,manual,s.fall)
  }
- s.focusDuel=!!(game&&(aim.active||picks.live||game.prompt?.rows.some(r=>r.zone===8&&r.slot<5)||s.action>=0||s.flip?.p===1||s.cast?.p===1||game.prompt?.rows.some(r=>r.enemy&&[4,8].includes(r.zone))))
+ s.focusDuel=!!(game&&(game.prompt?.kind==='SELECT_BATTLECMD'||game.events.some(e=>e.kind==='declare')||aim.active||picks.live||game.prompt?.rows.some(r=>r.zone===8&&r.slot<5)||s.action>=0||s.flip?.p===1||s.cast?.p===1||game.prompt?.rows.some(r=>r.enemy&&[4,8].includes(r.zone))))
+ s.theme=tracks.room?.theme
  const speed=String(road(dt,s))
  aim.draw(now)
  drag.draw()
@@ -835,7 +878,7 @@ function tick(now){
 }
 $('controls').hidden=$('race').hidden=true
 prepareReadout()
-say('连接本机房间…');Promise.all([loadCards(),fetch('/pool.json').then(r=>r.json()),prepared]).then(([,data])=>{setDB(data.catalog,data.models);for(const id of data.actors??[])actorIds.add(id);kits.init(data);return loadCards(data.presets.flatMap(d=>[...d.main,...d.extra])).then(connect)}).catch(e=>{window.stageCurtain.hide();say('卡池载入失败 · '+e.message)})
+say('连接本机房间…');Promise.all([loadCards(),fetch('/pool.json').then(r=>r.json()),prepared]).then(([,data])=>{setDB(data.catalog,data.models);for(const id of data.actors??[])actorIds.add(id);for(const code of data.finishes??[])finishIds.add(code);kits.init(data);return loadCards(data.presets.flatMap(d=>[...d.main,...d.extra])).then(connect)}).catch(e=>{window.stageCurtain.hide();say('卡池载入失败 · '+e.message)})
 function startFrames(){guardedFrames(tick,(error,count)=>{
  diag.record('render-error',count,seq)
  console.error('绘制中断',error)
@@ -849,3 +892,17 @@ function startFrames(){guardedFrames(tick,(error,count)=>{
  }
 })}
 startFrames()
+
+// Vehicle movement remains available with silent or asset-free clients.
+function skidReaction(owner,fatal){
+ if(s.fall)return
+ if(!fatal){
+  if(enabled&&!mix.cue('hurt'+owner)&&typeof AudioContext!=='undefined')tone(125)
+  return
+ }
+ silence()
+ s.fall={owner,p:owner^seat,start:performance.now(),age:0}
+ $('app').dataset.fall='true'
+ $('interval').hidden=true
+ if(enabled&&!mix.cue('fall'+owner)&&typeof AudioContext!=='undefined')tone(125)
+}

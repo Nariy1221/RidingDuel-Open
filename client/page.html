@@ -95,6 +95,22 @@ article{max-height:825px;overflow:auto}
 </select></label>
 <label class="graphics">赛道<select id="track" aria-label="赛道"></select></label>
 <div class="pref" hidden>自定义路线<button type="button" id="exportTrack">导出</button><button id="importTrack" type="button">导入 JSON</button></div>
+<label class="graphics">怪兽演出<select id="showTempo" aria-label="怪兽演出">
+<option value="full">完整</option><option value="standard" selected>标准</option><option value="fast">快速</option>
+</select></label>
+<label class="graphics">战斗震屏<select id="battleShake" aria-label="战斗震屏"><option value="0">关闭</option><option value="0.26">轻微</option><option value="1">标准</option><option value="1.65">强烈</option></select></label>
+<div class="pref">命中冲击光<button id="impactLight" role="switch"></button></div>
+<div class="pref">登场跟拍<button id="entryFollow" role="switch"></button></div>
+<label class="graphics">怪兽风格<select id="look" aria-label="怪兽风格">
+<option value="0">原始材质</option><option value="1">统一精致</option><option value="2">统一幻彩</option>
+<option value="3" selected>精致 × 幻彩</option><option value="4">赛璐璐</option><option value="5">全息投影</option>
+</select></label>
+<div class="pref">专属材质<button id="customLook" role="switch"></button></div>
+<label class="graphics">赛道光影<select id="environment" aria-label="赛道光影">
+<option value="0">关闭</option><option value="1">仅环境融合</option><option value="3" selected>环境融合与战斗光照</option><option value="2">完整增强</option>
+</select></label>
+<div class="pref">气流线<button id="airflow" role="switch"></button></div>
+<div class="pref">速度尾迹<button id="trail" role="switch"></button></div>
 <div class="pref">快捷出牌<button id="quick" role="switch"></button></div>
 <div class="pref">语音与音效<button id="sound" role="switch"></button></div>
 <div class="pref">背景音乐<small id="noMusic">未找到 MP3</small><button id="music" role="switch" hidden>开</button></div>

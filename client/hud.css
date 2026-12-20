@@ -188,7 +188,7 @@ header .player.r{flex-direction:row}
 #app #settings button[role=switch]{min-width:66px;background:#385065;color:white}
 #app #settings button[aria-checked=true]{color:#062328;background:var(--ice)}
 #app #settings button:hover{filter:brightness(1.15);outline:1px solid white}
-#settings #quality,#settings #track{padding:7px 10px;background:#203d53;border-radius:5px;color:#eefaff;border:none;font:inherit;cursor:pointer;color-scheme:dark}
+#settings .graphics select{padding:7px 10px;background:#203d53;border-radius:5px;color:#eefaff;border:none;font:inherit;cursor:pointer;color-scheme:dark}
 #settings #track:focus-visible{outline:2px solid var(--ice)}
 #settings #musicVolume{width:0;flex:1;min-width:0}
 #app .pref[hidden]{display:none}

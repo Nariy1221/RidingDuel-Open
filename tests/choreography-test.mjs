@@ -1,0 +1,221 @@
+import assert from 'node:assert/strict'
+import {exchange} from '../effects/combat.js'
+import {focusMix} from '../effects/escort.js'
+import {entrance} from '../racing/tempo.mjs'
+const a={attack:1800,position:1}
+for(const points of [1200,1800,2200]){
+ const vs=exchange(a,{attack:points,position:1})
+ assert(vs.pair&&!vs.shield)
+ assert.equal(vs.toHit,points<=1800)
+ assert.equal(vs.fromHit,points>=1800)
+ const guard=exchange(a,{position:4,defense:points})
+ assert.equal(guard.shield,points>1800)
+ assert.equal(guard.toHit,points<1800)
+ assert(!guard.pair)
+}
+assert(!exchange(a,{position:8,defense:3000}).shield)
+assert(!exchange(a,null).pair)
+const zero=exchange({attack:0},{position:1,attack:0})
+assert(zero.pair&&!zero.fromHit&&!zero.toHit)
+for(const hz of [20,60,120]){
+ const s={focusDuel:true}
+ for(let i=0;i<hz*2;i++){
+  const x=focusMix(s,1/hz)
+  assert(x>=(s.duelMix??0)&&x<=1)
+  s.duelMix=x
+ }
+ assert(s.duelMix>.999)
+ s.focusDuel=false
+ for(let i=0;i<hz*2;i++)s.duelMix=focusMix(s,1/hz)
+ assert(s.duelMix<.002)
+}
+for(const sync of [false,true]){
+ const [a,b,c]=['full','standard','fast'].map(mode=>entrance(mode,sync))
+ assert(a.start>b.start&&b.start>c.start)
+ assert(a.duration>b.duration&&b.duration>c.duration)
+}
+console.log('PASS exchange, focus and entrance modes')
+
+for(const seat of [0,1]){
+ const {meteorEvent}=await import('../effects/meteor.js')
+ for(let count=0;count<=5;count++){
+  const s={}
+  const send=e=>meteorEvent(s,{p:0,i:0,...e},seat,{sides:[{field:[{code:24696097}]}]})
+  send({kind:'chain',zone:4,code:24696097})
+  send({kind:'reveal',adjust:[],count})
+  const grant=s.stars[seat*10]
+  assert.equal(grant.count,count)
+  for(let j=1;j<=count;j++){
+   send({kind:'declare'});send({kind:'declare',redirect:true})
+   assert.equal(grant.used,j)
+  }
+  send({kind:'leave'})
+  assert(!s.stars[seat*10])
+ }
+}
+console.log('PASS both seats, 0-5 tuners and redirection')
+
+{
+ const {departureKind,visibleEvents}=await import('../engine/visual-moves.mjs')
+ for(const [reason,zone,kind] of [[1,16,'destroy'],[2,16,'tribute'],[8,16,'material'],[64,16,'grave'],[64,32,'banish'],[64,2,'return'],[64,4,'control']]){
+  assert.equal(departureKind(reason,zone),kind)
+ }
+ const events=[{kind:'leave',why:'resolved'}]
+ const duel={events,visualMoves:new Map([[0,{kind:'tribute'}]])}
+ assert.equal(visibleEvents(duel)[0].visual.kind,'tribute')
+ assert(!('visual' in events[0]))
+ const {cueEvent}=await import('../effects/event-layer.js')
+ const s={},send=e=>cueEvent(s,e,0)
+ send({kind:'chain',p:1,zone:4,i:0,link:1,code:73580471,monster:true})
+ send({kind:'chain',p:0,zone:4,i:2,link:2,code:44508094,monster:true})
+ send({kind:'solving',stack:[{link:2,code:44508094}],denials:[{link:1}]})
+ send({kind:'negate',link:1})
+ send({kind:'leave',p:1,i:0,why:'destroy'})
+ send({kind:'resolve',link:2,code:44508094})
+ send({kind:'resolve',link:1,code:73580471})
+ assert(s.cues.some(c=>c.kind==='protect'))
+ assert(!s.cues.some(c=>c.kind==='rose'))
+ send({kind:'chain',p:1,zone:4,i:0,link:1,code:73580471,monster:true})
+ send({kind:'solving',stack:[{link:1,code:73580471}]})
+ // A different monster leaves while the source survives.
+ send({kind:'leave',p:1,i:3,why:'destroy'})
+ send({kind:'resolve',link:1,code:73580471})
+ assert(s.cues.some(c=>c.kind==='rose'))
+}
+console.log('PASS presentation metadata, cancellation and protection')
+
+{
+ const {flightFrames,flightPath}=await import('../effects/meteor.js')
+ const {Vector3}=await import('three')
+ const enter=Array.from({length:180},(_,i)=>[i*4,0,-200+i,.1,.1,.1,new Uint16Array([0,0,0,10,5,8])])
+ const frames=flightFrames({clips:{enter}})
+ assert.equal(frames.length,49)
+ assert.deepEqual(frames[0],frames[48])
+ const start=new Vector3(0,.32,0),goal=new Vector3(.71,.1,.82)
+ for(const i of [0,1,2,3,4]){
+  const at=i===4?.315:.56
+  const standby=flightPath(start,goal,i,0,0,.72)
+  const hit=flightPath(start,goal,i,at,0,.72)
+  assert(standby.pos.distanceTo(start)<.0001)
+  const nose=new Vector3(-.02,-.09,.43).applyQuaternion(hit.q).multiplyScalar(.72).add(hit.pos)
+  assert(nose.distanceTo(goal)<.12)
+ }
+ const loop=r=>flightPath(start,goal,4,.33+r*.58,r,.72)
+ assert(loop(.5).pos.y>start.y+.5)
+ assert(loop(.26).trail.y>0&&loop(.72).trail.y<0)
+ assert(loop(1).pos.distanceTo(start)<.0001)
+ console.log('PASS centered wing poses, nose contact, climbing turn and recovery')
+}
+
+for(const [mode,ratio] of [['full',1],['standard',.77],['fast',.52]]){
+ for(const [sync,red,start] of [[false,false,.88],[true,false,1.74],[true,true,1.39]]){
+  assert.equal(entrance(mode,sync,red).start,start*ratio)
+ }
+}
+
+import {firingLine,styles} from '../effects/attack-paths.js'
+import {clashMs,soloMs} from '../racing/beats.mjs'
+{
+ const emitters=[0,5,8,14,111,124,139,159,162,171]
+ for(const [code,id] of Object.entries(styles)){
+  assert(soloMs(+code)>=1260)
+  if(!emitters.includes(id))continue
+  for(const side of [-1,1])for(const pair of [true,false]){
+   const stage={},goal={x:pair?0:-side*3,y:3,z:pair?-7:-2}
+   const yaw=firingLine(stage,id,side,goal,4,pair)
+   assert((stage.x-goal.x)*side>=6)
+   assert(Math.sin(yaw)*side<0)
+   if(id===139)assert(Math.abs(goal.x-stage.x)>10)
+  }
+ }
+ for(const code of [60800381,25862681,74860293]){
+  const t=clashMs(74860293,code,false)
+  assert(t>3100)
+  assert.equal(clashMs(code,74860293,false),t)
+ }
+ assert.equal(clashMs(25862681,74860293,true),2100)
+ console.log('PASS firing lanes, direct attacks and four-wave counter timing')
+}
+
+import {reaction} from '../effects/recoil.js'
+for(const kind of ['battle','effect','direct']){
+ for(const side of [-1,1]){
+  const rolls=Array.from({length:141},(_,i)=>reaction({age:i*.01,side,force:1,kind}).roll*-side)
+  assert(rolls.every(x=>x>=0))
+  assert(rolls.every((v,i)=>!i||(i<=15?v>=rolls[i-1]:v<=rolls[i-1])))
+  assert.equal(Math.abs(rolls.at(-1)),0)
+ }
+}
+console.log('PASS single recoil without secondary sway')
+
+// Ordinary opening, with no seeded field or synthetic event.
+{
+ const {presets}=await import('../engine/decks.mjs')
+ const {Duel,stateHash}=await import('../engine/engine.mjs')
+ const {visibleEvents,battleRisk}=await import('../engine/visual-moves.mjs')
+ const {cueEvent}=await import('../effects/event-layer.js')
+ const decks=[97021916,14898066].map(code=>{
+  const {main,extra}=structuredClone(presets.find(x=>x.id==='jack'))
+  const i=main.indexOf(code)
+  assert(i>=0)
+  main.push(...main.splice(i,1))
+  return {main,extra}
+ })
+ const duel=new Duel(0,2,false,[],{setup:{seed:[1,2,3,4],decks}})
+ try{
+  for(const choice of ['召唤 暗黑共鸣者','怪兽区','结束回合','召唤 血腥魔兽人','怪兽区','战斗阶段','攻击 血腥魔兽人','暗黑共鸣者']){
+   const {rows,multi}=duel.prompt
+   const i=rows.findIndex(r=>r.label.includes(choice))
+   assert(i>=0,choice)
+   assert(duel.answer(duel.actor,multi?[i]:i))
+  }
+  const hash=stateHash(duel),events=visibleEvents(duel)
+  assert.equal(hash,stateHash(duel))
+  assert(events.some(e=>e.kind==='damage'&&e.n>0))
+  assert.equal(duel.view(0).sides[0].field[0].code,97021916)
+  const strike=events.find(e=>e.kind==='strike')
+  assert.deepEqual(strike.visual.protected,[{p:0,i:0}])
+  for(const seat of [0,1]){
+   const s={cues:[]}
+   cueEvent(s,strike,seat)
+   assert(!s.cues.length)
+   cueEvent(s,{kind:'impact',visual:strike.visual},seat)
+   assert.equal(s.cues[0].key,seat*10)
+   for(const zone of [4,8,16,32]){
+    cueEvent(s,{kind:'target',dest:{p:1,slot:1,zone},link:1},seat)
+    const dest=s.cues.at(-1)
+    assert.equal(dest.key,zone<16?(1-seat)*10+(zone===4?1:6):20+(1-seat)*2+(zone===16?0:1))
+    assert.equal(dest.code,0)
+   }
+   cueEvent(s,{kind:'resolve',visual:{swaps:[{p:0,i:0,to:1},{p:1,i:1,to:0}]}},seat)
+   assert.deepEqual(s.cues.slice(-2).map(x=>[x.key,x.target]),[[10*seat,10*(1-seat)+1],[10*(1-seat)+1,10*seat]])
+  }
+ }finally{duel.destroy()}
+ const card={controller:0,sequence:0,location:4,attack:1000}
+ assert.deepEqual(battleRisk({card,target:{...card,controller:1,position:4,defense:1200,destroyed:false}},0),[])
+ assert.deepEqual(battleRisk({card,target:null},0),[])
+ console.log('PASS engine protection, both seats, zone anchors and swap metadata')
+}
+
+{
+ const {cueEvent}=await import('../effects/event-layer.js')
+ for(const seat of [0,1]){
+  for(const [code,kind] of [[44508094,'rayStop'],[60800381,'brake']]){
+   const s={}
+   cueEvent(s,{kind:'block',p:0,i:0,j:1},seat,{sides:[{field:[{code}]}]})
+   assert.equal(s.cues[0].kind,kind)
+   assert.equal(s.cues[0].target,(1-seat)*10+1)
+  }
+  for(let count=0;count<=5;count++){
+   const s={},source={p:0,i:0,zone:4,monster:true,link:1,code:24696097}
+   const send=kind=>cueEvent(s,{...source,kind},seat)
+   send('chain')
+   cueEvent(s,{kind:'reveal',count,adjust:Array.from({length:5},(_,i)=>i<count)},seat)
+   send('resolve')
+   send('chain')
+   send('resolve')
+   assert.deepEqual(s.cues.filter(c=>c.kind==='copies').map(c=>c.count),count>1?[count]:[])
+  }
+ }
+}
+console.log('PASS both seats, attack cancellation and reveal-scoped copies')

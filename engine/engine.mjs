@@ -1,5 +1,6 @@
 import {AttackHistory} from './attack-history.mjs'
 import {printedRules} from './printed-rules.mjs'
+import {departureKind,battleRisk,signal} from './visual-moves.mjs'
 import {levels,validSum,sumChoice} from './material-sum.mjs'
 import {read} from './card-data.mjs'
 import {openScripts} from '../tools/scripts.mjs'
@@ -247,6 +248,9 @@ export class Duel{
   return true
  }
  step(){
+  this.visualMoves=new Map()
+  let combatRisk=null
+  const onLink=()=>this.links[this.resolvingLink-1]
   this.frames=[[],[]];this.closedChain=[];this.events=[];this.prompt=null;this.actor=null
   const h=this.h
   let last
@@ -262,9 +266,54 @@ export class Duel{
     const push=(kind,data={})=>this.events.push({kind,...data})
     switch(m.type){
      case M.SUMMONING:case M.SPSUMMONING:case M.FLIPSUMMONING:
+      this.summonSlot=m.sequence
       this.summon={p:m.controller^this.first,code:m.position&5?m.code:0,done:false};break
      case M.SUMMONED:case M.SPSUMMONED:case M.FLIPSUMMONED:
       if(this.summon)this.summon.done=true;break
+     case M.SWAP:{
+      const {card1:a,card2:b}=m
+      if(a.location!==4||b.location!==4||a.controller===b.controller)break
+      const link=onLink()
+      if(link)this.swapVisuals??=new WeakMap()
+      const moves=[{p:a.controller^this.first,i:a.sequence,to:b.sequence},{p:b.controller^this.first,i:b.sequence,to:a.sequence}]
+      if(link)this.swapVisuals.set(link,[...(this.swapVisuals.get(link)??[]),...moves])
+      else if(this.events.length)for(const move of moves)signal(this,this.events.length-1,'swaps',move)
+      break
+     }
+     case M.HINT:{
+      // HINT_CARD by itself does not imply protection. Require a matching
+      // public threatened battler or a public target of the resolving link.
+      if(m.hint_type!==10)break
+      const code=Number(m.hint),link=onLink()
+      if(link){
+       const targets=link.targets.filter(t=>t.zone===4&&!t.gone&&t.publicCode===code)
+       // A field wipe has no selected targets. Only attribute a public hint
+       // when exactly one exposed card in its destruction range matches.
+       if(!link.targets.length&&[44095762,73580471,53582587].includes(link.code)){
+        const candidates=[]
+        const sides=this.view(0).sides
+        for(const [owner,row] of sides.entries())row.field.slice(0,5).forEach((c,slot)=>{
+         if(!(c?.position&5)||c.code!==code)return
+         if(link.code===44095762&&(owner===link.p||!(c.position&1)))return
+         candidates.push({p:owner,slot,publicCode:code})
+        })
+        if(candidates.length===1)targets.push(candidates[0])
+       }
+       if(targets.length){
+        this.resisted??=new WeakMap()
+        const seen=this.resisted.get(link)??new Set()
+        for(const t of targets)seen.add(t)
+        this.resisted.set(link,seen)
+       }
+      }else if(combatRisk){
+       for(const {p,i} of combatRisk.risks){
+        const c=this.view(0).sides[p].field[i]
+        if(c?.position&5&&c.code===code)signal(this,combatRisk.index,'protected',{p,i})
+       }
+      }
+      break
+     }
+     case M.DAMAGE_STEP_END:combatRisk=null;break
      case M.NEW_TURN:this.active=p;this.turn++;break
      case M.NEW_PHASE:
       this.summon=null;this.attack=null;this.phase=m.phase;this.attackedThisPhase=false
@@ -357,6 +406,14 @@ export class Duel{
          if(!t.gone&&t.zone===4&&this.view(t.p).sides[t.p].field[t.slot]?.disabled)this.veiled.set(t.p*10+t.slot,this.turn)
        }
       }
+      const ice=this.iceZones?.get(this.links[m.chain_size-1])
+      if(ice)this.visualMoves.set(this.events.length,{zones:[...ice]})
+      const resolved=this.links[m.chain_size-1]
+      for(const swap of this.swapVisuals?.get(resolved)??[])signal(this,this.events.length,'swaps',swap)
+      if(!resolved?.negated)for(const t of this.resisted?.get(resolved)??[]){
+       if(!t.gone&&this.view(0).sides[t.p].field[t.slot]?.code===t.publicCode)
+        signal(this,this.events.length,'protected',{p:t.p,i:t.slot})
+      }
       push('resolve',{stopTune:this.links[m.chain_size-1]?.stopTune,link:m.chain_size,depth:this.links.length,lostSource:this.links[m.chain_size-1]?.lostSource,destroyedBy:this.links[m.chain_size-1]?.destroyedBy,missing:this.links[m.chain_size-1]?.targets.filter(t=>t.gone).map(t=>({code:t.publicCode,outcome:t.outcome,revivedBy:t.revivedBy,destroyedBy:t.destroyedBy})),remaining:this.links.slice(0,m.chain_size-1).map(l=>({link:l.link,targets:structuredClone(l.targets)})),code:this.links[m.chain_size-1]?.code});if(this.links.length>1||this.links[m.chain_size-1]?.targets.length>1)this.capture();break
      case M.ATTACK:{
       this.attackedThisPhase=true
@@ -367,11 +424,22 @@ export class Duel{
       this.oldTargetLeft=false;this.retargeting=false;this.arrivals=new Set()
       break
      }
-     case M.BATTLE:if(this.attack)push('strike',this.attack);break
+     case M.BATTLE:if(this.attack){
+      const index=this.events.length,risks=battleRisk(m,this.first)
+      combatRisk={index,risks}
+      for(const {p,i,prevented} of risks)if(prevented)signal(this,index,'protected',{p,i})
+      push('strike',this.attack)
+     }break
      case M.ATTACK_DISABLED:if(this.attack)push('block',this.attack);break
      case M.DAMAGE:push('damage',{p,n:m.amount,hit:this.attack&&this.phase>=8&&this.phase<=128&&(this.events.some(e=>e.kind==='strike')||m.amount===0)?(this.attack.j<0?'direct':'battle'):'effect'});break
      case M.MOVE:{
       const from=m.from.controller^this.first,i=index(m.from)
+      const resolving=this.links[this.resolvingLink-1]
+      if(m.to.location===32&&resolving?.code===52687916&&[2,4,8,16].includes(m.from.location)){
+       this.iceZones??=new WeakMap()
+       if(!this.iceZones.has(resolving))this.iceZones.set(resolving,new Set())
+       this.iceZones.get(resolving).add(m.from.location===8?4:m.from.location)
+      }
       if(this.attack&&m.from.location===4&&from!==this.attack.p){
        if(i===this.attack.j)this.oldTargetLeft=true
        this.arrivals?.delete(i)
@@ -407,6 +475,14 @@ export class Duel{
        this.revivals=this.revivals.filter(b=>!(b.p===from&&b.i===i||b.owner===from&&b.monster===i))
        const prior=this.events.at(-1)
        const follows=why==='destroy'&&prior?.binding?.owner===from&&prior.binding.monster===i&&prior.why==='destroy'
+       if(m.from.location===4&&i<5){
+        const kind=departureKind(m.reason,m.to.location)
+        const interrupted=this.summon&&!this.summon.done&&this.summon.p===from&&this.summonSlot===i&&this.summon.code===m.card&&m.card
+        if(kind||interrupted)this.visualMoves.set(this.events.length,{
+         kind:interrupted?(this.syncTarget===m.card?'stopSync':'stopSummon'):kind,
+         ...(kind==='control'?{p:m.to.controller^this.first,i:m.to.sequence}:{})
+        })
+       }
        push('leave',{p:from,i,why,binding,viaCall:follows||undefined})
        if(binding&&this.links.length>1)this.capture()
       }

@@ -1,3 +1,7 @@
+import {cueEvent,cueChanges} from '../effects/event-layer.js'
+import {meteorEvent} from '../effects/meteor.js'
+import {exchange} from '../effects/combat.js'
+import {tempo,entrance} from '../racing/tempo.mjs'
 const voiceGroups=typeof PACK_VOICE==='undefined'?{routine:[],special:[],summon:[]}:PACK_VOICE
 import {paymentPlan,layerTime,handoff,exitTime,summonTime,beats,clock,drawRate,drawPeak,drawVoiceLead,hitRecovery,strikeRecovery} from '../racing/beats.mjs'
 
@@ -52,13 +56,14 @@ export function createPresentation({seat,names,assets,view,sound,current,
   catch(error){
    if(!current(g,version))return
    materials=null
-   s.cast=s.flip=s.onDraw=null
+   s.arrivals=s.cast=s.flip=s.onDraw=null
    s.action=s.drawTime=-1
    try{view.lock(false)}finally{view.failed(error)}
   }
  }
  async function run(s,old,g,version,source=g,final=true){
   s.phase='plan';view.lock(true)
+  const mode=s.tempo,pace=tempo(mode)
   const fast=source.events.some(e=>e.kind==='solving'&&e.depth>=6)
   let duration=0
   const valid=()=>current(source,version)
@@ -74,6 +79,20 @@ export function createPresentation({seat,names,assets,view,sound,current,
   for(const code of g.sides[seat].hand)ensureModel(code)
   if(needed.length&&!timed)await Promise.race([Promise.all(needed),wait(1500)])
   if(!valid())return
+  // Live play has no future event list. Let independent actions overlap,
+  // then wait only for the outstanding part of a dependent appearance.
+  if(s.entryEnds?.size){
+   const at=now()
+   let end=at
+   for(const [key,until] of s.entryEnds){
+    const p=(Math.floor(key/10)^seat),i=key%10
+    if(until<=at){s.entryEnds.delete(key);continue}
+    const was=old?.sides[p].field[i],next=g.sides[p].field[i]
+    if(!was||was.code!==next?.code||was.position!==next?.position||
+      g.events.some(e=>['strike','declare','block','reveal','damage'].includes(e.kind)||e.kind==='leave'&&e.p===p&&e.i===i))end=Math.max(end,until)
+   }
+   if(end>at){await wait(Math.ceil(end-at));if(!valid())return}
+  }
   let step=clock(now,wait)
   const afterEntrance=[]
   let deferChain=false
@@ -82,6 +101,14 @@ export function createPresentation({seat,names,assets,view,sound,current,
   for(const [j,e] of g.events.entries()){
    if(!valid())return
    const p=e.p^seat,i=e.i
+   meteorEvent(s,e,seat,old)
+   cueEvent(s,e,seat,old)
+   for(const move of e.visual?.swaps??[]){
+    const owner=move.p^seat
+    ;(s.transfers??=new Map()).set((1-owner)*10+move.to,owner*10+move.i)
+    s.departures.set(owner*10+move.i,'control')
+    duration=Math.max(duration,910)
+   }
    if(e.missedEffects?.length){
     const prior=source.events[source.events.indexOf(e)-1]
     if(!(prior?.kind==='arrival'&&prior.extra&&source.frames?.some(f=>source.events[f.at]===e)))view.missed?.(e)
@@ -147,8 +174,11 @@ export function createPresentation({seat,names,assets,view,sound,current,
     s.onDraw=null
    }
    if(e.kind==='reveal'&&e.adjust){
+    const grant=Object.values(s.layers??{}).find(l=>l.code===24696097&&!l.denied)
+    const flight=s.stars?.[grant?.key]
+    if(flight)flight.revealing=true
     const close=view.revealTuners?.(e)
-    try{await wait(timing[j]||2450)}finally{close?.()}
+    try{await wait(timing[j]||2450)}finally{if(flight)delete flight.revealing;close?.()}
    }else if(e.kind==='reveal'){say('公开手牌 · '+e.codes.map(name).join(' / '));await step(timing[j])}
    if(e.kind==='declare'){
     say('')
@@ -219,7 +249,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
     }
     if(!sound.cue)chainTone(800)
     const lead=e.link===1?560:e.link===2?675:480
-    const cueWait=timed?step:wait
+    const cueWait=timed?step:ms=>wait(Math.round(ms*pace.chain))
     const buildTime=timed?Math.min(lead,timing[j]||0):lead
     await cueWait(buildTime)
     if(!valid())return
@@ -227,32 +257,40 @@ export function createPresentation({seat,names,assets,view,sound,current,
     await cueWait(Math.max(timed?0:260,(timing[j]||0)-buildTime))
     continue
    }
-   if(e.kind==='block'&&view.battle){
-    view.battle('block',e,old);fx('block')
+   if(e.kind==='block'){
+    view.battle?.('block',e,old);fx('block')
     await step(timing[j])
     if(!valid())return
     continue
    }
-   if(e.kind==='strike'||e.kind==='block'){
+   if(e.kind==='strike'){
     view.battle?.('strike',e,old)
     const id=s.fields[p][i]
     if(id!=null){
-     s.strike=assets.strike(id,e.kind==='block');s.action=p*10+i;s.attackTime=0;s.target=e.j<0?-1:(1-p)*10+e.j
-     say(name(codes[id])+(e.kind==='block'?' · 攻击被无效':e.j<0?' · 直接攻击':' · 攻击'))
+     s.strike=assets.strike(id,false);s.action=p*10+i;s.attackTime=0;s.target=e.j<0?-1:(1-p)*10+e.j
+     say(name(codes[id])+(e.j<0?' · 直接攻击':' · 攻击'))
      s.strike.impact=timing[j]/1000
+     const from=old?.sides?.[e.p]?.field?.[i]
+     const target=e.j>=0?old?.sides?.[1-e.p]?.field?.[e.j]:null
+     s.strike.exchange=exchange(from,target)
+     const grant=s.stars?.[s.action]
+     if(from?.code===24696097&&grant?.used>0&&grant.used<grant.count)s.strike.echo=grant.used-1
+     s.strike.began=now()
      if(!fx('attack',Math.max(0,timing[j]-490)))tone(275)
     }
     await step(timing[j])
     if(id!=null){
      if(!valid())return
-     if(e.kind==='block')fx('block')
-     else if(!g.events.some(ev=>ev.kind==='damage'&&ev.n>0))fx('damage')
-     s.attackTime=Math.max(s.attackTime,s.strike.impact);s.strike.hit=true;duration=Math.max(duration,strikeRecovery)
+     if(s.strike.returnTime)duration=Math.max(duration,Math.ceil(1000*s.strike.returnTime))
+     if(!g.events.some(ev=>ev.kind==='damage'&&ev.n>0))fx('damage')
+     if(e.visual?.protected?.length)cueEvent(s,{kind:'impact',visual:e.visual},seat)
+     s.attackTime=Math.max(s.attackTime,s.strike.impact);s.strike.hit=true;duration=Math.max(duration,codes[id]===24696097&&s.strike.echo==null?2740:codes[id]===24696097?990:strikeRecovery)
     }
    }
    if(e.kind==='damage'&&e.n>0){
     const kind=e.hit,n=e.n,force=({direct:1,battle:.59,effect:.36})[kind]*(.52+.55*Math.min(1,n/3000))
-    const fatal=(g.winner===0||g.winner===1)&&g.winner!==e.p&&g.sides[e.p].lp===0
+    const fatal=(g.winner===0||g.winner===1)&&g.winner!==e.p&&g.sides[e.p].lp===0&&
+     !g.events.slice(j+1).some(x=>x.kind==='damage'&&x.p===e.p&&x.n>0)
     view.skid?.(e.p,fatal)
     s.hits[p]={amount:n,age:0,kind,force:Math.max(.79,force),side:p?-1:1};if(!p)s.stun=1.35
     view.hit(p,e.p,g.sides[e.p])
@@ -260,13 +298,18 @@ export function createPresentation({seat,names,assets,view,sound,current,
     duration=Math.max(duration,hitRecovery)
    }
    if(e.kind==='leave'){
-    if(!fast&&e.why==='destroy')duration=Math.max(duration,i<5?910:1180)
+    if(!fast&&e.why==='destroy')duration=Math.max(duration,i<5?Math.round(910*pace.release):1180)
     if(e.binding&&source.events[source.events.indexOf(e)+1]?.viaCall)view.chain?.('bond',e)
     if(e.viaCall){view.chain?.('follow',e,old);await wait(1000);if(!valid())return}
     if(e.why==='destroy'&&i<5&&g.events.find(x=>x.kind==='resolve')?.code===44095762){
      view.shield?.(p,i)
     }
-    s.departures.set(10*p+i,e.why)
+    const kind=e.visual?.kind??e.why
+    s.departures.set(10*p+i,kind)
+    if(i<5&&e.visual&&kind!=='material'){
+     duration=Math.max(duration,Math.round(910*pace.release))
+     if(kind==='control')(s.transfers??=new Map()).set((e.visual.p^seat)*10+e.visual.i,10*p+i)
+    }
     if(e.why==='material'&&g.summoning&&!materials)materials=old
    }
   }
@@ -279,7 +322,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
   if(lines?.tuning){
    const ms=await Promise.race([new Promise(resolve=>voice(lines.tuning,false,resolve,valid)),wait(5000).then(()=>0)])
    if(!valid())return
-   if(ms>1490)await wait(ms-1490)
+   if(ms>1490*pace.gate)await wait(ms-1490*pace.gate)
    if(!valid())return
   }
   if(materials&&g.summoning){
@@ -287,6 +330,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
   }
   if(materials){old=materials;materials=null}
   s.cast=null;s.flip=null
+  s.arrivals=new Map()
   const sets=[],rings=new Map(),setOwners=new Set(),entrances=new Set()
   s.onRing=(p,i)=>{const key=rings.get(p*10+i);if(key&&valid())fx(key)}
   s.onBreak=()=>{if(valid())fx('shatter')}
@@ -294,6 +338,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
    const row=g.sides[p^seat]
    row.field.forEach((c,i)=>{
     const was=old.sides[p^seat].field[i]
+    if(s.transfers?.has(10*p+i))return
     // Face-up spell/trap placement is already animated by the chain above.
     if(i>=5&&c&&(c.position&5)){
      if(was&&!(was.position&5)&&!activated.has(10*p+i))fx('open')
@@ -302,6 +347,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
     const arrival=c&&g.events.findLast(e=>e.kind==='arrival'&&e.p===(p^seat)&&e.i===i)
     if(c&&(!was||s.departures.has(10*p+i)&&(arrival||was.code!==c.code))){
      const sync=i<5&&!!arrival?.extra&&assets.synchro?.(c.code)!==false
+     const plan=entrance(mode,sync,s.actors?.[codes.indexOf(c.code)]?.red)
      let cue=lines?.field?.[p^seat]?.[i]
      // One call per simultaneous group. Never queue a row of stale card names.
      const group=c.position&5?entrances:setOwners
@@ -315,7 +361,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
      if(repeat)cue=undefined
      if(sync&&cue){
       sound.prepare(cue)
-      later(()=>{if(valid())voice(cue,false,undefined,valid)},1490)
+      later(()=>{if(valid())voice(cue,false,undefined,valid)},plan.voice)
      }else if(!(c.position&5))voice(cue,false,undefined,valid)
      else voice(cue,voiceGroups.summon.includes(cue)?'routine':false,undefined,valid)
      if(i<5&&(c.position&5)){
@@ -329,12 +375,13 @@ export function createPresentation({seat,names,assets,view,sound,current,
       }else{
        rings.set(10*p+i,repeat?'followup':'summon')
       }
-      announce(c,name(c.code),c.level??assets.level(c.code),sync?1740:fast?270:880,sync?1530:fast?980:1460,undefined,sync)
+      announce(c,name(c.code),c.level??assets.level(c.code),fast&&!sync?270:plan.title,Math.round((sync?1530:fast?980:1460)*plan.rate),undefined,sync)
      }
      if(i>=5||!(c.position&5))sets.push(i)
      s.cast={p,i,age:0,id:i>=5?8:codes.indexOf(c.code),sync}
-     duration=Math.max(duration,sync?3300:i>=5?1150:fast?summonTime:2010)
-     say(names[p^seat]+(i>=5?' 盖放卡片':sync?' 同调召唤 '+name(c.code):c.position&5?(c.position===4?' 守备召唤 ':' 召唤 ')+name(c.code):' 未公开怪兽'))
+     if(i<5&&(c.position&5))s.arrivals.set(10*p+i,{sync,plan,counts:sync?s.syncCounts:null})
+     duration=Math.max(duration,i>=5?1150:fast&&!sync?summonTime:plan.duration)
+     say(names[p^seat]+(i>=5?' 盖放卡片':sync?' 同调召唤 '+name(c.code):arrival?.revived&&c.position&5?' 复活 '+name(c.code):c.position&5?(c.position===4?' 守备召唤 ':' 召唤 ')+name(c.code):' 未公开怪兽'))
     }else if(was&&(!c||c.position!==was.position)){
      const reveal=i<5&&c&&(c.position&5)
      if(c&&i<5)fx('change')
@@ -344,6 +391,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
    })
   }
   if(sets.length)fx(sets.length>1?'pair':'set',980)
+  cueChanges(s,old,g,seat)
   view.commit(final?source:g)
   if(fast&&g.events.some(e=>e.kind==='resolve'))view.chain?.('result',g.events.find(e=>e.kind==='resolve'),g)
   if(g.winner!=null&&s.fall){
@@ -358,6 +406,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
    if(g.winner!=null&&old?.winner==null)fx('finish',1300)
    for(const key of lines?.finale??[])voice(key)
   }
+  s.arrivals=null
   if(duration)await wait(duration)
   if(!valid())return
   const triggered=g.events.find(e=>e.onSummon)
