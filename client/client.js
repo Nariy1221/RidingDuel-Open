@@ -624,7 +624,7 @@ function render(){
   },'card'+(selected===i?' on':'')+(legal?' legal':''))
   if(legal&&idle)drag.bind(b,q,i,code,db[code],game.sides[seat])
   if(handFaces[i]?.code!==code)handFaces[i]={code,canvas:card(code)}
-  b.append(handFaces[i].canvas);b.title=name(code);b.setAttribute('aria-label',name(code));
+  b.append(handFaces[i].canvas);b.setAttribute('aria-label',name(code));
   const caption=document.createElement('small');caption.textContent=name(code);b.append(caption);b.onmouseenter=()=>info(code);b.onmouseleave=()=>{if(!busy&&game)info(focusCode())}
  })
  if(extra.paint()){if(extra.prompt)picks.prompt(extra.prompt,game);return}

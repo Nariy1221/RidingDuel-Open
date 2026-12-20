@@ -134,10 +134,6 @@ export function cockpit({seat,fieldAnchor,get,send,show,card,name,choose,grave})
    return '支付 2 SPC'+(!foes?' · 只能破坏己方卡':'')
   }
   if(r.code===84749824)return '支付 2000 LP · 无效发动并破坏'
-  if(r.code===11069680&&r.zone===2){
-   const tuners=g.sides[seat].hand.filter(c=>get().db[c]?.type&4096)
-   return '丢弃自身和'+(tuners.length===1?name(tuners[0]):'1 只调整')+' · 检索同调士'
-  }
   if(r.code===44508094&&r.zone===4&&g.links?.length){
    const top=g.links.at(-1)
    return '解放自身 · 无效'+mine(top.p)+name(top.code)
