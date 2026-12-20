@@ -151,6 +151,7 @@ function receive(a){
  }
  if(!tracks.room&&(a.type==='pace'||a.type==='race'))return
  if(a.type==='pace'){stream.add(a,performance.now());if(a.pass&&!busy)voice(a.pass,true);return}
+ if(a.stage)window.parent?.ridingMusic?.countdown?.(a.stage==='count'||(a.stage==='wait'&&!!a.ready?.some(Boolean)))
  if(a.type==='race'){
   if(a.stage==='count'&&settings.open)settings.close()
   msg.stage=a.stage;track(a);if(a.stage==='race')stream.add(a,performance.now());s.phase=a.stage==='race'?'race':'ready'
@@ -718,7 +719,7 @@ $('go').onclick=async()=>{
  if(!msg?.online[seat]||msg.stage!=='wait')return
  const request=msg
  mix.reset()
- if(!msg.ready[seat])startMusic()
+ if(!msg.ready[seat])startMusic(true)
  const world=msg.world
  if(enabled&&!msg.ready[seat]){
   $('go').disabled=true

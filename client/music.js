@@ -9,9 +9,10 @@ function player(owner){
   let enabled=true, started=false, list=[], index=0, failed=0, token=0
   try{enabled=owner.localStorage.getItem('music')!=='off'}catch{}
   const refresh=()=>owner.dispatchEvent(new owner.Event('musicchange'))
-  let base=audio.volume,low=false,ramp
+  let base=audio.volume,low=false,ramp,intro=false
   function duck(value){
     low=value;owner.clearInterval(ramp)
+    if(intro){audio.volume=0;return}
     const goal=base*(low?.48:1)
     ramp=owner.setInterval(()=>{
       const delta=goal-audio.volume
@@ -58,7 +59,13 @@ function player(owner){
     refresh()
     play()
   }).catch(()=>{})
-  function start(){
+  function countdown(value){
+    if(value===intro)return
+    intro=value
+    duck(low)
+  }
+  function start(quiet=false){
+    countdown(quiet)
     if(!started){started=true;play()}
   }
   function toggle(){
@@ -77,7 +84,7 @@ function player(owner){
     try{owner.localStorage.setItem('musicVolume',String(percent))}catch{}
     refresh()
   }
-  return {start,toggle,volume,duck,update(button,slider){
+  return {start,countdown,toggle,volume,duck,update(button,slider){
     slider.parentElement.hidden=!list.length
     slider.value=Math.round(base*100)
     slider.nextElementSibling.textContent=slider.value+'%'
