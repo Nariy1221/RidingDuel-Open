@@ -271,7 +271,11 @@ export class Duel{
       if(m.phase===8||m.phase===512)push('phase',{p:this.active,phase:m.phase})
       break
      case M.ADD_COUNTER:case M.REMOVE_COUNTER:if(m.counter_type===145)this.sp[m.controller]+=(m.type===M.ADD_COUNTER?1:-1)*m.count;break
-     case M.DRAW:if(this.turn)push('draw',{p});break
+     case M.DRAW:
+      // A single response can span multiple phases. Classify the draw here,
+      // before the final view advances to Main Phase or the next turn.
+      if(this.turn)push('draw',{p,turnDraw:this.phase===1&&p===this.active&&!this.links.length})
+      break
      case M.CONFIRM_CARDS:push('reveal',{codes:m.cards.map(c=>c.code)});break
      case M.CHAINING:
       this.links.push({p:(m.triggering_controller??m.controller)^this.first,sourceP:m.controller^this.first,code:m.code,link:m.chain_size,zone:m.location,slot:m.sequence,targets:[]})

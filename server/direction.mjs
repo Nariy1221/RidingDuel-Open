@@ -41,12 +41,19 @@ export function director(random=Math.random,sounds=[],config=readVoices(undefine
  }
  function plan(g,target,now=performance.now()){
   let tuning
-  const field=[{},{}],events=[]
+  const field=[{},{}],events=[],arrivals={}
+  // A slot can be reused before the chain ends. Read the first snapshot
+  // that covers this event, even if the slot is empty in that snapshot.
+  const arrivalCard=e=>{
+   const at=g.events.indexOf(e)
+   const snapshot=g.frames?.find(f=>f.at>=at)??g
+   return snapshot.sides[e.p].field[e.i]
+  }
   let finale=[]
   const orig=(p,i)=>prior?.sides[p].field[i]
   for(const [j,e] of g.events.entries()){
    const {p,i}=e
-   if(e.kind==='draw')events[j]=pick(p,'draw')
+   if(e.kind==='draw'&&e.turnDraw!==false)events[j]=pick(p,'draw')
    if(e.kind==='phase'&&e.phase===8)events[j]=pick(p,'battle')
    if(e.kind==='phase'&&e.phase===512){
     const lp=g.sides[p].lp
@@ -93,7 +100,8 @@ export function director(random=Math.random,sounds=[],config=readVoices(undefine
    // Commit the prelude once, after the engine has accepted the materials.
    if(g.events.some(e=>e.kind==='leave'&&e.why==='material'&&e.p===p)){
     const id=g.events.find(e=>e.kind==='arrival'&&e.extra&&e.p===p)
-    const code=id?g.sides[p].field[id.i]?.code:g.summoning?target:0
+    const c=id&&arrivalCard(id)
+    const code=id?(c?.position&5?c.code:0):g.summoning?target:0
     const used=materials[p]
     const rule=card(p,code),support=lines(p).support
     if(rule.Tune&&(rule.Summon||rule.allowTune))tuning=rule.Tune
@@ -105,12 +113,13 @@ export function director(random=Math.random,sounds=[],config=readVoices(undefine
    const arrival=g.events.filter(e=>e.kind==='arrival'&&e.p===p)
    for(const e of arrival){
     const at=g.events.indexOf(e)
-    const c=(e.extra&&g.frames?.find(f=>f.at>=at)?.sides[p].field[e.i])||g.sides[p].field[e.i]
-    if(!c)continue
-    if(e.i>=5){if(!(c.position&5))field[p][e.i]=pick(p,'set');continue}
+    const c=arrivalCard(e)
+    if(!c||e.i>=5&&(c.position&5))continue
     if(e.extra&&(c.position&5)&&!card(p,c.code).quietArrival&&!tuning&&lines(1-p).opponentExtra&&!events.some(Boolean))
-     events[g.events.indexOf(e)]=pick(1-p,'opponentExtra')
-    field[p][e.i]=summon(p,c,e.special,e.extra)
+     events[at]=pick(1-p,'opponentExtra')
+    const cue=summon(p,c,e.special,e.extra)
+    field[p][e.i]=cue
+    if(g.frames?.length&&cue)arrivals[at]=cue
    }
   }
   if(g.winner===0||g.winner===1){
@@ -121,7 +130,7 @@ export function director(random=Math.random,sounds=[],config=readVoices(undefine
   if(!g.summoning||g.events.some(e=>e.kind==='arrival'&&e.extra))for(const m of materials)m.length=0
   const timing=beats(g,prior,events,config.chainMs)
   prior=g
-  return {field,events,finale,tuning,timing}
+  return {field,events,finale,tuning,timing,...(g.frames?.length?{arrivals}:{})}
  }
  function pass(race,now,quiet){
   const gap=race[0].meters-race[1].meters

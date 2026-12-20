@@ -24,8 +24,15 @@ export function createPresentation({seat,names,assets,view,sound,current,
    for(const {at,sides,entrance} of [...frames,{at:g.events.length,sides:g.sides}]){
     if(!current(g,version))return
     const end=at+1,lines=g.lines,final=at===g.events.length
+    const field=[{},{}]
+    // Only the arrivals in this slice may speak, including the synthetic
+    // entrance before a lower link. Never reuse the final slot's cue.
+    for(let j=start;j<end;j++){
+     const e=g.events[j]
+     if(e?.kind==='arrival')field[e.p][e.i]=lines?.arrivals?.[j]
+    }
     const partial={...g,sides,events:g.events.slice(start,end),
-     lines:lines&&{...(final?lines:entrance?{field:lines.field}:{}),events:lines.events?.slice(start,end),timing:lines.timing?.slice(start,end)}}
+     lines:lines&&{...(final?lines:{}),field,events:lines.events?.slice(start,end),timing:lines.timing?.slice(start,end)}}
     await run(s,old,partial,version,g,final)
     if(!current(g,version))return
     if(entrance){
@@ -283,9 +290,9 @@ export function createPresentation({seat,names,assets,view,sound,current,
      if(was&&!(was.position&5)&&!activated.has(10*p+i))fx('open')
      return
     }
-    if(c&&(!was||was.code!==c.code&&s.departures.has(10*p+i))){
-     const arrival=i<5&&g.events.findLast(e=>e.kind==='arrival'&&e.p===(p^seat)&&e.i===i)
-     const sync=!!arrival?.extra&&assets.synchro?.(c.code)!==false
+    const arrival=c&&g.events.findLast(e=>e.kind==='arrival'&&e.p===(p^seat)&&e.i===i)
+    if(c&&(!was||s.departures.has(10*p+i)&&(arrival||was.code!==c.code))){
+     const sync=i<5&&!!arrival?.extra&&assets.synchro?.(c.code)!==false
      let cue=lines?.field?.[p^seat]?.[i]
      // One call per simultaneous group. Never queue a row of stale card names.
      const group=c.position&5?entrances:setOwners
@@ -299,9 +306,9 @@ export function createPresentation({seat,names,assets,view,sound,current,
      if(repeat)cue=undefined
      if(sync&&cue){
       sound.prepare(cue)
-      later(()=>{if(valid())voice(cue)},1490)
+      later(()=>{if(valid())voice(cue,false,undefined,valid)},1490)
      }else if(!(c.position&5))voice(cue,false,undefined,valid)
-     else voice(cue,voiceGroups.summon.includes(cue)?'routine':false)
+     else voice(cue,voiceGroups.summon.includes(cue)?'routine':false,undefined,valid)
      if(i<5&&(c.position&5)){
       if(sync){
        const prior=old.sides[p^seat].field
