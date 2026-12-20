@@ -46,6 +46,13 @@ Still seeing one track? Check that `Pack/maps/` contains matching copies of `rou
 
 ## Major updates
 
+### 0.8.0-rc.1 · Deck building and Speed World
+
+- **Decks** — Choose from 2,563 additional Normal, Quick-Play, Continuous, Equip and Ritual Spells. Speed World reserves the Field Zone. All six presets are unchanged.
+- **Damage** — Activating a non-Speed Spell Card deals 2,000 damage to you under either Speed World. Setting it or using the effect of an already face-up card does not trigger this damage.
+- **Card art** — A matching pack provides WebP images for 148 Speed Spells and both Speed Worlds. Hover over the world selector or the current world during a duel to see the card.
+- **Duel controls** — Search by name or ID when declaring a card. The field summary shows cards revealed by ongoing effects. Keep the original game version for old replays.
+
 ### 0.7.0 · Pre-race setup, duel controls and track updates
 
 - **Track updates** — The matching pack supports independent updates for 16 circuits and six reverse layouts. Six Earthbound previews now show distinctive landmarks from the updated tracks. Hummingbird uses its original colors.
