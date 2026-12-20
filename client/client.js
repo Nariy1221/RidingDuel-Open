@@ -136,7 +136,7 @@ function receive(a){
   else return
   const key=pre?'pre'+a.code:'row'+a.index
   const b=document.querySelector('[data-timing="'+key+'"]')
-  if(b)timingHint(b,key,a.risk,name,!pre&&b.closest('.extraShelf')?.querySelector('.extraHead'))
+  if(b)timingHint(b,key,a.risk,name,pre?undefined:b.closest('.extraShelf')?.querySelector('.extraHead'))
   return
  }
  if(a.type==='accelPreview'){extra.previewed(a);return}

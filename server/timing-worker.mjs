@@ -36,19 +36,23 @@ function simulate(t,p,index,choice,report){
   if(i<0||!t.answer(t.actor,i))return
  }
 }
-export function forecast({first,world,trace,hash,p,activate,choice},report){
+export function forecast({first,world,trace,hash,p,activate,choice,offset=0,stop},report,progress={}){
+ progress.complete=false
  // The browser can be rendering both seats on the CPU. Charge only time
  // spent computing previews, with a hard wall-time limit for stale work.
  const start=performance.now(),cpu=process.threadCpuUsage?.()
  const expired=()=>{
+  if(stop&&Atomics.load(stop,0))return true
   const elapsed=performance.now()-start
   if(elapsed<1100)return false
   if(!cpu||elapsed>=3300)return true
   const {user,system}=process.threadCpuUsage(cpu)
   return user+system>=1100000
  }
- let rows,checked=0
- for(let j=0;j<(rows?.length??1)&&!expired();j++){
+ // The cursor counts eligible rows, not their original prompt indices.
+ let rows,checked=offset
+ for(let j=offset;!rows||j<rows.length;j++){
+  if(expired())return checked
   const t=new Duel(first,world,false,[],{setup:trace})
   try{
    for(const [seat,i] of trace.steps)if(expired()||!t.answer(seat,i))return checked
@@ -61,10 +65,13 @@ export function forecast({first,world,trace,hash,p,activate,choice},report){
    }
    if(choice){
     simulate(t,p,choice[0],choice,report)
+    progress.total=1
+    progress.complete=true
     return 1
    }
    rows??=t.prompt.rows.map((r,index)=>({index,code:r.code,zone:r.zone,enemy:r.enemy}))
     .filter(r=>r.code&&!r.enemy&&r.zone===(t.prompt.accel?64:16))
+   progress.total=rows.length
    if(!rows[j])break
    const {index,code}=rows[j]
    const risk=simulate(t,p,index)
@@ -72,12 +79,15 @@ export function forecast({first,world,trace,hash,p,activate,choice},report){
    if(risk)report({index,code,risk})
   }finally{t.destroy()}
  }
+ progress.complete=checked===rows.length
  return checked
 }
 parentPort?.on('message',job=>{
  const start=performance.now()
  try{
-  const checked=forecast(job,r=>parentPort.postMessage({id:job.id,...r}))
-  parentPort.postMessage({id:job.id,done:true,checked,ms:performance.now()-start})
- }catch(e){parentPort.postMessage({id:job.id,done:true,error:String(e)})}
+  const progress={}
+  const checked=forecast(job,r=>parentPort.postMessage({id:job.id,...r}),progress)
+  // done ends this worker slice. Only complete closes the entire forecast.
+  parentPort.postMessage({id:job.id,done:true,checked,...progress,ms:performance.now()-start})
+ }catch(e){parentPort.postMessage({id:job.id,done:true,complete:false,error:String(e)})}
 })

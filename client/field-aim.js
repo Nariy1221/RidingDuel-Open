@@ -9,8 +9,10 @@ export function fieldAim({get,send,answer,points,pick,highlight,anchor,inspect,c
  $('app').append(box)
  const path=box.querySelector('path'),end=box.querySelector('circle'),hint=box.querySelector('strong'),pins=box.querySelector('div')
  const effects=effectAim(seat,name)
+ let request=0,retry
  let aim=null,mouse=null,pressed=null,hover=null,last=null
  function cancel(){
+  clearTimeout(retry)
   aim=pressed=hover=last=null;box.hidden=true;pins.replaceChildren()
   delete world.dataset.aim;delete world.dataset.snap
  }
@@ -89,10 +91,24 @@ export function fieldAim({get,send,answer,points,pick,highlight,anchor,inspect,c
   aim={seq,index,source:key(t),q}
   world.dataset.aim=aim.source;box.hidden=false
   hint.textContent='正在确认攻击目标…'
-  if(!send('fieldAim',{index,seq}))cancel()
+  query(aim)
  })
+ function query(target){
+  const {enabled,seq,q}=get()
+  if(target!==aim||!enabled||target.seq!==seq||target.q!==q)return
+  target.request=++request
+  if(!send('fieldAim',{index:target.index,seq,request}))cancel()
+ }
  function receive(a){
-  if(!aim||aim.seq!==a.seq||aim.index!==a.index)return
+  if(!aim||aim.request==null||aim.seq!==a.seq||aim.index!==a.index||aim.request!==a.request)return
+  const current=get()
+  if(!current.enabled||current.seq!==aim.seq||current.q!==aim.q){cancel();return}
+  aim.request=null
+  if(a.incomplete&&!aim.retried){
+   aim.retried=true
+   retry=setTimeout(query,120,aim)
+   return
+  }
   aim.slots=a.slots
   for(const i of a.slots){
    const pin=document.createElement('i')

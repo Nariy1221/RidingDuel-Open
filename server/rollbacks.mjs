@@ -72,8 +72,11 @@ export function aimOptions(d,p,i){
  const plans=sights.get(q)
  if(!plans.has(i)){
   const paths=new Map()
+  // Only a replay that reached the original prompt can prove an empty list.
+  let inspected=false
   preview(d,t=>{
    if(!t.answer(p,i))return
+   inspected=true
    const a=t.events.find(e=>e.kind==='declare')
    if(a){if(a.p===p&&a.i===q.rows[i].slot)paths.set(a.j,[i]);return}
    if(t.actor!==p||t.events.length)return
@@ -85,6 +88,7 @@ export function aimOptions(d,p,i){
     else if(fork&&j===0)paths.set(-1,[i,0])
    })
   })
+  if(!inspected)return null
   plans.set(i,paths)
  }
  return [...plans.get(i).keys()]

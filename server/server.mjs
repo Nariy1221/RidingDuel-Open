@@ -94,7 +94,7 @@ const port=http.address().port
 const wss=new WebSocketServer({server:http,maxPayload:4096,verifyClient:({origin,req})=>['localhost','127.0.0.1'].some(h=>req.headers.host===h+':'+port&&origin==='http://'+req.headers.host)})
 const replayDir=process.env.RD_REPLAY_DIR
 if(replayDir&&!isAbsolute(replayDir))throw Error('复盘目录须为绝对路径')
-import {watchTiming} from './timing.mjs'
+import {watchTiming,cancelTiming} from './timing.mjs'
 import {accelPreview,tuningOptions,commitTuning,prepareReplay,attackMenu,answerAttack,aimOptions} from './rollbacks.mjs'
 function room(cpu=-1){
 const choices=[]
@@ -114,6 +114,7 @@ function invalidateTrack(p){
  if(ready[p]){ready[p]=false;sync()}
 }
 function init(){
+ cancelTiming(duel)
  choices.length=0;stamp=0;record=journal();history=[];voices=director(Math.random,pack.sounds,pack.voices);quietAt=0
  duel?.destroy();duel=null;ready=[false,false];reset=[false,false];stage='wait';notice=''
  clearReady()
@@ -130,6 +131,7 @@ function riderFrame(){
 }
 function send(p,data){if(players[p]?.readyState===1)players[p].send(JSON.stringify(data))}
 function sync(replay=false,reply=null){
+ if(replay||!players.every(Boolean)||stage!=='duel')cancelTiming(duel)
   if(stage==='end'&&duel?.recording){
    const record=duel.recording
    delete duel.recording
@@ -167,7 +169,7 @@ function sync(replay=false,reply=null){
 
   if(game){if(!replay)game.events=[];game.history=history;game.lines=lines}
   send(p,{type:'state',reply:reply?.seat===p?{id:reply.id,status:reply.status}:undefined,cpu,leader,stage,seq,ready,world,track:wireTrackSpec(trackSpec),left,reset,stamp,online:players.map(Boolean),game,notice,race:riderFrame()})
-  if(game?.prompt&&stage==='duel'){
+  if(game?.prompt&&stage==='duel'&&players.every(Boolean)){
    const version=seq,origin=duel.prompt
    watchTiming(duel,p,hit=>{
     if(seq===version&&duel?.prompt===origin)send(p,{type:'timingHint',seq,...hit})
@@ -176,7 +178,7 @@ function sync(replay=false,reply=null){
  }
 }
 function attempt(fn){
- try{fn()}catch(e){console.error(e);stage='error';notice='内核异常，请双方重开 · '+e.message.slice(0,70);duel?.destroy();duel=null;sync()}
+ try{fn()}catch(e){console.error(e);stage='error';notice='内核异常，请双方重开 · '+e.message.slice(0,70);cancelTiming(duel);duel?.destroy();duel=null;sync()}
 }
 function start(){
  if(stage==='wait'&&ready.every(Boolean)&&trackAck.every(hash=>hash===trackSpec.hash)&&players.every(Boolean)){
@@ -289,8 +291,10 @@ function join(ws){
    return
   }
   if(m.type==='fieldAim'){
-   if(stage==='duel'&&players.every(Boolean)&&m.seq===seq&&duel.actor===p)
-    send(p,{type:'fieldAim',seq,index:m.index,slots:aimOptions(duel,p,m.index)})
+   if(stage==='duel'&&players.every(Boolean)&&m.seq===seq&&duel.actor===p){
+    const slots=aimOptions(duel,p,m.index)
+    send(p,{type:'fieldAim',seq,index:m.index,request:m.request,slots:slots??[],incomplete:slots===null})
+   }
    return
   }
   if(m.type==='answer'||m.type==='answerCheck'){
@@ -358,7 +362,7 @@ const clock=setInterval(()=>attempt(()=>{
   for(const p of [0,1])send(p,{type:'race',stamp,race:bikes,stage,left,sprint:trackSpec.sprint})
  }
 }),50)
-return {join,dispose(){clearInterval(clock);duel?.destroy()}}
+return {join,dispose(){clearInterval(clock);cancelTiming(duel);duel?.destroy()}}
 }
 const shared=room()
 wss.on('connection',(ws,req)=>{
