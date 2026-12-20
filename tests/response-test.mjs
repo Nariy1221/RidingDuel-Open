@@ -173,9 +173,17 @@ console.log('PASS disabled during reconnect, no stale ready after audio preload'
   const [all,active]=nodes.hand.children[0].children
   for(const [button,slots] of [[active,[1,0]],[all,[2,1,0]]]){
    button.onclick()
-   const list=nodes.app.children[0].children[0].children[1]
+   const list=nodes.app.children[0].children[1]
    assert.deepEqual(list.children.map(b=>b.dataset.slot),slots)
   }
+  game.sides[0].banished=[3,3,4]
+  assert.deepEqual(paint('SELECT_IDLECMD',[row,{...row,zone:32},{...row,zone:32,slot:1}]),[0,1,2])
+  nodes.hand.children[1].children[1].onclick()
+  const list=nodes.app.children[0].children[1]
+  assert.deepEqual(list.children.map(b=>b.dataset.slot),[1,0])
+  list.children[0].onclick()
+  menu[0][1]()
+  assert.deepEqual(seen,[3,2])
  }finally{
   if(previous===undefined)delete globalThis.document
   else globalThis.document=previous

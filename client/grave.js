@@ -1,21 +1,23 @@
-import {monsterTraits} from './monster-traits.js'
+import {cardMeta,mountList} from './card-list.js'
 const $=id=>document.getElementById(id)
 const el=(tag,text='',cl='')=>{const n=document.createElement(tag);n.className=cl;n.textContent=text;return n}
 function button(label,click,cl=''){
  const b=el('button',label,cl);b.onclick=click;return b
 }
 export function graveUI({seat,card,choose,menu,hover,get,clear}){
- const layer=el('section','','graveShade')
- layer.id='graveView';layer.hidden=true
- layer.setAttribute('role','dialog');layer.setAttribute('aria-label','我方墓地')
+ const layer=el('section','','extraShelf zoneShelf')
+ layer.hidden=true;layer.setAttribute('role','dialog')
  $('app').append(layer)
- const close=()=>{layer.hidden=true;layer.replaceChildren()}
- let selected,filtered
- function actions(q,pile){
+ let zone,filtered,layout
+ const close=()=>{
+  if(layer.hidden)return
+  layer.hidden=true;layer.replaceChildren();clear();hover()
+ }
+ function actions(q,pile,location){
   const slots=new Map()
   if(q?.kind==='SELECT_IDLECMD'||q?.kind==='SELECT_BATTLECMD'){
    q.rows.forEach((r,i)=>{
-    if(r.zone!==16||r.enemy||!r.code||pile[r.slot]!==r.code||!r.label.startsWith('发动'))return
+    if(r.zone!==location||r.enemy||!r.code||pile[r.slot]!==r.code||!r.label.startsWith('发动'))return
     if(!slots.has(r.slot))slots.set(r.slot,[])
     slots.get(r.slot).push(i)
    })
@@ -31,62 +33,70 @@ export function graveUI({seat,card,choose,menu,hover,get,clear}){
    }]
   })
  }
+ const title=z=>z===16?'墓地':'除外'
+ const cards=(game,z)=>game.sides[seat][z===16?'grave':'banished']||[]
  function paint(q){
-  const {game,db}=get(),pile=game.sides[seat].grave,legal=actions(q,pile)
-  const dock=el('div','','graveDock'),entry=button('',()=>open())
-  entry.id='graveBtn'
-  entry.append(card(pile.at(-1)??0),el('small','墓地 '+pile.length))
-  entry.classList.toggle('empty',!pile.length)
-  dock.append(entry)
-  if(legal.size){
-   const slot=[...legal.keys()].sort((a,b)=>b-a)[0],code=pile[slot]
-   const b=button('',()=>legal.size>1?open(slot,true):menu(b,db[code].name,choices(q,legal.get(slot))),'graveReady')
-   b.append(el('strong',legal.size>1?'可发动 '+legal.size:'可发动'),card(code),el('small',db[code].name))
-   b.onmouseenter=b.onfocus=()=>hover(code)
-   b.onmouseleave=b.onblur=()=>hover()
-   dock.append(b)
+  const {game,db}=get(),used=new Set()
+  for(const z of [16,32]){
+   const pile=cards(game,z),legal=actions(q,pile,z)
+   if(z===32&&!pile.length)continue
+   const dock=el('div','','zoneDock'),entry=button('',()=>open(z,false),'zoneTab')
+   entry.id=z===16?'graveBtn':'banishedBtn'
+   entry.append(card(pile.at(-1)??0),el('small',title(z)+' '+pile.length))
+   entry.classList.toggle('empty',!pile.length)
+   dock.append(entry)
+   if(legal.size){
+    for(const ids of legal.values())for(const i of ids)used.add(i)
+    const slot=Math.max(...legal.keys()),code=pile[slot]
+    const b=button('',()=>legal.size>1?open(z,true):menu(b,db[code].name,choices(q,legal.get(slot))),
+     'zoneReady '+(z===16?'graveReady':'banishedReady'))
+    b.append(el('strong','可发动 '+legal.size),card(code),el('small',db[code].name))
+    b.onmouseenter=b.onfocus=()=>hover(code)
+    b.onmouseleave=b.onblur=()=>hover()
+    dock.append(b)
+   }
+   $('hand').append(dock)
   }
-  $('hand').append(dock)
-  return new Set([...legal.values()].flat())
+  return used
  }
- function open(focus,only=false){
+ function open(z,only){
+  zone=z;filtered=only;layout={compact:false,left:0,top:0}
+  clear();layer.hidden=false;refresh()
+ }
+ function refresh(){
+  if(layer.hidden)return
   const {game,db,busy,online}=get()
-  if(!game)return
+  if(!game)return close()
   const q=busy||!online?null:game.prompt
-  const pile=game.sides[seat].grave,active=actions(q,pile)
-  filtered=only&&active.size>0
+  const pile=cards(game,zone),active=actions(q,pile,zone)
+  if(!active.size)filtered=false
   const slots=pile.map((_,i)=>i).reverse().filter(i=>!filtered||active.has(i))
-  const legal=i=>active.get(i)||[]
-  selected=slots.includes(focus)?focus:slots[0]
-  clear()
-  layer.hidden=false;layer.replaceChildren()
-  const box=el('article','','graveBox'),bar=el('header'),list=el('div','','graveList'),detail=el('div','','graveDetail')
-  bar.append(el('b',(filtered?'墓地可发动':'我方墓地')+'  ·  '+slots.length),el('small','最近送墓在前'),button('返回  ×',close))
-  box.append(bar);layer.append(box)
-  if(!pile.length){box.append(el('p','墓地中还没有卡片。','graveEmpty'));return}
-  box.append(list,detail)
-  function inspect(slot){
-   selected=slot
-   const code=pile[slot],d=db[code],actions=legal(slot)
-   for(const b of list.children)b.setAttribute('aria-pressed',String(+b.dataset.slot===slot))
-   detail.replaceChildren(card(code),el('h2',d.name))
-   if(d.type&1)detail.append(el('small',monsterTraits(d),'monsterTraits'))
-   detail.append(el('p',d.desc||'通常怪兽'))
-   if(!actions.length)detail.append(el('small','当前没有可用操作'))
-   for(const [text,run] of choices(q,actions))detail.append(button(text,run,'main'))
-  }
+  layer.replaceChildren();layer.setAttribute('aria-label',title(zone))
+  const bar=el('div','','extraHead'),list=el('div','','extraRow pickGrid')
+  bar.append(el('strong',title(zone)+'　'+(filtered?'可发动 ':'共 ')+slots.length+' 张'))
+  if(active.size&&active.size<pile.length)bar.append(button(filtered?'查看全部':'只看可发动',()=>open(zone,!filtered)))
+  bar.append(button('返回手牌',close,'returnHand'))
+  layer.append(bar)
+  if(!slots.length){layer.append(el('p',title(zone)+'中还没有卡片。'));return}
   for(const i of slots){
-   const b=button('',()=>inspect(i))
+   const code=pile[i],d=db[code],ids=active.get(i)
+   const b=button('',()=>{
+    hover(code)
+    if(ids)menu(b,d.name,choices(q,ids))
+   },'extraCard')
    b.dataset.slot=i
-   b.append(card(pile[i]),el('span',db[pile[i]].name))
-   if(legal(i).length)b.append(el('strong','可发动'))
+   if(active.size)b.setAttribute('aria-disabled',String(!ids))
+   b.append(card(code),cardMeta(d,d?.name||'未公开'))
+   b.onmouseenter=b.onfocus=()=>hover(code)
    list.append(b)
   }
-  inspect(selected)
+  mountList(layer,list,layout,refresh)
  }
- layer.onclick=e=>{if(e.target===layer)close()}
- function refresh(){
-  if(!layer.hidden&&get().game)open(selected,filtered)
- }
+ const outside=e=>!layer.hidden&&!layer.contains(e.target)&&!$('context').contains(e.target)&&!$('large').contains(e.target)
+ for(const type of ['pointerdown','click'])globalThis.addEventListener?.(type,e=>{
+  if(layer.hidden||!(e.button===2||outside(e)))return
+  e.preventDefault();e.stopImmediatePropagation()
+  if(type==='click'||e.button===2)close()
+ },true)
  return {refresh,paint,close,visible:()=>!layer.hidden}
 }

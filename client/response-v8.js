@@ -110,6 +110,7 @@ export function cockpit({seat,fieldAnchor,get,send,show,card,name,choose,grave})
  }
  function reason(g,q){
   const top=g.links?.at(-1),a=g.attack
+  if(q.forced&&!q.trigger)return q.rows.length>1?'必发效果 · 选择先发动的效果':'必发效果'
   if(q.trigger){
    if(q.sharedOnce)return '选一只发动回血效果'
    if(q.forced)return '必发效果 · 选择发动顺序'
@@ -201,7 +202,7 @@ export function cockpit({seat,fieldAnchor,get,send,show,card,name,choose,grave})
     const earlier=links.slice(0,-1).filter(l=>!l.done&&l.targets.some(t=>!t.gone&&t.zone===r.zone&&t.p===p&&t.slot===r.slot))
     if(earlier.length)b.append(node('span',earlier.map(l=>num(l.link)).join('')+' 已指定','priorAim'))
    }
-   if(q.trigger){
+   if(q.trigger||q.forced){
     const required=q.forced
     tile.classList.add('triggerTile')
     b.prepend(node('b',required?'必发':g.links.length?'追加 '+num(g.links.length+1):'发动',required?'mandatoryTag':'triggerAct'))

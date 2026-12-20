@@ -5,7 +5,7 @@ const node=()=>({
  append(...items){this.children.push(...items)},replaceChildren(...items){this.children=items},
  querySelector(){return this.children[0].children[0]}
 })
-const ui={app:node(),hand:node(),controls:node()},sent=[],answers=[],timers=new Set()
+const ui={large:{contains:()=>false},app:node(),hand:node(),controls:node()},sent=[],answers=[],timers=new Set()
 globalThis.document={createElement:node,getElementById:id=>ui[id]}
 const handlers={}
 globalThis.window={addEventListener(type,fn){handlers[type]=fn}}
@@ -32,7 +32,7 @@ function refresh(){deck.reset();deck.paint()}
 const shelf=ui.app.children[0],click=b=>b.onclick({detail:1})
 shelf.contains=target=>target===shelf
 function start(){
- if(shelf.hidden)click(ui.hand.children.at(-1))
+ if(shelf.hidden)click(ui.hand.children.at(-1).children[0])
  click(shelf.children[1].children[0])
  return sent.at(-1)
 }
