@@ -36,17 +36,11 @@ header .player.r{flex-direction:row}
 #table,#tools{top:166px;gap:1px;background:#050e1bb5}
 #app button:not(.card){border-radius:2px;border:0;background:#bddeff0e;color:#e1ecf3;transition:background .13s,color .13s}
 #app button:not(.card):is(:hover,:focus-visible):not(:disabled){background:#c2f8ff38;color:white}
-#app button:not(.card):is(.main,.open,.on):not(:disabled),#app #start .on:disabled{background:var(--ice);color:#062528}
+#app button:not(.card):is(.main,.open,.on):not(:disabled){background:var(--ice);color:#062528}
 #app button:not(.card):is(.main,.open,.on):hover:not(:disabled){background:#dafffa}
 #tools button,#table button{font-size:16px;padding:7px 14px}
 #app #quick.on{background:none;color:var(--ice)}
-#start,#info,#ops,#panel,#race,#slots:not([hidden]){background:var(--glass);border:1px solid var(--line);border-radius:4px;box-shadow:0 8px 22px #01071144}
-#start{bottom:34px;padding:10px;gap:6px}
-#start button{padding:10px 19px;font-size:20px;min-width:154px}
-#app #start :is(#w1,#w2).on{background:#76ffe913;color:var(--ice);box-shadow:inset 0 -3px var(--ice)}
-#start button small{font-size:15px;color:#b0c7d3;margin-top:3px}
-#start #go{font-size:23px;width:196px;clip-path:polygon(8% 0,100% 0,92% 100%,0 100%);letter-spacing:2px}
-#app #go{background:var(--ice);color:#0b2226}
+#info,#ops,#panel,#race,#slots:not([hidden]){background:var(--glass);border:1px solid var(--line);border-radius:4px;box-shadow:0 8px 22px #01071144}
 #interval{background:transparent;border:0;padding:0;color:#defaff}
 #speedbox{color:#c2dfef;text-shadow:0 2px 6px #05101b}
 #speed{font:italic 900 54px Arial}
@@ -140,19 +134,8 @@ header .player.r{flex-direction:row}
 #large small{font:600 15px/1.2 Consolas;white-space:pre}
 #large small:empty{display:none}
 #large .monsterTraits,.graveDetail .monsterTraits{font:500 15px/1.35 "Microsoft YaHei",sans-serif;color:#bce0f0;white-space:normal}
-#picks{display:flex;align-items:center;gap:12px;padding:0 8px}
-#picks label{font-size:15px;color:#afcad9;display:grid;gap:3px}
-#picks select{width:172px;background:#142b3b;color:white;font:600 17px "Microsoft YaHei";padding:6px 4px;border:1px solid #91cfda56}
-#picks a{color:var(--ice);font-size:18px;font-weight:bold;text-decoration:none;padding:8px}
-#picks a:hover{background:#16404d}
-#app #start button:is(#w1,#w2){width:285px}
 #large div{max-height:145px;overflow:auto}
 #app .respond .reply p{max-height:170px;overflow:auto}
-#app #start #picks .riderPick{width:134px;min-width:0;padding:9px 5px;color:#cdd9e6;font-size:21px;font-weight:700;text-align:center;background:#101f32;border:1px solid #486277}
-#app #start #picks .riderPick[aria-pressed=true]{color:var(--ice);border-color:currentColor;background:#183540;box-shadow:inset 0 -3px currentColor;opacity:1}
-#app #start #picks .riderPick[data-rider="1"][aria-pressed=true]{color:#ffac80;background:#402729}
-#picks .riderPick small{display:block}
-#picks strong{max-width:300px;overflow-wrap:anywhere}
 #large div,.respond .reply p,.graveDetail p,#entries small{white-space:pre-line;overflow-wrap:anywhere}
 #large div{pointer-events:auto;overscroll-behavior:contain}
 #actionNote span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}

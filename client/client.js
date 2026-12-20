@@ -147,6 +147,7 @@ function receive(a){
  if(a.type==='trackError'){say('赛道配置无效 · '+a.error);return}
  if(a.type==='trackMismatch'){
   if(a.roomTrack&&!tracks.apply(a.roomTrack,true))return
+  if(msg?.stage==='wait')kits.lock(msg.ready[seat],msg.world,tracks.room,msg.online)
   say(a.message||'当前赛道与房间锁定赛道不一致，请确认后再准备')
   return
  }
@@ -564,11 +565,12 @@ function render(){
   say(connection.lobbyHint(msg))
   for(const w of [1,2]){
    $('w'+w).className=w===world?'on':''
+   $('w'+w).setAttribute('aria-pressed',String(w===world))
    $('w'+w).disabled=!!seat&&!solo
    $('w'+w).onclick=()=>send('configure',{world:w})
   }
   if(enabled&&audio)preload(audio,'start'+world).catch(()=>{})
-  kits.lock(ready[seat],world)
+  kits.lock(ready[seat],world,tracks.room,online)
   $('go').textContent=ready[seat]?'取消准备':'准备起跑'
   return
  }
@@ -761,6 +763,7 @@ for(const b of document.querySelectorAll('[data-key]')){
 }
 window.onkeydown=e=>{
  if(settings.open)return
+ if(msg?.stage==='wait'&&kits.key(e))return
  if(e.repeat||e.target.tagName==='SELECT')return
  if(grave.visible()){if(e.code==='Escape')grave.close();return}
  if($('controls').classList.contains('respond')&&!$('controls').hidden){
@@ -813,6 +816,11 @@ function tick(now){
   mix.ride(enabled,r,keys.has('KeyW')||!!(s.countdown!=null&&s.rev>.3),keys.has('KeyS'),!!game,manual,s.fall)
  }
  s.focusDuel=!!(game&&(aim.active||picks.live||game.prompt?.rows.some(r=>r.zone===8&&r.slot<5)||s.action>=0||s.flip?.p===1||s.cast?.p===1||game.prompt?.rows.some(r=>r.enemy&&[4,8].includes(r.zone))))
+ if(msg?.stage==='wait')kits.capture(p=>{
+  // Both bikes use the same side camera. Keep the other bike outside the shot.
+  road(0,{...initial(),closeup:'yusei',startX:p===seat?-2:12,foeX:p===seat?12:-2})
+  return $('world')
+ })
  const speed=String(road(dt,s))
  aim.draw(now)
  drag.draw()

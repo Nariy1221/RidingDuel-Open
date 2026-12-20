@@ -76,6 +76,8 @@ export function openPack(path){
   json.set('monsters.json','[]')
   modules.add('monster.js')
  }
+ scan('lobby',/^(?:Stage0[1-7](?:rev)?|GrandPrix|Condor|classic|earthbound-[a-z]+|rider[01])\.(?:jpg|webp|png)$/)
+ scan('speed-art',/^51160037[34]\.webp$/)
  const maps=readMaps(get,skipped)
  const courses=maps&&loadCourses(get,skipped)
  const catalog=courses?{...maps.catalog,courses:courses.data}:maps?.catalog??baseCatalog

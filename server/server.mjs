@@ -23,10 +23,13 @@ import {resolveTrackSpec,wireTrackSpec} from '../racing/track-physics.mjs'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const read=f=>readFileSync(f,'utf8')
 const prints=cardFiles(catalog,pack.files)
-const bundle=(await build({plugins:[pack.plugin],absWorkingDir:process.cwd(),define:{BUILD_INFO:JSON.stringify({rules:rulesVersion.slice(0,12),version:JSON.parse(read('../package.json')).version,started:Date.now(),packFiles:pack.files.size,skipped:pack.skipped,models:pack.embeddedCount}),PACK_NAMES:JSON.stringify(pack.names),PACK_VOICE:JSON.stringify(pack.voices.client),PACK_SOUNDS:JSON.stringify(pack.sounds),CARD_SOURCES:JSON.stringify(prints.sources)},entryPoints:['../client/client.js'],bundle:true,write:false,minify:true})).outputFiles[0].contents
+const lobbyMedia=Object.fromEntries([...pack.files.keys()]
+ .filter(key=>key.startsWith('lobby/')||/^speed-art\/51160037[34]\.webp$/.test(key))
+ .map(key=>[key.split('/')[1].split('.')[0],'/'+key]))
+const bundle=(await build({plugins:[pack.plugin],absWorkingDir:process.cwd(),define:{LOBBY_MEDIA:JSON.stringify(lobbyMedia),BUILD_INFO:JSON.stringify({rules:rulesVersion.slice(0,12),version:JSON.parse(read('../package.json')).version,started:Date.now(),packFiles:pack.files.size,skipped:pack.skipped,models:pack.embeddedCount}),PACK_NAMES:JSON.stringify(pack.names),PACK_VOICE:JSON.stringify(pack.voices.client),PACK_SOUNDS:JSON.stringify(pack.sounds),CARD_SOURCES:JSON.stringify(prints.sources)},entryPoints:['../client/client.js'],bundle:true,write:false,minify:true})).outputFiles[0].contents
 const assets=new Set(readdirSync('../assets/media').filter(n=>/^[a-zA-Z0-9]+[.](json|png|wav)$/.test(n)).map(n=>'/assets/'+n))
 for(const name of pack.files.keys())if(name.startsWith('assets/'))assets.add('/'+name)
-const page=()=>read('../client/page.html').replace('<!--curtain-->',()=>read('../client/curtain.html')).replace('</style>',read('../client/local.css')+read('../client/hud.css')+read('../client/v8.css')+'</style>').replace('逐光环道 · 双车对决','骑乘决斗 · 本地双人')
+const page=()=>read('../client/page.html').replace('<!--lobby-->',()=>read('../client/lobby.html')).replace('<!--curtain-->',()=>read('../client/curtain.html')).replace('</style>',read('../client/local.css')+read('../client/hud.css')+read('../client/v8.css')+read('../client/lobby.css')+'</style>').replace('逐光环道 · 双车对决','骑乘决斗 · 本地双人')
 import {statSync} from 'node:fs'
 import {modelIndex} from '../engine/model-cards.mjs'
 // Presentation data only. Keep the rules hash and the engine's BigInt race unchanged.
@@ -53,13 +56,13 @@ const http=createServer((req,res)=>{
   res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store'})
   return res.end(url==='/pool.json'?library:read('../editor/'+(url==='/decks'?'editor.html':url.slice(1))))
  }
- if(prints.files.has(url)){
-  const path=prints.files.get(url)
+ if(prints.files.has(url)||Object.values(lobbyMedia).includes(url)){
+  const path=prints.files.get(url)??pack.files.get(url.slice(1))
   const type=path.split('.').pop().toLowerCase().replace('jpg','jpeg')
   try{
    const stat=statSync(path)
    const tag='"'+stat.size+'-'+stat.mtimeMs+'"'
-   const headers={'ETag':tag,'Cache-Control':'private, max-age=604800, immutable'}
+   const headers={'ETag':tag,'Cache-Control':prints.files.has(url)?'private, max-age=604800, immutable':'private, no-cache'}
    if(req.headers['if-none-match']===tag){res.writeHead(304,headers);return res.end()}
    const bytes=readFileSync(path)
    res.writeHead(200,{'Content-Type':'image/'+type,...headers})
