@@ -46,6 +46,11 @@ Still seeing one track? Check that `Pack/maps/` contains matching copies of `rou
 
 ## Major updates
 
+### 0.9.0-rc.1 · Monster presentation
+
+- Updated summon, revival and battle animations. Negated monsters now show one status icon. Improved formations and visibility in crowded scenes.
+- Optional local packs can configure monster scale, materials and combat animations by card ID. The base game keeps its built-in visuals.
+
 ### 0.8.1 · Chain prompts and draws
 
 - Chain cards move out of the way when a choice is required. Your hand stays visible during draws, and new cards appear in sequence. Controls unlock once the animation ends.
