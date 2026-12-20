@@ -393,7 +393,7 @@ export function formation(scene){
    const cue=s.cues?.findLast(c=>c.key===key&&['no','brake','rayStop','lock','unlock'].includes(c.kind))
    const u=cue?cue.age/cue.len:0
    const S=(a,b,x)=>T.MathUtils.smoothstep(x,a,b)
-   if(cue?.kind==='brake'){
+   if(cue?.kind==='brake'&&!s.stars?.[key]?.retiring){
     const dst=cards.children.find(x=>x.userData.p*10+x.userData.i===cue.target)
     const goal=dst?.position??(key<10?foe:me).position
     const age=u*2.89,f=S(.22,1.29,age)*(1-S(1.4,2.89,age)),back=Math.sin(Math.PI*S(1.32,2.89,age))

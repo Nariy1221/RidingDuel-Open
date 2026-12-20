@@ -219,3 +219,23 @@ console.log('PASS single recoil without secondary sway')
  }
 }
 console.log('PASS both seats, attack cancellation and reveal-scoped copies')
+
+{
+ const {meteorEvent}=await import('../effects/meteor.js')
+ for(const seat of [0,1])for(const kind of ['standDown','block']){
+  const key=seat*10+2,grant={count:3,used:0},s={stars:{[key]:grant}}
+  const send=e=>meteorEvent(s,{p:0,i:2,...e},seat)
+  send({kind:'declare'})
+  send({kind:'declare',redirect:true})
+  send({kind})
+  assert.equal(grant.spent,1)
+  assert.equal(grant.retiring.pilot,0)
+  send({kind:'declare'})
+  send({kind:'strike'})
+  assert.equal(grant.spent,2)
+  assert(!grant.retiring)
+  send({kind:'leave'})
+  assert(!s.stars[key])
+ }
+}
+console.log('PASS interrupted, redirected and resumed meteor attacks from both seats')

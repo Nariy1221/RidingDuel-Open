@@ -16,7 +16,13 @@ export function meteorEvent(s,e,seat,old){
  if(e.kind==='phase'&&e.phase===512){s.stars=null;return}
  const key=(e.p^seat)*10+e.i
  if(e.kind==='leave')delete s.stars[key]
- if(['strike','block'].includes(e.kind)&&s.stars[key])s.stars[key].spent=s.stars[key].used
+ const grant=s.stars[key]
+ if(grant&&['strike','block','standDown'].includes(e.kind)){
+  grant.spent=grant.used
+  if(e.kind!=='strike'&&grant.used>0&&grant.used<grant.count){
+   grant.retiring={pilot:grant.used-1,start:performance.now()}
+  }else delete grant.retiring
+ }
  if(e.kind==='declare'&&!e.redirect&&s.stars[key])s.stars[key].used++
 }
 const V=(...xyz)=>new T.Vector3(...xyz)
@@ -99,7 +105,7 @@ export function meteorFlight(parent){
  const home=V(0,.32,.02)
  const lane=lanes
  function clear(){root.visible=false;mesh.visible=true}
- function draw(u,goal,pilot=4,count=1,smooth=true,formed=false,opening=1){
+ function draw(u,goal,pilot=4,count=1,smooth=true,formed=false,opening=1,fade=1){
   root.visible=true;mesh.visible=false
   const idle=geo.attributes.position.array
   const a={goal,pilot,count,formed,group:parent}
@@ -109,7 +115,7 @@ export function meteorFlight(parent){
   for(let i=0;i<5;i++){
    const {body,mat,fx,color}=copies[i],main=i===4,c=tones[i],active=i===(a.pilot??4),delta=active?u-(main?.315:.56):-1
    const unfold=main?1:S(.08*i,.68+.08*i,opening)
-   const alpha=main?1:i<(a.pilot??4)||i>=(a.count??1)-1?0:unfold*(1-S(.002,.08,delta))
+   const alpha=main?1:i<(a.pilot??4)||i>=(a.count??1)-1?0:unfold*(active?fade:1)*(1-S(.002,.08,delta))
    body.visible=alpha>.001;fx.clear()
    if(!body.visible)continue
    const [x,y]=lane[i],run=S(main?-.18:-.32,0,delta),returning=main?T.MathUtils.clamp((delta-.015)/.58,0,1):0
@@ -164,14 +170,16 @@ export function meteorEchoes(){
    if(grant?.revealing)continue
    const count=grant?.count??1,spent=grant?.spent??0
    if(!d&&(count<=1||spent>=count||s.target===key&&s.action>=0))continue
-   const pilot=d?.echo??(d?4:spent<count-1?spent:4)
+   const retire=!d&&grant?.retiring
+   const fade=retire?1-S(0,460,performance.now()-retire.start):1
+   const pilot=retire&&fade>0?retire.pilot:d?.echo??(d?4:spent<count-1?spent:4)
    const age=d?s.attackTime-d.impact:0,landing=pilot===4?.315:.56
    const u=d&&!grant?T.MathUtils.clamp(landing+age/2.86,0,1):d?Math.min(1,landing*(1+Math.min(0,age)/d.impact)+Math.max(0,age)*(1-landing)/(pilot===4?2.74:.99)):0
    const target=d?.flightGoal??(key<10?foe:me).position.clone().add(V(0,1.16,0))
    const local=o.worldToLocal(target.clone())
    if(d&&grant&&age>=0)d.returnGoal??=local
    const opening=!d?s.cues?.find(x=>x.key===key&&x.kind==='copies')?.age:undefined
-   o.flight(u,d?.returnGoal??local,pilot,count,true,count>1,opening)
+   o.flight(u,d?.returnGoal??local,pilot,count,true,count>1,opening,fade)
    o.tag.visible=false
   }
  }

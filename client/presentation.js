@@ -414,6 +414,8 @@ export function createPresentation({seat,names,assets,view,sound,current,
    view.trigger(triggered.code,old,g)
    for(const cue of afterEntrance)voice(cue,'explain',undefined,valid)
   }
+  // The core can go straight to Main Phase 2 without emitting a phase cue.
+  if(final&&(g.phase===256||g.phase===512||g.winner!=null))s.stars=null
   s.cast=null;s.action=-1;s.drawTime=-1;if(final)view.lock(false)
  }
  return {present,reset(){materials=null;depth=0;denied.clear();genericAt.clear()}}
