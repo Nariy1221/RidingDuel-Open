@@ -50,8 +50,13 @@ export function loadCourses(get,skipped){
    if(!candidates.length)throw Error(file)
    if(file.endsWith('.glb'))scenes.set('/wii/'+file.replace('-','/'),bytes)
    else if(file.endsWith('.json'))data[file.slice(4,-5)]=JSON.parse(bytes.toString('utf8'))
-   // Still verify the entire published manifest. Formation now handles roof
-   // clearance in the client and must share its actor registry across tracks.
+   else if(file==='racing/scene-pipeline.js'){
+    modules.set(resolve(base,file),partialIndices(bytes.toString('utf8')))
+   }
+   else if(file==='racing/earth-art.js'){
+    modules.set(resolve(base,file),earlyRidge(bytes.toString('utf8')))
+   }
+   // Formation handles roof clearance and shares the actor registry across tracks.
    else if(file==='racing/wii-scene.js'){
     const course=bytes.toString('utf8')
     modules.set(resolve(base,file),course.replace('return {ready,select,update,place,widthAt:', 'return {ready,select,update,place,surface,heightAt:z=>active.path.clearance(dist-z,true),widthAt:'))
@@ -88,4 +93,36 @@ export function loadCourses(get,skipped){
   skipped.push('enhanced')
   console.warn('增强地图不完整或版本不匹配，保留原有赛道')
  }
+}
+
+// A district with a solid ridge replaces everything below its silhouette.
+// Reuse the verified pack's own expression, including the basin exceptions.
+export function earlyRidge(src){
+ // This noise texture has one level with linear filtering. Explicit
+ // LOD also avoids implicit derivatives across the ridge branch.
+ src=src.replace('texture2D(noiseMap,uv/256.)','textureLod(noiseMap,uv/256.,0.)')
+ const begin=src.indexOf('  float ridge=fb(vec2(sin(u)')
+ const end=src.indexOf('  gl_FragColor=vec4(col,1.);',begin)
+ const start=src.indexOf('  vec2 uv=vec2(sin(u)*4.')
+ if(start<0||begin<start||end<begin)return src
+ const ridge=src.slice(begin,end).trimEnd()
+ if(!ridge.includes('&&p.y<ridge)col=')||!ridge.endsWith(';'))return src
+ // fb is a weighted sum of normalized noise. The maximum ridge is .132.
+ const test=ridge.replace('&&p.y<ridge)col=','&&p.y<ridge){gl_FragColor=vec4(').slice(0,-1)+',1.);return;}'
+ return src.slice(0,start)+'  if(p.y<=.133){\n'+test+'\n  }\n'+src.slice(start,begin)+src.slice(end)
+}
+
+// When the visible set changes, the leading unchanged cells are already in
+// the GPU index buffer. Keep the original draw order and upload only the tail.
+export function partialIndices(src){
+ const edits=[
+  ['let dirty=batch.fresh','let dirty=batch.fresh,prefix=0'],
+  ['if(shown!==c.shown)', 'if(!dirty&&shown&&c.shown)prefix+=c.values.length; if(shown!==c.shown)'],
+  ['const g=mesh.geometry,attr=g.index','const g=mesh.geometry,attr=g.index; if(attr.updateRanges.length)prefix=Math.min(prefix,attr.updateRanges[0].start)'],
+  ['attr.array.set(c.values,size);','if(size>=prefix)attr.array.set(c.values,size);'],
+  ['if(size){attr.clearUpdateRanges();attr.addUpdateRange(0,size);','if(size>prefix){attr.clearUpdateRanges();attr.addUpdateRange(prefix,size-prefix);']
+ ]
+ if(!edits.every(([key])=>src.includes(key)))return src
+ for(const [key,value] of edits)src=src.replace(key,value)
+ return src
 }
