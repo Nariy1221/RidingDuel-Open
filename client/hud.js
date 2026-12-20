@@ -69,7 +69,7 @@ export function announce(c,name,level,delay,duration,previous){
  const animation=box.animate([{opacity:0,transform:'translateY(32px) scale(.7)'},{offset:.16,opacity:1,transform:'none'},{offset:.84,opacity:1,transform:'none'},{opacity:0,transform:'scale(.94)'}],{delay,duration,fill:'both'})
  animation.onfinish=()=>box.remove()
 }
-let current,optionalSource,pending=0,generation=0,queue=Promise.resolve()
+let current,interruptible,lastEnd=-Infinity,pending=0,generation=0,queue=Promise.resolve()
 const buffers=new Map()
 // Compensate the two quieter countdown mixes once, before caching.
 // Keep the original sample count so the engine cue stays on the starting grid.
@@ -120,51 +120,63 @@ export async function playBump(ctx,key){
  }catch{buffers.delete(key)}
  finally{if(version===generation)loadingBump=false}
 }
-// Draw speech follows the rider, independent of the dialogue queue.
-let drawSource=null
-export async function playDraw(ctx,key,lead,valid){
- const version=generation,start=ctx.currentTime+lead
- try{
-  const buffer=await preload(ctx,key)
-  const late=Math.max(0,ctx.currentTime-start)
-  if(version!==generation||!valid()||late>=buffer.duration||late>.12)return
-  if(drawSource)drawSource.stop()
-  if(optionalSource){optionalSource.stop();optionalSource=null}
-  const source=drawSource=ctx.createBufferSource(),gain=ctx.createGain()
-  source.buffer=buffer;gain.gain.value=.76
-  source.connect(gain);gain.connect(ctx.destination)
-  source.onended=()=>{if(drawSource===source)drawSource=null;source.disconnect();gain.disconnect()}
-  source.start(Math.max(ctx.currentTime,start),late)
- }catch{buffers.delete(key)}
+// Draw has a frame deadline. Skip a missed cue instead of talking over a card.
+export function playDraw(ctx,key,lead,valid){
+ return callout(ctx,key,'routine',undefined,1,valid,ctx.currentTime+lead)
 }
 export function silence(){
- if(drawSource){drawSource.stop();drawSource=null}
  loadingBump=false
  if(bump){bump.stop();bump=null}
- generation++;pending=0;optionalSource=null
+ generation++;pending=0;lastEnd=-Infinity
+ interruptible?.cancel()
+ interruptible=null
  if(current)current.stop()
  current=null
  queue=Promise.resolve()
 }
-export function callout(ctx,key,optional=false,onStart,volume=1,valid){
+export function callout(ctx,key,optional=false,onStart,volume=1,valid,start){
  if(!ctx||!key)return
- if(optional&&pending)return
- if(!optional&&optionalSource){optionalSource.stop();optionalSource=null}
- const version=generation
+ const priority=optional===true?0:optional==='reaction'?1:optional==='routine'?2:3
+ if(priority===0&&ctx.currentTime-lastEnd<8)return
+ if(interruptible&&priority>interruptible.priority){
+  interruptible.cancel()
+  interruptible=null
+ }else if(optional&&pending)return
+ const version=generation,requested=ctx.currentTime
  pending++
  const clip=preload(ctx,key).catch(()=>{buffers.delete(key);return null})
+ // A slow optional download must not hold up a chant or a named card.
+ let ticket
+ const ready=optional?Promise.race([clip,new Promise(resolve=>{
+  ticket=interruptible={priority,cancel(){
+   ticket.cancelled=true
+   ticket.source?.stop()
+   resolve(null)
+  }}
+ })]):clip
  queue=queue.then(async()=>{
-  const buffer=await clip
-  if(!buffer||version!==generation||optional&&pending>1||valid&&!valid())return
+  const buffer=await ready
+  if(!buffer||ticket?.cancelled||version!==generation||valid&&!valid())return
+  if(optional&&ctx.currentTime-requested>.6)return
+  const late=start==null?0:Math.max(0,ctx.currentTime-start)
+  if(late>=buffer.duration||late>.12)return
   const source=current=ctx.createBufferSource()
-  if(optional)optionalSource=source
+  if(ticket)ticket.source=source
   source.buffer=buffer
   const gain=ctx.createGain();gain.gain.value=.76*volume
   source.connect(gain);gain.connect(ctx.destination)
   await new Promise(done=>{
-   source.onended=()=>{if(current===source)current=null;if(optionalSource===source)optionalSource=null;done()}
-   source.start()
+   source.onended=()=>{
+    if(current===source){current=null;lastEnd=ctx.currentTime}
+    source.disconnect();gain.disconnect();done()
+   }
+   source.start(Math.max(ctx.currentTime,start??0),late)
    onStart?.(buffer.duration*1000)
   })
- }).catch(()=>{buffers.delete(key)}).finally(()=>{if(version===generation)pending--;onStart?.(0)})
+ }).catch(()=>{buffers.delete(key)}).finally(()=>{
+  if(interruptible===ticket)interruptible=null
+  if(version===generation)pending--
+  onStart?.(0)
+ })
+ return queue
 }

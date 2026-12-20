@@ -135,7 +135,7 @@ function sync(replay=false,reply=null){
   const view=duel.view(0)
   lines=voices.plan(view,duel.syncTarget)
   recordPlay(race,view,lines.timing);history=record(view)
-  quietAt=performance.now()+3400
+  quietAt=performance.now()+8000
  }
  if(cpu>=0&&duel&&replay){
   const g=duel.view(cpu)

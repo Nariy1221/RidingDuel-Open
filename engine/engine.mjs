@@ -228,6 +228,8 @@ export class Duel{
      case M.DRAW:if(this.turn)push('draw',{p});break
      case M.CONFIRM_CARDS:push('reveal',{codes:m.cards.map(c=>c.code)});break
      case M.CHAINING:push('chain',{p:m.controller^this.first,i:index(m),code:m.code,zone:m.location,link:m.chain_size,
+       // Costs can move a card. Use the activation location and only its own aux.Stringid.
+       origin:m.triggering_location,slot:Number(m.description>>20n)===m.code?Number(m.description&0xfffffn):null,
        // Junk Warrior's mandatory trigger arrives in the same step as its summon.
        onSummon:m.code===60800381&&m.location===4&&this.events.some(e=>e.kind==='arrival'&&e.extra&&e.p===(m.controller^this.first)&&e.i===index(m)),
        monster:!!(catalog[m.code]?.type&1),trap:!!(catalog[m.code]?.type&4),burnGuard:m.code===70902743&&this.phase!==512&&Number(m.description)%1048576===0,effect:m.code===511600374?['支付 4 SPC，展示高速魔法并造成伤害','支付 7 SPC，抽 1 张卡','支付 10 SPC，破坏场上 1 张卡'][Number(m.description)%1048576]:effectText(m.description)});break

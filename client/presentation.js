@@ -31,13 +31,20 @@ export function createPresentation({seat,names,assets,view,sound,current,
   for(const code of g.sides[seat].hand)ensureModel(code)
   if(needed.length&&!timed)await Promise.race([Promise.all(needed),wait(1500)])
   if(!valid())return
-  const step=clock(now,wait)
+  const step=clock(now,wait),afterEntrance=[]
   for(const [j,e] of g.events.entries()){
    if(!valid())return
    const p=e.p^seat,i=e.i
-   if(e.onSummon)continue
    const cue=lines?.events[j]
-   if(e.kind!=='draw')voice(cue)
+   // Keep simultaneous chain links behind the mandatory summon trigger.
+   if(e.kind==='chain'&&(e.onSummon||afterEntrance.length)){
+    if(cue)afterEntrance.push(cue)
+    if(e.onSummon)continue
+   }else if(e.kind!=='draw'){
+    const reaction=['block','leave','damage'].includes(e.kind)
+    const routine=e.kind==='phase'||/^(YOU|JAK)(32|3[4-9]|fx[1-3])$/.test(cue)
+    voice(cue,reaction?'reaction':routine?'routine':false)
+   }
    if(e.kind==='phase'){
     const battle=e.phase===8
     say(names[e.p]+(battle?' · 战斗阶段':' · 回合结束'))
@@ -116,12 +123,13 @@ export function createPresentation({seat,names,assets,view,sound,current,
    row.field.forEach((c,i)=>{
     const was=old.sides[p^seat].field[i]
     if(c&&(!was||was.code!==c.code&&s.departures.has(10*p+i))){
-     const sync=i<5&&g.events.some(e=>e.kind==='arrival'&&e.extra&&e.p===(p^seat)&&e.i===i)
+     const arrival=i<5&&g.events.findLast(e=>e.kind==='arrival'&&e.p===(p^seat)&&e.i===i)
+     const sync=!!arrival?.extra
      const cue=lines?.field[p^seat][i]
      if(sync&&cue){
       sound.prepare(cue)
       later(()=>{if(valid())voice(cue)},1490)
-     }else voice(cue)
+     }else voice(cue,i>=5||/^(YOU|JAK)1[6-9]$/.test(cue)?'routine':false)
      if(i<5&&(c.position&5)){
       announce(c,name(c.code),c.level??assets.level(c.code),sync?1490:510,sync?1780:1460)
      }
@@ -142,6 +150,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
   const triggered=g.events.find(e=>e.onSummon)
   if(triggered){
    view.trigger(triggered.code,old,g)
+   for(const cue of afterEntrance)voice(cue)
   }
   s.cast=null;s.action=-1;s.drawTime=-1;view.lock(false)
  }

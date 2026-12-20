@@ -43,3 +43,46 @@ timeout()
 timeout()
 assert.deepEqual(played,['/music/1.mp3','/music/2.mp3','pause'])
 console.log('PASS damaged and stalled card art, voice fallback and music timeout without retry loop')
+
+// Use a controlled AudioContext. Count active sources, including scheduled draws.
+{
+ const {callout,playDraw,silence}=await import('../client/hud.js')
+ const tick=()=>new Promise(resolve=>setImmediate(resolve))
+ const starts=[],stops=[],active=new Set()
+ let peak=0
+ globalThis.fetch=async url=>url.includes('slowChatter')?new Promise(()=>{}):{arrayBuffer:async()=>url.split('/').pop().slice(0,-4)}
+ const audio={...ctx,currentTime:0,decodeAudioData:async key=>({key,duration:2}),
+  createGain:()=>({gain:{},connect(){},disconnect(){}}),
+  createBufferSource:()=>({
+   connect(){},disconnect(){},
+   start(){active.add(this);peak=Math.max(peak,active.size);starts.push(this.buffer.key)},
+   stop(){if(active.has(this)){stops.push(this.buffer.key);this.finish()}},
+   finish(){active.delete(this);this.onended()}
+  })}
+ const end=async()=>{assert.equal(active.size,1);[...active][0].finish();await tick()}
+ PACK_SOUNDS.push('chat','reaction','draw','tune','name','effect','slowChatter')
+ callout(audio,'chat',true);await tick()
+ callout(audio,'reaction','reaction');await tick()
+ playDraw(audio,'draw',.01,()=>true);await tick()
+ callout(audio,'tune');callout(audio,'name');callout(audio,'effect')
+ await tick()
+ playDraw(audio,'draw',0,()=>true);callout(audio,'reaction','reaction')
+ await end();await end();await end()
+ assert.deepEqual(starts,['chat','reaction','draw','tune','name','effect'])
+ assert.deepEqual(stops,['chat','reaction','draw'])
+ audio.currentTime=7.99
+ callout(audio,'chat',true);await tick();assert.equal(active.size,0)
+ audio.currentTime=8
+ callout(audio,'slowChatter',true);await tick()
+ callout(audio,'tune');await tick()
+ assert.equal(starts.at(-1),'tune')
+ callout(audio,'effect');silence();await tick()
+ assert.equal(active.size,0)
+ assert.equal(starts.length,7)
+ playDraw(audio,'draw',-.2,()=>true);await tick()
+ assert.equal(active.size,0)
+ callout(audio,'name');await tick();await end()
+ assert.equal(starts.at(-1),'name')
+ assert.equal(peak,1)
+ console.log('PASS single speech source, draw deadline, protected chant and chain, slow chatter, mute and restart')
+}

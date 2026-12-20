@@ -123,3 +123,18 @@ for(const reset of [true,false]){
  assert.deepEqual(delays,reset?[]:[900])
 }
 console.log('PASS material batch, prompt unlock and room reset')
+
+{
+ const clips=[],old={sides:[{field:[null]},{field:[]}]}
+ const g={sides:[{field:[{position:1,code:60800381,level:5}],hand:[]},{field:[]}],
+  events:[{kind:'arrival',p:0,i:0,extra:true},{kind:'chain',p:0,i:0,code:60800381,zone:4,onSummon:true},
+   {kind:'chain',p:0,i:0,zone:16,code:11069680}],lines:{events:[null,'trigger','material'],field:[{0:'summon'},{}]}}
+ let timer
+ const ctx={s:{departures:new Map()},game:g,seq:1,seat:0,performance:{now:()=>0},
+  wait:async ms=>{if(ms===3300)timer()},setTimeout:fn=>{timer=fn},voice:k=>{if(k)clips.push(k)},
+  codes:[60800381],names:['A','B'],say:noop,name:String,info:noop,tone:noop,trigger:noop,
+  announce:noop,ensureModel:noop,loadCards:async()=>{},failed:e=>{throw e}}
+ await harness(ctx)(old,g,1)
+ assert.deepEqual(clips,['summon','trigger','material'])
+}
+console.log('PASS entrance before mandatory effect and subsequent chain link')

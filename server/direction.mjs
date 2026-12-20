@@ -8,7 +8,7 @@ export function director(random=Math.random,sounds=[]){
   return code&&available.has(key)?key:undefined
  }
  const last=new Map(),materials=[[],[]]
- let prior,lastPass,passTime=-Infinity,lead,leadSince,passPending=false
+ let prior,lastPass,passTime=-Infinity,reactionTime=-Infinity,lead,leadSince,passPending=false
  const tag=(p,n)=>(p?'JAK':'YOU')+String(n).padStart(2,'0')
  function pick(p,scene,options){
   const usable=options.filter(n=>available.has(tag(p,n)))
@@ -22,7 +22,7 @@ export function director(random=Math.random,sounds=[]){
  }
  function summon(p,c,special,extra){
   // Even the owner must not announce the name of a set monster.
-  if(!(c.position&5))return pick(p,'normal',[16,17])
+  if(!(c.position&5))return random()<.25?pick(p,'normal',[16,17]):undefined
   const line=custom(p,c.code,'Summon')
   if(line)return line
   const named=[{44508094:24,60800381:25,63977008:27,9365703:28,36472900:26},
@@ -32,9 +32,22 @@ export function director(random=Math.random,sounds=[]){
   if(special)return tag(p,19)
   return pick(p,'normal',[16,17,18])
  }
- function plan(g,target){
+ function monsterLine(p,e){
+  const zone=e.origin??e.zone,loc=({2:'Hand',4:'Field',16:'Grave',32:'Banished'})[zone]
+  const key=kind=>custom(p,e.code,'Effect'+kind)
+  if(e.onSummon)return key('OnSummon')
+  // Stardust Trail's material trigger has no description; its hand/GY effect is slot 0.
+  const material=zone===16&&(
+   ([11069680,53855409].includes(e.code)&&e.slot===1)||
+   (e.code===63184227&&e.slot===null))
+  return (material&&key('Material'))||
+   (loc&&e.slot!=null&&key(loc+e.slot+'For'))||
+   (e.slot!=null&&key('Slot'+e.slot+'For'))||
+   (loc&&key(loc))||key('')
+ }
+ function plan(g,target,now=performance.now()){
   let tuning
-  const field=[{},{}],events=[],broken=new Set()
+  const field=[{},{}],events=[]
   let finale=[]
   const orig=(p,i)=>prior?.sides[p].field[i]
   for(const [j,e] of g.events.entries()){
@@ -51,28 +64,35 @@ export function director(random=Math.random,sounds=[]){
     events[j]=custom(p,code,'Attack')||tag(p,move||32)
    }
    if(e.kind==='chain'){
-    if(e.zone===8&&i<10){
-     const trap=e.trap
-     events[j]=pick(p,trap?'trap':'magic',trap?[37,38,39]:[34,35,36])
-    }else if(e.monster&&!e.onSummon&&custom(p,e.code,'Effect'))events[j]=custom(p,e.code,'Effect')
-    else if(p===1&&e.code===70902743&&e.burnGuard)events[j]='JAK60'
+    const zone=e.origin??e.zone
+    const monster=e.monster&&monsterLine(p,e)
+    if(monster)events[j]=monster
+    else if(!e.monster&&zone===16){
+     events[j]=custom(p,e.code,'GraveEffect')
+    }else if(zone===8&&i<10){
+     const trap=e.trap,kind=trap?'Trap':'Spell',before=orig(p,i)
+     const continuing=before?.code===e.code&&(before.position&5)
+     const clip=custom(p,e.code,kind+(continuing?'Effect':''))
+     events[j]=clip||pick(p,trap?'trap':'magic',trap?[37,38,39]:[34,35,36])
+    }else if(p===1&&e.code===70902743&&e.burnGuard)events[j]='JAK60'
     else if(e.code===511600374)events[j]=p?'JAK54':'YOU14'
     else if(e.code===44508094&&p===0)events[j]=e.zone===16?'YOU61':'YOU15'
     else if(e.monster&&!e.onSummon)events[j]=p?'JAKfx1':pick(p,'monster',['fx1','fx2','fx3'])
    }
-   if(e.kind==='strike'&&!p&&e.j>=0&&!g.events.some(x=>x.kind==='damage'||x.kind==='leave')&&available.has('YOU40'))events[j]='YOU40'
-   if(e.kind==='block')events[j]=pick(p,'blocked',p?[45,47,58]:[45,47,46])
-   if(e.kind==='damage'&&e.n>0){
-    const danger=g.sides[p].lp>0&&g.sides[p].lp<=1000&&g.winner==null
-    const choices=p?(e.n>=1500?[44,45]:[44,46]):e.n>=1500?[44,45,46]:[44,46]
-    if(danger)choices.push(p?43:48)
-    events[j]=pick(p,'hit',choices)
-   }
    if(e.kind==='leave'&&e.why==='material'&&(orig(p,i)?.position&5))materials[p].push(orig(p,i).code)
-   if(e.kind==='leave'&&e.why==='destroy'&&!broken.has(p)){
-    broken.add(p)
-    events[j]=pick(p,'destroy',p?[45,47]:[43,45,47])
-    if(events[j]===events.slice(0,j).filter(Boolean).at(-1))events[j]=tag(p,events[j]===tag(p,47)?45:47)
+  }
+  // One reaction per exchange. Damage takes precedence over destruction.
+  if(g.winner==null&&now-reactionTime>=6000){
+   const damage=g.events.filter(e=>e.kind==='damage'&&e.n>0)
+   const danger=e=>g.sides[e.p].lp>0&&g.sides[e.p].lp<=1000
+   const hit=damage.find(danger)||damage.find(e=>e.n>=1500)
+   const reaction=hit||(!damage.length&&g.events.find(e=>e.kind==='block'||(e.kind==='leave'&&e.why==='destroy')))
+   if(reaction){
+    const {p}=reaction
+    const choices=hit?(danger(hit)?[44,46,p?43:48]:p?[44,45]:[44,45,46]):
+     reaction.kind==='block'?(p?[45,47,58]:[45,47,46]):p?[45,47]:[43,45,47]
+    events[g.events.indexOf(reaction)]=pick(p,'reaction',choices)
+    reactionTime=now
    }
   }
   for(const p of [0,1]){
@@ -95,8 +115,7 @@ export function director(random=Math.random,sounds=[]){
    for(const e of arrival){
     const c=g.sides[p].field[e.i]
     if(!c)continue
-    if(p===1&&e.extra&&e.i<5&&(c.position&5)&&![70902743,97489701].includes(c.code)&&!tuning&&available.has('YOU58')&&!events.some(Boolean))events[g.events.indexOf(e)]='YOU58'
-    if(e.i>=5){if(!(c.position&5))field[p][e.i]=tag(p,33);continue}
+    if(e.i>=5){if(!(c.position&5)&&random()<.25)field[p][e.i]=tag(p,33);continue}
     field[p][e.i]=summon(p,c,e.special,e.extra)
    }
   }
@@ -116,7 +135,7 @@ export function director(random=Math.random,sounds=[]){
   if(lead!==p){passPending=lead!=null;lead=p;leadSince=now;return}
   if(!passPending||now-leadSince<950)return
   if(now-leadSince>3300){passPending=false;return}
-  if(!quiet||now-passTime<18000||Math.abs(gap)<5)return
+  if(!quiet||now-passTime<60000||Math.abs(gap)<5)return
   passPending=false;passTime=now
   const reply=lastPass===1
   lastPass=p
