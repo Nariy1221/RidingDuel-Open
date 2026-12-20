@@ -18,7 +18,7 @@ const element=()=>({dataset:{},classList:{remove:noop,add:noop,toggle:noop},appe
 for(const mode of ['closed','peer','local','throw','solo']){
  const sent=[],nodes={go:{disabled:false}},side={hand:[],field:[]}
  const prompt={kind:'SELECT_CARD',title:'必须选择',rows:[{label:'A'},{label:'B'}]}
- const ctx={...controls,diag:{record:noop},roomConnection:options=>roomConnection(options,ctx),
+ const ctx={...controls,strip:{scrollLeft:0},diag:{record:noop},roomConnection:options=>roomConnection(options,ctx),
   WebSocket:class{
    constructor(){ctx.ws=this}
    readyState=1
@@ -75,7 +75,7 @@ console.log('PASS response recovery, prompt controls, presentation lock and solo
 
 for(const [seat,solo] of [[0,false],[1,false],[0,true],[1,true]]){
  const sent=[],timers=[],store=new Map(),nodes={}
- const ctx={...controls,diag:{record:noop},roomConnection:options=>roomConnection(options,ctx),seat,other:1-seat,solo,location:{host:'localhost',search:'?world=1'},URLSearchParams,
+ const ctx={...controls,strip:{scrollLeft:0},diag:{record:noop},roomConnection:options=>roomConnection(options,ctx),seat,other:1-seat,solo,location:{host:'localhost',search:'?world=1'},URLSearchParams,
   sessionStorage:{getItem:key=>store.get(key)??null,setItem:(k,v)=>store.set(k,v)},
   tracks:{payload:()=>'classic'},msg:null,
   $:id=>nodes[id]??=element(),say:t=>ctx.hint=t,setTimeout:(fn,ms)=>timers.push({fn,ms}),

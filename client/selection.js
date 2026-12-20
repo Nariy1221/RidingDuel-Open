@@ -237,7 +237,7 @@ export function selectionUI({seat,forecastChoice,choose,answer,info,name,card,lo
   }
   if(hand){
    for(const x of items){
-    const b=$('hand').children[x.r.hand]
+    const b=$('hand').querySelectorAll('.card')[x.r.hand]
     b.classList.toggle('marked',picked(x))
     b.setAttribute('aria-pressed',String(picked(x)))
    }

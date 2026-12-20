@@ -533,6 +533,33 @@ function choose(q,i){
 const drag=handDrag({card,seat,riderAnchor,aimPoints,choose,info,ui,
  current:()=>!busy&&!fold&&!connection.pending&&msg?.online.every(Boolean)&&$('modal').hidden&&$('log').hidden&&!grave.visible()&&!$('settings').open?game?.prompt:null})
 const extra=extraDeck({get:()=>({links:game?.links,q:game?.prompt,me:game?.sides[seat],seq,quick,db,online:msg?.online.every(Boolean)}),send,answer,refresh:render,drag,info,name,card:preview})
+const fan=document.createElement('div'),strip=document.createElement('div')
+fan.className='handFan'
+function pageHand(delta,label){
+ const b=document.createElement('button')
+ b.className='handPage'
+ b.setAttribute('aria-label',label);b.textContent=delta<0?'‹':'›'
+ b.onclick=()=>{ui.hideMenu();strip.scrollBy({left:delta*Math.max(112,strip.clientWidth-115),behavior:'smooth'})}
+ return b
+}
+const prevHand=pageHand(-1,'前面的手牌'),nextHand=pageHand(1,'后面的手牌')
+fan.append(prevHand,strip,nextHand)
+function updatePages(){
+ const overflow=strip.scrollWidth-strip.clientWidth
+ fan.classList.toggle('paged',overflow>1)
+ fan.classList.toggle('stacked',strip.children.length*110>strip.clientWidth)
+ prevHand.disabled=strip.scrollLeft<=1
+ nextHand.disabled=strip.scrollLeft>=overflow-1
+}
+new ResizeObserver(updatePages).observe(fan)
+strip.onscroll=updatePages
+strip.className='handStrip'
+strip.onwheel=e=>{
+ if(strip.scrollWidth<=strip.clientWidth)return
+ ui.hideMenu()
+ e.preventDefault();e.stopPropagation()
+ strip.scrollLeft+=(e.deltaY||e.deltaX)*(e.deltaMode===1?36:1)
+}
 const handFaces=[]
 function render(){
  drag.cancel();extra.reset()
@@ -590,6 +617,7 @@ function render(){
  const scroll=$('ops').prompt===q?$('ops').querySelector('.actionList')?.scrollTop:0
  delete $('ops').dataset.triggerSlot
  $('ops').prompt=q
+ const handLeft=handFaces.length===game.sides[seat].hand.length?strip.scrollLeft:0
  $('hand').replaceChildren();$('ops').replaceChildren()
  const hand=game.sides[seat].hand
  handFaces.length=hand.length
@@ -623,15 +651,26 @@ function render(){
    const actions=(q?.rows??[]).flatMap((r,j)=>r.hand===i?[[timing.action(q,r),()=>choose(q,j)]]:[])
    if((q?.multi||q?.kind==='SELECT_CARD'||q?.kind==='SELECT_UNSELECT_CARD')&&actions.length===1)return actions[0][1]()
    inspected=null;selected=selected===i?-1:i;render()
-   if(selected===i&&actions.length)ui.menu($('hand').children[i],name(code),actions)
+   if(selected===i&&actions.length)ui.menu(strip.children[i],name(code),actions)
   },'card'+(selected===i?' on':'')+(legal?' legal':''))
   if(legal&&idle)drag.bind(b,q,i,code,db[code],game.sides[seat])
   if(handFaces[i]?.code!==code)handFaces[i]={code,canvas:card(code)}
   b.append(handFaces[i].canvas);b.setAttribute('aria-label',name(code));
   const caption=document.createElement('small');caption.textContent=name(code);b.append(caption);b.onmouseenter=()=>info(code);b.onmouseleave=()=>{if(!busy&&game)info(focusCode())}
  })
+ if(hand.length){
+  strip.replaceChildren(...$('hand').children)
+  strip.style.setProperty('--steps',Math.max(1,hand.length-1))
+  $('hand').append(fan)
+ }
  if(extra.paint()){if(extra.prompt)picks.prompt(extra.prompt,game);return}
  const graveActions=grave.paint(q)
+ if(hand.length){
+  fan.classList.remove('paged')
+  updatePages()
+  strip.scrollLeft=handLeft
+  updatePages()
+ }
  if(!q){$('ops').innerHTML='<b>对手操作中</b><br>出现响应机会时自动接管驾驶。';return}
 
  if(picks.prompt(q,game))return
