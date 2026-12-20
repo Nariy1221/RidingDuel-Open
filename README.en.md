@@ -46,6 +46,10 @@ Still seeing one track? Check that `Pack/maps/` contains matching copies of `rou
 
 ## Major updates
 
+### 0.8.1-rc.1 · Chain prompts and draws
+
+- Chain cards move out of the way when a choice is required. Your hand stays visible during draws, and new cards appear in sequence. Controls unlock once the animation ends.
+
 ### 0.8.0 · Deck building and Speed World
 
 - **Decks** — Choose from 2,563 additional Normal, Quick-Play, Continuous, Equip and Ritual Spells. Speed World reserves the Field Zone. All six presets are unchanged.
