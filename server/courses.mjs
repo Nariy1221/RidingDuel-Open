@@ -17,7 +17,9 @@ export function loadCourses(get,skipped){
    if(createHash('sha256').update(bytes).digest('hex')!==hash)throw Error(file)
    if(file.endsWith('.glb'))scenes.set('/wii/'+file.replace('-','/'),bytes)
    else if(file.endsWith('.json'))data[file.slice(4,-5)]=JSON.parse(bytes.toString('utf8'))
-   else modules.set(resolve(base,file),bytes)
+   // Still verify the entire published manifest. Formation now handles roof
+   // clearance in the client and must share its actor registry across tracks.
+   else if(file!=='effects/formation.js')modules.set(resolve(base,file),bytes)
   }
   return {scenes,data,install(build){
    build.onResolve({filter:/[.]m?js$/},args=>{

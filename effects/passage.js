@@ -92,6 +92,7 @@ export function passage(scene,id,sync,def,counts){
   // Separate near and far rings in the rider's sightline even for the centre slot.
   group.rotation.y=-.12*smooth(1-Math.abs(pos.x-.85)/3)
   const r=Math.max(sync?1.84:1.04,Math.min(2.78,o.currentSpan*.57))
+  if(o.actor)group.position.y=Math.max(group.position.y,r*1.3+.09)
   const blast=sync?gate(t,1.41,1.54,1.81,2.16):gate(t,.88,1,1.12,1.33)
   const charge=sync?gate(t,.84,1.41,1.43,1.7):0
   const shoot=sync?smooth((t-1.41)/.22):0
@@ -148,6 +149,8 @@ export function passage(scene,id,sync,def,counts){
    const w=(.008+.018*(j%3)/2)*Math.sin(f*Math.PI)
    m.scale.set(w,w,(sync?5:2.5)*Math.sin(Math.PI*f));m.material.opacity=Math.sin(Math.PI*f)
   }
+  // Extended actors contain the entire entrance trajectory in their vertex clip.
+  if(o.actor)return
   if(t<start)return
   if(!body&&out<1){
    body=o.children[0]

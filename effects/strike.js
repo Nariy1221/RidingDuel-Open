@@ -15,6 +15,7 @@ export function poseTime(d,t){
  return mix(d.key,1,sat((t-d.launch)/(d.dragon?1.16:.98)))
 }
 function socket(o,id,k){
+ if(o.actor)return o.localToWorld(new T.Vector3(0,o.height*.68,.21))
  return o.children[0].localToWorld(new T.Vector3(0,1.42,.46))
 }
 export function paintStrike(g,cam,s,cards,me,foe){

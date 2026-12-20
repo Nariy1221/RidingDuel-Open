@@ -13,6 +13,7 @@ import {loadCards,fillLater,decodedPrint,printedCard,frameFallback} from './card
 import {graveUI} from './grave.js'
 import {timeline,closingLabel,collisionVoice} from '../racing/motion.mjs'
 import {prepareReadout,preload,announce,paySP,display,callout,playDraw,playBump,silence} from './hud.js'
+import {loadActor} from '../effects/actor.js'
 import {loadModel} from '../effects/monster.js'
 import {interaction} from './interaction.js'
 import {fieldAim} from './field-aim.js'
@@ -36,7 +37,8 @@ let db={},models={},msg,game,selected=-1,multi=new Set(),busy=false,fold=false,m
 const keys=new Set()
 const name=id=>db[id]?.name||'盖卡'
 const arr=f=>[0,1].map(f)
-function initial(){return {seat,phase:'ready',hits:[null,null],departures:new Map(),active:0,sp:[0,0],fields:arr(()=>Array(10).fill(null)),def:arr(()=>new Set()),buffs:arr(()=>Array(5).fill(0)),levels:[[],[]],values:[[],[]],models,action:-1,drawTime:-1,attackTime:0,x:-1.65,startX:seat?2.4:-2.4,foeX:seat?-2.4:2.4,steer:0,throttle:0,stun:0,race:{meters:0,enemyMeters:0,speed:0,enemySpeed:0,x:0}}}
+const actors={}
+function initial(){return {actors,seat,phase:'ready',hits:[null,null],departures:new Map(),active:0,sp:[0,0],fields:arr(()=>Array(10).fill(null)),def:arr(()=>new Set()),buffs:arr(()=>Array(5).fill(0)),levels:[[],[]],values:[[],[]],models,action:-1,drawTime:-1,attackTime:0,x:-1.65,startX:seat?2.4:-2.4,foeX:seat?-2.4:2.4,steer:0,throttle:0,stun:0,race:{meters:0,enemyMeters:0,speed:0,enemySpeed:0,x:0}}}
 let s=initial()
 function btn(parent,label,fn,cl=''){
  const b=document.createElement('button');b.textContent=label;b.onclick=fn;b.className=cl;$(parent).append(b);return b
@@ -82,8 +84,21 @@ function preview(code){
  return node
 }
 let available={}
+const actorIds=new Set(),pendingActors=new Map()
 const pendingModels=new Map()
 function ensureModel(code){
+ const legacy=ensureLegacy(code)
+ if(!actorIds.has(code)||actors[codes.indexOf(code)])return legacy
+ if(!pendingActors.has(code)){
+  const slot=codes.indexOf(code)
+  const task=loadActor(code).then(actor=>{actors[slot]=actor}).catch(error=>{
+   console.warn('扩展模型不可用，保留基础外观',code,error.message)
+  })
+  pendingActors.set(code,task)
+ }
+ return Promise.all([legacy,pendingActors.get(code)])
+}
+function ensureLegacy(code){
  const n=available[code]
  if(n==null||baseCodes.includes(+code))return
  const slot=codes.indexOf(+code)
@@ -820,7 +835,7 @@ function tick(now){
 }
 $('controls').hidden=$('race').hidden=true
 prepareReadout()
-say('连接本机房间…');Promise.all([loadCards(),fetch('/pool.json').then(r=>r.json()),prepared]).then(([,data])=>{setDB(data.catalog,data.models);kits.init(data);return loadCards(data.presets.flatMap(d=>[...d.main,...d.extra])).then(connect)}).catch(e=>{window.stageCurtain.hide();say('卡池载入失败 · '+e.message)})
+say('连接本机房间…');Promise.all([loadCards(),fetch('/pool.json').then(r=>r.json()),prepared]).then(([,data])=>{setDB(data.catalog,data.models);for(const id of data.actors??[])actorIds.add(id);kits.init(data);return loadCards(data.presets.flatMap(d=>[...d.main,...d.extra])).then(connect)}).catch(e=>{window.stageCurtain.hide();say('卡池载入失败 · '+e.message)})
 function startFrames(){guardedFrames(tick,(error,count)=>{
  diag.record('render-error',count,seq)
  console.error('绘制中断',error)

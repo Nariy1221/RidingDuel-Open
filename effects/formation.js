@@ -5,6 +5,8 @@ import {passage} from './passage.js'
 import {projection,ease} from './project.js'
 import {printMap} from './print-map.js'
 import * as T from 'three'
+import {animatedActor} from './actor.js'
+import {redGate} from './red-gate.js'
 import {monster} from './monster.js'
 import {deck,attackAt} from '../engine/field.mjs'
 // One continuous size curve for all five stations, including temporary buffs.
@@ -106,13 +108,25 @@ export function formation(scene){
   const cast=state.cast,previous=new Set(cards.children)
   function add(o,p,i,id,type,delay,len,def=false){
    const sync=!!cast?.sync&&cast.p===p&&cast.i===i
-   const portal=type==='in'&&i<5?passage(scene,id,sync,def,state.syncCounts):null
+   const rise=type==='in'&&sync&&o?.actor?.red
+   const portal=type==='in'&&i<5?(rise?redGate(scene):passage(scene,id,sync,def,state.syncCounts)):null
+   const start=rise?1.39:sync?1.74:.88
+   if(portal&&o.actor)len=start+(o.actor.clips.enter.length+16)/30
    const fx=type==='exit'||sync&&i<5?null:projection(scene,draw,id,i>=5&&id===8,false,def,type==='exit')
    const source=sync&&portal?events.find(e=>e.p===p&&e.type==='exit'&&e.id!==0)?.o.position.clone():null
-   events.push({o,p,i,id,type,age:-delay,len,portal,sync,fx,source,started:sync?performance.now()+delay*1000:null})
+   events.push({o,p,i,id,type,age:-delay,len,portal,sync,fx,source,start,rise,started:sync?performance.now()+delay*1000:null})
   }
   for(const o of previous){
    const {p,i,id}=o.userData
+   if(o.actor&&state.fields[p][i]!==id){
+    // A material, tribute or chain may remove the card while its pose is still playing.
+    events=events.filter(e=>{
+     if(e.o!==o||e.type==='exit')return true
+     e.portal?.dispose();e.fx?.dispose()
+     return false
+    })
+    o.visible=true
+   }
    if(state.phase!=='ready'&&state.fields[p][i]!==id){
     const reason=state.departures.get(10*p+i)
     if(state.models&&i<5&&id===5&&state.fields[p][i]!=null)continue
@@ -129,9 +143,10 @@ export function formation(scene){
   cards.clear()
   state.fields.forEach((row,p)=>row.forEach((id,i)=>{
    if(id==null)return
-   const key=p+'-'+i+'-'+id,def=state.def[p].has(i)
+   const data=i<5&&id!==5?state.actors?.[id]:null
+   const key=p+'-'+i+'-'+id+(data?'-actor':''),def=state.def[p].has(i)
    if(!cache.has(key)){
-    const obj=i<5?monster(state.models?.[id]??id):card(draw,texture)
+    const obj=data?animatedActor(data):i<5?monster(state.models?.[id]??id):card(draw,texture)
     if(i<5){obj.tag=label();obj.add(obj.tag)}
     else if(!state.models)obj.children[0].material.color.setHex(p?0xffbb8a:0x8eefff)
     cache.set(key,obj)
@@ -159,7 +174,7 @@ export function formation(scene){
  // Keep bulky monsters out of the narrow gap between bikes.
  const stations=[[3.65,1.78,-1.5],[.96,4.85,-.36],[-1.24,3.15,-7.9],[-1.49,2.08,-1.1],[1.14,1.96,2.97]]
  const escorts=[[3.15,4.16,-.5],[3.23,.97,-4.55],[-1.12,2.36,-8.85],[-1.6,1.88,-1.23],[1.14,1.96,2.97]]
- const isDragon=id=>id===3||id===4
+ const isDragon=(id,s)=>id===3||id===4||s.actors?.[id]?.span>=6
  function rack(me,foe,s,p,i){
   const sign=(p^(s.seat||0))?1:-1
   const b=p?foe:me,other=p?me:foe
@@ -177,7 +192,7 @@ export function formation(scene){
    .sort((a,b)=>deck[b.id][1]-deck[a.id][1]||a.i-b.i))
   const spread=teams.some(team=>team.length>=2)
   const loaded=Math.max(...s.fields.map(row=>row.slice(5).filter(id=>id!=null).length))
-  const aces=teams.map(team=>team.some(c=>isDragon(c.id)))
+  const aces=teams.map(team=>team.some(c=>isDragon(c.id,s)))
   const flight=aces.some(Boolean)
   const count=Math.max(...teams.map(team=>team.length))
   s.flight=T.MathUtils.damp(s.flight??0,flight?1:0,4,dt)
@@ -205,22 +220,24 @@ export function formation(scene){
    if(i<5){
     const density=spread?1:1.42
     const rank=teams[p].findIndex(c=>c.i===i)
-    const ace=isDragon(id)&&rank===0
+    const ace=isDragon(id,s)&&rank===0
     const [lateral,base,forward]=(aces[p]?escorts:stations)[rank]
     const power=spanFor(attackAt(s,p,i))
     // Give the lead dragon a taller flight path and keep attack buffs visible.
     const heroScale=(count<=1?2.07:1.91)*(id===4?.90:1)
-    const target=ace?power*heroScale:power*density
+    const target=o.actor?.span??(ace?power*heroScale:power*density)
     o.currentSpan=T.MathUtils.damp(o.currentSpan??target,target,7,dt)
-    const scale=o.currentSpan/o.span
+    const roof=s.wiiRoof||0
+    let scale=o.currentSpan/o.span*(1-roof*.35)
+    if(roof>0&&o.height>0)scale=Math.min(scale,(s.wiiHeight-1.28)/o.height)
     const dragon=active&&s.strike.dragon
     const jump=Math.sin(k*Math.PI)
     const opponent=p?me:foe
     const sign=(p^(s.seat||0))?1:-1
     const lane=b.position.x+sign*(spread||ace?lateral:2.35)
     const wantedX=ace?T.MathUtils.lerp(mid+sign*(spread?6.26:6.14),b.position.x+sign*2.9,s.seat==null?0:T.MathUtils.smoothstep(Math.abs(foe.position.z),4,12)):T.MathUtils.clamp(lane,-7.5,7.5)
-    const wantedY=ace?(spread?base:2.84)-.2*o.guard:spread?base-.17*o.guard:1.45-.38*o.guard
-    const wantedZ=spread?forward:-.48
+    const wantedY=o.actor?Math.max(.52+o.actor.lift,spread?base*.72:0):ace?(spread?base:2.84)-.2*o.guard:spread?base-.17*o.guard:1.45-.38*o.guard
+    const wantedZ=o.actor?Math.min(forward,-1.6)-Math.min(3.6,target*.4):spread?forward:-.48
     const anchor=o.anchor??=new T.Vector3(wantedX,wantedY,wantedZ)
     anchor.x=T.MathUtils.damp(anchor.x,wantedX,6,dt)
     anchor.y=T.MathUtils.damp(anchor.y,wantedY,6,dt)
@@ -229,14 +246,24 @@ export function formation(scene){
     o.followX=o.position.x-b.position.x;o.followZ=o.position.z-b.position.z
     const near=Math.min(Math.hypot(opponent.position.x-o.position.x,opponent.position.z-o.position.z),Math.hypot(o.followX,o.followZ))
     if(!spread||rank===0)o.position.y+=2*(1-T.MathUtils.smoothstep(near,1.3,2.3))
+    if(roof>0){
+     o.position.x=T.MathUtils.lerp(o.position.x,T.MathUtils.clamp(o.position.x,-5.35,5.35),roof)
+     o.position.y=Math.min(o.position.y,Math.max(.85,s.wiiHeight-.43-o.height*scale))
+    }
     o.rotation.set(0,Math.PI,b.rotation.z*.28)
     if(dragon){
      const tuck=ease(k/.19)*(1-ease((k-s.strike.key+.09)/.1))
      o.position.y-=tuck*Math.max(0,o.height*scale*.6-1)
     }
     o.scale.setScalar(scale)
-    o.tag.position.set(0,-.24/scale,0);o.tag.scale.set(2.34,.55,1).multiplyScalar((spread?.83+(-forward)*.047:(p?1.32:1))/scale)
-    if(!events.some(e=>e.o===o&&e.type==='in'))o.pose(t+i*.63,active?k:null)
+    o.tag.position.set(0,(o.actor?-.52:-.24)/scale,0);o.tag.scale.set(2.34,.55,1).multiplyScalar((spread?.83+(-forward)*.047:(p?1.32:1))/scale)
+    if(o.actor){
+     const entering=events.find(e=>e.o===o&&e.type==='in')
+     if(entering&&active)entering.cancelled=true
+     if(!entering||active)o.pose(t+i*.63,active?k:null)
+     o.children[2].visible=o.guard>0&&s.strike?.blocked&&s.target===10*p+i&&Math.abs(s.attackTime-s.strike.impact)<.36
+     o.children[2].material.opacity=.24
+    }else if(!events.some(e=>e.o===o&&e.type==='in'))o.pose(t+i*.63,active?k:null)
    }else{
     const turning=s.flip?.p===p&&s.flip.i===i
     if(turning){
@@ -292,7 +319,9 @@ export function formation(scene){
    e.age=e.started!=null?Math.max(e.age,(performance.now()-e.started)/1000):e.age+dt
    const a=e.age
    if(e.breakup&&e.onBreak&&e.age>=len*.4){e.onBreak();e.onBreak=null}
-   if(type==='shift'){
+   if(e.cancelled){
+    e.age=len
+   }else if(type==='shift'){
     const k=Math.min(1,a/len)
     const guard=e.fx.run(k)
     o.children[2].material.opacity=guard*.24+Math.sin(k*Math.PI)*.35
@@ -313,10 +342,21 @@ export function formation(scene){
    }else{
     const origin=releasePoint(b,p,s)
     const air=Math.max(0,Math.min(1,(a-castRelease)/.37))
-    const u=Math.max(0,Math.min(1,(a-.88)/Math.max(.2,len-.88)))
+    const u=Math.max(0,Math.min(1,(a-.88)/Math.max(.2,(o?.actor?2.02:len)-.88)))
     e.fx?.run(o.position,u,origin,air)
     if(o&&i>=5){o.visible=air>=1;e.fx.finish(air,p)}
-    if(o&&i<5){
+    if(o?.actor){
+     const elapsed=a-e.start
+     o.visible=elapsed>=0
+     o.tag.visible=elapsed>.54
+     if(elapsed>=0){
+      const blend=o.pose(t+i*.63,elapsed,'Summon')
+      o.position.y+=(1-blend)*Math.max(0,.07-o.actor.low*o.scale.x-o.position.y)
+      o.fade(ease(elapsed/.17),.68*(1-ease(elapsed/.48)))
+     }
+     if(a<=(e.sync?3.26:2.02))e.portal.run(o,a,e.source)
+     if(!e.sync&&!e.sounded&&a>=.64){e.sounded=true;s.onRing?.(p,i)}
+    }else if(o&&i<5){
      const start=e.sync?1.74:.88
      const v=T.MathUtils.clamp((a-start)/(len-start),0,1)
      o.visible=v>0;o.tag.visible=v>.88
@@ -344,6 +384,7 @@ export function formation(scene){
  function stats(){
   return {
    activeCards:cards.children.length,
+   animatedCards:cards.children.filter(o=>o.actor).length,
    cachedObjects:cache.size,
    cachedFaces:faces.size,
    activeEvents:events.length,

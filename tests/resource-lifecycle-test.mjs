@@ -333,6 +333,37 @@ function watchTrack(track) {
   cast
  })
 
+ // An optional vertex animation can outlive the summon prompt. Reusing
+ // the card as material must cancel the portal and release its meshes.
+ {
+  const {decodeActor}=await import('../effects/actor.js')
+  const frame=()=>[0,0,0,1,1,1,btoa(String.fromCharCode(0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0))]
+  const clips=Object.fromEntries(['idle','guard','attack','enter','hit'].map(k=>[k,[frame(),frame()]]))
+  const data={code:42,version:1,period:1,span:2,lift:0,height:1,low:0,
+   parts:[[0,[0,0,1,0,0,1],[0,1,2]]],images:['data:image/png;base64,AA=='],clips}
+  assert.throws(()=>decodeActor(data,99))
+  assert.throws(()=>decodeActor({...data,parts:[[0,[0,0],[0,1,2]]]},42))
+  const decoded=decodeActor(data,42)
+  decoded.images=[new T.Texture()]
+  const line=Array(10).fill(null)
+  const initial=makeState('duel',[0,...line.slice(1)],[...line],{i:0,p:0})
+  initial.actors={0:decoded,5:decoded}
+  form.showCards(initial,mockDraw)
+  form.ride(me,foe,1,initial,.9)
+  assert.equal(form.stats().animatedCards,1)
+  const actor=form.cards.children[0]
+  assert.equal(actor.actor.code,42)
+  const hidden=makeState('duel',[5,...line.slice(1)],[...line])
+  hidden.actors=initial.actors
+  hidden.departures.set(0,'material')
+  form.showCards(hidden,mockDraw)
+  assert.equal(form.stats().animatedCards,0)
+  form.ride(me,foe,2,hidden,1)
+  assert.equal(form.stats().activeEvents,0)
+  form.showCards(makeState('ready',line,line),mockDraw)
+  assert.equal(form.stats().cachedObjects,0)
+  decoded.images[0].dispose()
+ }
  // 5a. Same monster summon -> destroy -> resummon reuses cached object
  const empty = Array(10).fill(null)
  const s1 = makeState('duel', [0, null, null, null, null, null, null, null, null, null], [...empty])
