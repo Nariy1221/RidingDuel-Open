@@ -530,7 +530,7 @@ function choose(q,i){
 }
 const drag=handDrag({card,seat,riderAnchor,aimPoints,choose,info,ui,
  current:()=>!busy&&!fold&&!connection.pending&&msg?.online.every(Boolean)&&$('modal').hidden&&$('log').hidden&&!grave.visible()&&!$('settings').open?game?.prompt:null})
-const extra=extraDeck({get:()=>({links:game?.links,q:game?.prompt,me:game?.sides[seat],seq,quick,db}),send,answer,refresh:render,drag,info,name,card:preview})
+const extra=extraDeck({get:()=>({links:game?.links,q:game?.prompt,me:game?.sides[seat],seq,quick,db,online:msg?.online.every(Boolean)}),send,answer,refresh:render,drag,info,name,card:preview})
 const handFaces=[]
 function render(){
  drag.cancel();extra.reset()

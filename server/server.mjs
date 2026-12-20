@@ -286,8 +286,11 @@ function join(ws){
    return
   }
   if(m.type==='tune'){
-   if(stage==='duel'&&players.every(Boolean)&&m.seq===seq&&duel.actor===p)
-    send(p,{type:'tune',seq,index:m.index,sets:tuningOptions(duel,p,m.index)})
+   if(stage==='duel'&&players.every(Boolean)&&m.seq===seq&&duel.actor===p){
+    const request=Number.isSafeInteger(m.request)?m.request:undefined
+    const sets=tuningOptions(duel,p,m.index,request)
+    send(p,{type:'tune',seq,index:m.index,request,sets:sets??[],incomplete:sets===null})
+   }
    return
   }
   if(m.type==='fieldAim'){

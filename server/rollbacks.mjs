@@ -3,11 +3,14 @@ import {Duel,stateHash} from '../engine/engine.mjs'
 
 // Never advance a live yes/no window to learn whether the next command can be cancelled.
 const menus=new WeakMap(),again=new WeakSet()
-function preview(d,run,budget=350){
+function preview(d,run,budget=350,timeout){
  const probe=new Duel(d.first,d.world,false,[],{setup:d.trace})
  try{
   const until=performance.now()+budget
-  for(const [p,i] of d.trace.steps)if(performance.now()>until||!probe.answer(p,i))return
+  for(const [p,i] of d.trace.steps){
+   if(performance.now()>until)return timeout
+   if(!probe.answer(p,i))return
+  }
   if(stateHash(probe)===stateHash(d))return run(probe)
  }finally{probe.destroy()}
 }
@@ -132,6 +135,7 @@ export function prepareReplay(d){
 
 // Choices are computed in disposable engine copies. No materials leave until commit.
 const tuningPlans=new WeakMap()
+const tuningTickets=new WeakMap()
 const views=new WeakMap()
 export function accelPreview(d,p,index){
  const q=d.prompt
@@ -154,19 +158,25 @@ export function accelPreview(d,p,index){
  }
  return cache.get(index)
 }
-export function tuningOptions(d,p,index){
+export function tuningOptions(d,p,index,request){
  const q=d.prompt
- if(!d.trace||d.actor!==p||(q?.kind!=='SELECT_IDLECMD'&&!q?.accel)||!Number.isInteger(index)||q.rows[index]?.zone!==64)return []
+ if(!d.h||!d.trace||d.actor!==p||(q?.kind!=='SELECT_IDLECMD'&&!q?.accel)||!Number.isInteger(index)||q.rows[index]?.zone!==64)return []
  if(!tuningPlans.has(q))tuningPlans.set(q,new Map())
  const cache=tuningPlans.get(q)
- if(!cache.has(index)){
-  const pending=[{steps:[index],slots:[]}],plans=new Map()
+ // Only a complete plan for the most recently requested monster can be submitted.
+ tuningTickets.delete(q)
+ if(!cache.has(index))cache.set(index,{pending:[{steps:[index],slots:[]}],plans:new Map(),runs:0})
+ const search=cache.get(index)
+ if(!search.complete){
+  const {pending,plans}=search
   const end=performance.now()+4000
-  let runs=0
   while(pending.length){
-   if(++runs>48||performance.now()>end)return []
-   const {steps,slots}=pending.pop()
+   if(search.runs>=48){cache.delete(index);return []}
+   if(performance.now()>end)return null
+   // A timed-out replay never reaches the callback. Retain its branch, but
+   // destroy the engine copy. Completed sibling paths remain private.
    const ok=preview(d,t=>{
+    const {steps,slots}=pending.pop()
     for(const i of steps)if(!t.answer(p,i))return false
     while(t.actor===p&&t.prompt?.kind==='SELECT_UNSELECT_CARD'){
      const choices=[]
@@ -186,18 +196,24 @@ export function tuningOptions(d,p,index){
     if(!slots.length||!['SELECT_PLACE','SELECT_POSITION'].includes(t.prompt?.kind))return false
     plans.set([...slots].sort().join(','),{steps,slots})
     return true
-   },1800)
-   if(!ok)return []
+   },1800,null)
+   if(ok===null)return null
+   if(!ok){cache.delete(index);return []}
+   search.runs++
   }
-  cache.set(index,[...plans.values()])
+  search.complete=[...plans.values()]
  }
- return cache.get(index).map(a=>a.slots)
+ tuningTickets.set(q,{index,request})
+ return search.complete.map(a=>a.slots.slice())
 }
 export function commitTuning(d,p,command){
  const {tune,plan}=command
  if(p!==d.actor||!Number.isInteger(tune)||!Number.isInteger(plan))return false
- const path=tuningPlans.get(d.prompt)?.get(tune)?.[plan]
+ const ticket=tuningTickets.get(d.prompt)
+ if(!d.h||ticket?.index!==tune||ticket.request!==command.request)return false
+ const path=tuningPlans.get(d.prompt)?.get(tune)?.complete?.[plan]
  if(!path)return false
+ tuningTickets.delete(d.prompt)
  const accel=d.prompt.accel
  const resolved=[]
  for(const i of path.steps){

@@ -43,34 +43,57 @@ export function extraDeck({get,send,answer,refresh,drag,info,name,card}){
   shelf.replaceChildren(top,row);shelf.hidden=false
   $('controls').dataset.pick='extra'
  }
- let open=false,pending=null,job=null,stamp=-1
+ let open=false,pending=null,job=null,stamp=-1,serial=0,retry
+ function stop(){
+  clearTimeout(retry);pending=null
+ }
+ function request(t){
+  if(pending!==t)return
+  const {seq,online,me,q}=get()
+  if(seq!==t.seq||online===false||!me||!q){stop();return}
+  t.waiting=false;t.request=++serial
+  if(!send('tune',{index:t.index,seq,request:t.request})){stop();refresh()}
+ }
  function reset(){
   shelf.hidden=true;shelf.classList.remove('soloPreview')
-  if(stamp!==get().seq||!get().me){job=pending=before=null;open=false}
+  const {seq,me,online}=get()
+  if(stamp!==seq||!me||online===false){stop();job=before=null;open=false;autoSeq=-1}
  }
  function back(){
-  pending=job=null;open=true;refresh()
+  stop();job=null;open=true;refresh()
  }
  function close(){
   if(get().q?.accel)return
-  pending=job=before=null;open=false;refresh()
+  stop();job=before=null;open=false;refresh()
  }
  function start(index){
   const {q,seq}=get()
   if(q?.rows[index]?.zone!==64||pending||job)return
-  stamp=seq;pending={index,seq};open=true
-  if(!send('tune',pending))pending=null
+  stamp=seq;pending={index,seq,retries:0};open=true
+  request(pending)
   refresh()
  }
  function receive(a){
   const {q,seq,me,quick,db}=get()
-  if(a.seq!==seq||pending?.index!==a.index||!q)return
-  pending=null
-  const sets=a.sets,index=a.index,code=q.rows[index].code
-  if(!sets.length){
-   refresh()
-   shelf.querySelector('strong').textContent='无法预览素材，请重新选择'
+  const t=pending
+  if(!t||t.waiting||a.seq!==seq||t.seq!==seq||t.index!==a.index||!q||!me||get().online===false)return
+  if(a.request!=null&&a.request!==t.request)return
+  if(a.incomplete&&t.retries<2){
+   t.retries++;t.waiting=true
+   retry=setTimeout(()=>request(t),120)
    return
+  }
+  stop()
+  const sets=a.sets,index=a.index,code=q.rows[index].code
+  if(a.incomplete||!sets.length){
+   refresh()
+   const title=shelf.querySelector('strong')
+   if(title)title.textContent=a.incomplete?'素材核对未完成，请重新选择':'无法预览素材，请重新选择'
+   return
+  }
+  function commit(plan){
+   if(job!==prompt||get().seq!==seq||get().online===false)return
+   if(answer(a.request==null?{tune:index,plan}:{tune:index,plan,request:a.request})){job=null;open=false}
   }
   const level=i=>me.field[i].level
   const tuner=i=>!!(db[me.field[i].code]?.type&4096)
@@ -111,7 +134,7 @@ export function extraDeck({get,send,answer,refresh,drag,info,name,card}){
    stars.append(strip,el('small','',([...chosen].map(level).join(' + ')||'0')+(sum===target?' = ':' / ')+target+' 星'))
    const ok=button('go','同调召唤',()=>{
     const n=plan()
-    if(job===prompt&&get().seq===seq&&n>=0&&answer({tune:index,plan:n})){job=null;open=false}
+    if(n>=0)commit(n)
    })
    ok.disabled=plan()<0
    const face=card(code);face.classList.add('tuneFace')
@@ -121,9 +144,7 @@ export function extraDeck({get,send,answer,refresh,drag,info,name,card}){
   }
   prompt.tune={header,chosen,undo,toggle,tuner,level,automatic,forced,locked,canSwitch}
   job=prompt;open=false;update()
-  if(automatic)setTimeout(()=>{
-   if(job===prompt&&get().seq===seq&&answer({tune:index,plan:0}))job=null
-  },1300)
+  if(automatic)setTimeout(()=>commit(0),1300)
  }
  function paint(){
   const {me,q,seq,db}=get()
