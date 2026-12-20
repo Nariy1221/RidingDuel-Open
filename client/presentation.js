@@ -1,5 +1,5 @@
 const voiceGroups=typeof PACK_VOICE==='undefined'?{routine:[],special:[],summon:[]}:PACK_VOICE
-import {paymentPlan,beats,clock,drawRate,drawPeak,drawVoiceLead,hitRecovery,strikeRecovery} from '../racing/beats.mjs'
+import {paymentPlan,layerTime,handoff,exitTime,summonTime,beats,clock,drawRate,drawPeak,drawVoiceLead,hitRecovery,strikeRecovery} from '../racing/beats.mjs'
 
 export function createPresentation({seat,names,assets,view,sound,current,
  now=()=>performance.now(),wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),later=setTimeout}){
@@ -10,7 +10,37 @@ export function createPresentation({seat,names,assets,view,sound,current,
  const denied=new Set(),genericAt=new Map()
 
  async function present(s,old,g,version){
-  try{await run(s,old,g,version)}
+  try{
+   if(!g.frames?.length||!old||!g.events.length){await run(s,old,g,version);return}
+   let start=0
+   // A lower link can start in the same engine step as an extra-deck arrival.
+   // Show the actual intermediate board before moving on to that link.
+   const frames=[]
+   for(const f of g.frames){
+    if(g.events[f.at]?.kind==='solving'&&g.events[f.at-1]?.kind==='arrival'&&g.events[f.at-1].extra&&frames.at(-1)?.at!==f.at-1)
+     frames.push({...f,at:f.at-1,entrance:true})
+    frames.push(f)
+   }
+   for(const {at,sides,entrance} of [...frames,{at:g.events.length,sides:g.sides}]){
+    if(!current(g,version))return
+    const end=at+1,lines=g.lines,final=at===g.events.length
+    const partial={...g,sides,events:g.events.slice(start,end),
+     lines:lines&&{...(final?lines:entrance?{field:lines.field}:{}),events:lines.events?.slice(start,end),timing:lines.timing?.slice(start,end)}}
+    await run(s,old,partial,version,g,final)
+    if(!current(g,version))return
+    if(entrance){
+     const step=g.events[end]
+     if(step?.missedEffects?.length)view.missed?.(step)
+     else if(step?.stack.at(-1)?.code===53582587&&sides[g.events[at].p].field[g.events[at].i]?.code===24696097)view.lateResponse?.()
+     await wait(700)
+     if(!current(g,version))return
+    }
+    if(g.events[at]?.kind==='resolve'){
+     view.chain?.('pop',g.events[at],partial);await wait(g.events[at].depth>=6?handoff:245)
+    }
+    old=partial;start=end
+   }
+  }
   catch(error){
    if(!current(g,version))return
    materials=null
@@ -19,10 +49,11 @@ export function createPresentation({seat,names,assets,view,sound,current,
    try{view.lock(false)}finally{view.failed(error)}
   }
  }
- async function run(s,old,g,version){
+ async function run(s,old,g,version,source=g,final=true){
   s.phase='plan';view.lock(true)
+  const fast=source.events.some(e=>e.kind==='solving'&&e.depth>=6)
   let duration=0
-  const valid=()=>current(g,version)
+  const valid=()=>current(source,version)
   const activated=new Set()
   const fx=(key,delay=0)=>sound.cue?.(key,delay,valid)
   const lines=g.lines,timing=lines?.timing??beats(g,old,lines?.events)
@@ -43,6 +74,10 @@ export function createPresentation({seat,names,assets,view,sound,current,
   for(const [j,e] of g.events.entries()){
    if(!valid())return
    const p=e.p^seat,i=e.i
+   if(e.missedEffects?.length){
+    const prior=source.events[source.events.indexOf(e)-1]
+    if(!(prior?.kind==='arrival'&&prior.extra&&source.frames?.some(f=>source.events[f.at]===e)))view.missed?.(e)
+   }
    const cue=lines?.events[j]
    if(sound.cue){
     if(e.kind==='chain'){
@@ -70,7 +105,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
      // attack call reach its final syllable before starting that track.
      const ms=await Promise.race([new Promise(resolve=>voice(cue,false,resolve,valid)),wait(5000).then(()=>0)])
      if(!valid())return
-     const lead=e.kind==='declare'?timing[g.events.findIndex(x=>x.kind==='strike')]||0:timing[j]
+     const lead=e.kind==='declare'?timing[j]+(timing[g.events.findIndex(x=>x.kind==='strike')]||0):timing[j]
      if(ms>lead)await wait(Math.min(5000,ms-lead))
      if(!valid())return
      step=clock(now,wait)
@@ -98,12 +133,57 @@ export function createPresentation({seat,names,assets,view,sound,current,
     if(!valid())return
     s.onDraw=null
    }
-   if(e.kind==='reveal'){say('公开手牌 · '+e.codes.map(name).join(' / '));await step(timing[j])}
+   if(e.kind==='reveal'&&e.adjust){
+    const close=view.revealTuners?.(e)
+    try{await wait(timing[j]||2450)}finally{close?.()}
+   }else if(e.kind==='reveal'){say('公开手牌 · '+e.codes.map(name).join(' / '));await step(timing[j])}
    if(e.kind==='declare'){
-    say(names[e.p]+' 宣言攻击')
+    say('')
+    view.battle?.('declare',e,old)
+    await step(timing[j])
+    if(!valid())return
+   }
+   if(e.kind==='standDown'){
+    view.battle?.('stop',e,old)
+    await wait(640)
+    if(!valid())return
+   }
+   if(e.kind==='target'&&!source.frames?.length)view.chain?.('target',e,g)
+   if(e.kind==='solving'&&e.stack.at(-1)?.negated==='发动无效'){
+    view.chain?.('skip',e,g)
+    await wait(250)
+    if(!valid())return
+    continue
+   }
+   if(e.kind==='solving'&&(e.depth>1||e.stack.at(-1)?.targets.length>1||e.denials?.length)){
+    say('')
+    view.cost?.(g)
+    view.chain?.('resolve',e,g);tone(570+e.link*60)
+    const long=e.depth>=4,src=e.stack.at(-1)
+    const failed=src.lostSource||src.targets.length&&src.targets.every(t=>t.gone)
+    if(e.denials?.length){
+     const lead=src.targets.length?550:315
+     await wait(lead)
+     if(!valid())return
+     for(const denied of e.denials)view.chain?.('deny',denied,g)
+     tone(173)
+     await wait(fast?layerTime(e)-lead:820)
+    }else await wait(e.stopTune?1800:e.missedEffects?.length?1480:e.stack.at(-1)?.code===53582587&&e.link===1&&source.events.some(x=>x.extra&&x.kind==='arrival')?1480:fast?layerTime(e):long?(failed?970:src.targets.length?1110:820):src.targets.length?1250:610)
+    if(!valid())return
+    const tail=source.events.slice(source.events.indexOf(e)+1)
+    const next=tail.find(x=>x.kind==='solving'||x.kind==='chain')
+    const pass=next?.kind==='solving'&&next.link===e.link-1&&view.chain?.('hold',e)
+    const finish=long&&e.link===1&&!tail.some(x=>x.kind==='arrival')&&tail.some(x=>x.kind==='resolve'&&x.link===1)
+    if(e.link>1&&e.stack.at(-1)?.code===50091196&&source.prompt?.accel)view.chain?.('pending',e,g)
+    else if(!pass&&!finish&&!source.events.some(x=>x.kind==='arrival'&&x.extra&&source.events.indexOf(x)+1===source.events.indexOf(e)))view.chain?.('dock',e)
+    await wait(pass||finish?(fast?0:85):src.targets.length?530:250)
+    if(!valid())return
+    if(e.depth===1&&!source.frames?.length)view.chain?.('pop',e,g)
    }
    if(e.kind==='chain'){
-    info(e.code)
+    view.battle?.('chain',e,old)
+    if(view.chain)view.chain('build',e,source)
+    else info(e.code)
     const cost=paymentPlan(e,g,old)
     say(names[e.p]+' 发动 '+name(e.code)+(cost?' · 支付 '+cost.count+' SPC':''))
     if(cost)view.paySP?.(p,cost,valid)
@@ -114,15 +194,31 @@ export function createPresentation({seat,names,assets,view,sound,current,
      if(zone&&!activated.has(slot)&&before&&!(before.position&5)){
       s.flip={p,i,age:0,face:codes.indexOf(e.code),draw,onTurn:()=>{if(valid())fx('open')},onLight:light}
      }else if(zone&&!activated.has(slot)&&!before){
-      s.cast={p,i,age:0,id:codes.indexOf(e.code),spell:true,onLight:light}
+      s.fields[p][i]=8
+      s.revealed[p][i]=codes.indexOf(e.code)
+      s.cast={p,i,age:0,id:s.revealed[p][i],spell:true,started:now(),onLight:light}
       view.showCards(s)
      }else light()
      if(zone)activated.add(slot)
     }
     if(!sound.cue)tone(800)
+    const lead=e.link===1?560:e.link===2?675:480
+    const cueWait=timed?step:wait
+    const buildTime=timed?Math.min(lead,timing[j]||0):lead
+    await cueWait(buildTime)
+    if(!valid())return
+    view.chain?.('dock',e,source)
+    await cueWait(Math.max(timed?0:260,(timing[j]||0)-buildTime))
+    continue
+   }
+   if(e.kind==='block'&&view.battle){
+    view.battle('block',e,old);fx('block')
     await step(timing[j])
+    if(!valid())return
+    continue
    }
    if(e.kind==='strike'||e.kind==='block'){
+    view.battle?.('strike',e,old)
     const id=s.fields[p][i]
     if(id!=null){
      s.strike=assets.strike(id,e.kind==='block');s.action=p*10+i;s.attackTime=0;s.target=e.j<0?-1:(1-p)*10+e.j
@@ -148,12 +244,22 @@ export function createPresentation({seat,names,assets,view,sound,current,
     duration=Math.max(duration,hitRecovery)
    }
    if(e.kind==='leave'){
-    if(e.why==='destroy')duration=Math.max(duration,i<5?910:1180)
+    if(!fast&&e.why==='destroy')duration=Math.max(duration,i<5?910:1180)
+    if(e.binding&&source.events[source.events.indexOf(e)+1]?.viaCall)view.chain?.('bond',e)
+    if(e.viaCall){view.chain?.('follow',e,old);await wait(1000);if(!valid())return}
+    if(e.why==='destroy'&&i<5&&g.events.find(x=>x.kind==='resolve')?.code===44095762){
+     view.shield?.(p,i)
+    }
     s.departures.set(10*p+i,e.why)
     if(e.why==='material'&&g.summoning&&!materials)materials=old
    }
   }
   if(!valid())return
+  if(g.events.some(e=>e.kind==='resolve'&&e.code===44095762)&&g.events.some(e=>e.kind==='leave'&&e.why==='destroy'&&e.i<5)){
+   view.battle?.('shield',null,old)
+   say('神圣防护罩 · 破坏攻击表示怪兽');await wait(490)
+   if(!valid())return
+  }
   if(lines?.tuning){
    const ms=await Promise.race([new Promise(resolve=>voice(lines.tuning,false,resolve,valid)),wait(5000).then(()=>0)])
    if(!valid())return
@@ -207,22 +313,23 @@ export function createPresentation({seat,names,assets,view,sound,current,
       }else{
        rings.set(10*p+i,repeat?'followup':'summon')
       }
-      announce(c,name(c.code),c.level??assets.level(c.code),sync?1740:880,sync?1530:1460,undefined,sync)
+      announce(c,name(c.code),c.level??assets.level(c.code),sync?1740:fast?270:880,sync?1530:fast?980:1460,undefined,sync)
      }
      if(i>=5||!(c.position&5))sets.push(i)
      s.cast={p,i,age:0,id:i>=5?8:codes.indexOf(c.code),sync}
-     duration=Math.max(duration,sync?3300:i>=5?1150:2010)
-     say(names[p^seat]+(i>=5?' 盖放卡片':sync?' 同调召唤 '+name(c.code):c.position&5?' 召唤 '+name(c.code):' 里侧守备'))
+     duration=Math.max(duration,sync?3300:i>=5?1150:fast?summonTime:2010)
+     say(names[p^seat]+(i>=5?' 盖放卡片':sync?' 同调召唤 '+name(c.code):c.position&5?(c.position===4?' 守备召唤 ':' 召唤 ')+name(c.code):' 未公开怪兽'))
     }else if(was&&(!c||c.position!==was.position)){
      const reveal=i<5&&c&&(c.position&5)
      if(c&&i<5)fx('change')
      if(reveal)announce(c,name(c.code),c.level??assets.level(c.code),0,1230,was)
-     duration=Math.max(duration,reveal?1250:900)
+     duration=Math.max(duration,reveal?1250:fast?exitTime:900)
     }
    })
   }
   if(sets.length)fx(sets.length>1?'pair':'set',980)
-  view.commit(g)
+  view.commit(final?source:g)
+  if(fast&&g.events.some(e=>e.kind==='resolve'))view.chain?.('result',g.events.find(e=>e.kind==='resolve'),g)
   if(g.winner!=null&&s.fall){
    const fall=s.fall
    say(names[fall.owner]+' · LP 0')
@@ -242,7 +349,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
    view.trigger(triggered.code,old,g)
    for(const cue of afterEntrance)voice(cue,'explain',undefined,valid)
   }
-  s.cast=null;s.action=-1;s.drawTime=-1;view.lock(false)
+  s.cast=null;s.action=-1;s.drawTime=-1;if(final)view.lock(false)
  }
  return {present,reset(){materials=null;depth=0;denied.clear();genericAt.clear()}}
 }

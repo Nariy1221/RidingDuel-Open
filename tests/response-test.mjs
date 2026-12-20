@@ -7,14 +7,16 @@ import assert from 'node:assert/strict'
 const src=readFileSync(new URL('../client/client.js',import.meta.url),'utf8')
 const section=(a,b)=>src.slice(src.indexOf(a),src.indexOf(b,src.indexOf(a)))
 const socketCode=section('const connection=roomConnection(', "$('speedbox').insert")
-const code=socketCode+section('function answer(', 'function panel(')
+const code=socketCode+section('function answer(', 'const drag=handDrag(')+section('const handFaces=', 'function panel(')
 const noop=()=>{}
+const controls={drag:{cancel:noop},extra:{reset:noop,paint:noop},picks:{reset:noop,dismiss:noop,prompt:noop,world:noop},
+ timing:{auto:noop,paint:noop,prompt:noop,release:noop,reset:noop,enter:noop,skipping:noop},guide:{reset:noop,enter:noop},aim:{cancel:noop},handFaces:[]}
 const element=()=>({dataset:{},classList:{remove:noop,add:noop,toggle:noop},append:noop,
  replaceChildren:noop,setAttribute:noop,remove:noop,querySelector:noop})
 for(const mode of ['closed','peer','local','throw','solo']){
  const sent=[],nodes={go:{disabled:false}},side={hand:[],field:[]}
  const prompt={kind:'SELECT_CARD',title:'必须选择',rows:[{label:'A'},{label:'B'}]}
- const ctx={diag:{record:noop},roomConnection:options=>roomConnection(options,ctx),
+ const ctx={...controls,diag:{record:noop},roomConnection:options=>roomConnection(options,ctx),
   WebSocket:class{
    constructor(){ctx.ws=this}
    readyState=1
@@ -71,7 +73,7 @@ console.log('PASS response recovery, prompt controls, presentation lock and solo
 
 for(const [seat,solo] of [[0,false],[1,false],[0,true],[1,true]]){
  const sent=[],timers=[],store=new Map(),nodes={}
- const ctx={diag:{record:noop},roomConnection:options=>roomConnection(options,ctx),seat,other:1-seat,solo,location:{host:'localhost',search:'?world=1'},URLSearchParams,
+ const ctx={...controls,diag:{record:noop},roomConnection:options=>roomConnection(options,ctx),seat,other:1-seat,solo,location:{host:'localhost',search:'?world=1'},URLSearchParams,
   sessionStorage:{getItem:key=>store.get(key)??null,setItem:(k,v)=>store.set(k,v)},
   tracks:{payload:()=>'classic'},msg:null,
   $:id=>nodes[id]??=element(),say:t=>ctx.hint=t,setTimeout:(fn,ms)=>timers.push({fn,ms}),
@@ -120,7 +122,7 @@ for(const rejoined of [false,true]){
  const go={},sent=[]
  let finish
  const original={stage:'wait',online:[true,true],world:1,ready:[false,true]}
- const ctx={msg:original,seat:0,enabled:true,$:()=>go,startMusic:noop,mix:{reset:noop,prepare:async()=>{}},
+ const ctx={mix:{reset:noop,prepare:noop},msg:original,seat:0,enabled:true,$:()=>go,startMusic:noop,
   audio:{resume:()=>new Promise(resolve=>{finish=resolve})},preload:async()=>{},
   send:type=>sent.push(type),say:noop,kits:{options:()=>({})},tracks:{hash:'classic'}}
  vm.runInNewContext(section("$('go').onclick=async", '\nsyncPreferences()'),ctx)

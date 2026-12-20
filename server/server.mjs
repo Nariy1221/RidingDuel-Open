@@ -12,7 +12,7 @@ import {writeFile} from 'node:fs/promises'
 import {readFileSync,readdirSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {randomInt,randomUUID} from 'node:crypto'
-import {hitRecovery,strikeRecovery} from '../racing/beats.mjs'
+import {stackTime,hitRecovery,strikeRecovery} from '../racing/beats.mjs'
 import {recordPlay,advance,frame,moveBikes} from '../racing/pace.mjs'
 import {decide} from '../ai/bot.mjs'
 import {Duel,rulesVersion} from '../engine/engine.mjs'
@@ -25,7 +25,7 @@ const prints=cardFiles(catalog,pack.files)
 const bundle=(await build({plugins:[pack.plugin],absWorkingDir:process.cwd(),define:{BUILD_INFO:JSON.stringify({rules:rulesVersion.slice(0,12),version:JSON.parse(read('../package.json')).version,started:Date.now(),packFiles:pack.files.size,skipped:pack.skipped,models:pack.embeddedCount}),PACK_NAMES:JSON.stringify(pack.names),PACK_VOICE:JSON.stringify(pack.voices.client),PACK_SOUNDS:JSON.stringify(pack.sounds),CARD_SOURCES:JSON.stringify(prints.sources)},entryPoints:['../client/client.js'],bundle:true,write:false,minify:true})).outputFiles[0].contents
 const assets=new Set(readdirSync('../assets/media').filter(n=>/^[a-zA-Z0-9]+[.](json|png|wav)$/.test(n)).map(n=>'/assets/'+n))
 for(const name of pack.files.keys())if(name.startsWith('assets/'))assets.add('/'+name)
-const page=()=>read('../client/page.html').replace('<!--curtain-->',()=>read('../client/curtain.html')).replace('</style>',read('../client/local.css')+read('../client/hud.css')+'</style>').replace('逐光环道 · 双车对决','骑乘决斗 · 本地双人')
+const page=()=>read('../client/page.html').replace('<!--curtain-->',()=>read('../client/curtain.html')).replace('</style>',read('../client/local.css')+read('../client/hud.css')+read('../client/v8.css')+'</style>').replace('逐光环道 · 双车对决','骑乘决斗 · 本地双人')
 import {statSync} from 'node:fs'
 import {modelIndex} from '../engine/model-cards.mjs'
 const library=JSON.stringify({presets,catalog,images:prints.sources,models:modelIndex(pack,catalog)})
@@ -94,6 +94,8 @@ const port=http.address().port
 const wss=new WebSocketServer({server:http,maxPayload:4096,verifyClient:({origin,req})=>['localhost','127.0.0.1'].some(h=>req.headers.host===h+':'+port&&origin==='http://'+req.headers.host)})
 const replayDir=process.env.RD_REPLAY_DIR
 if(replayDir&&!isAbsolute(replayDir))throw Error('复盘目录须为绝对路径')
+import {watchTiming} from './timing.mjs'
+import {accelPreview,tuningOptions,commitTuning,prepareReplay,attackMenu,answerAttack,aimOptions} from './rollbacks.mjs'
 function room(cpu=-1){
 const choices=[]
 const players=[null,null],tokens=[null,null],keys=[{},{}]
@@ -149,15 +151,28 @@ function sync(replay=false,reply=null){
   // answers must not add a destruction pause per monster.
   const tuningLead=pack.voices.tuningMs
   const placement=g.summoning&&['SELECT_PLACE','SELECT_POSITION'].includes(duel.prompt?.kind)
-  nextMove=Date.now()+(placement?100:450)+(tuningLead[lines?.tuning]||0)
+  const msForLayer=()=>g.events.some(x=>x.kind==='arrival')?2100:g.events.some(x=>x.kind==='leave')?950:150
+  const chainTime=g.events.reduce((ms,e)=>ms+(e.viaCall?2100:e.kind==='solving'&&(e.depth>1||e.stack.at(-1)?.targets.length>1)?(e.denials?.length?1700:e.stack.at(-1)?.targets.length?1780:860):e.kind==='resolve'&&e.depth>1?245+(e.code===44095762?1500:msForLayer(e)):e.kind==='chain'?300:0),0)
+  // Long chains share one CPU wait. Count the individual layers and actual moves only once.
+  const playback=g.events.some(e=>e.kind==='solving'&&e.depth>=6)?stackTime(g.events):chainTime
+  const nested=g.events.some((e,i)=>e.kind==='arrival'&&e.extra&&g.events[i+1]?.kind==='solving')
+  nextMove=Date.now()+(nested?4900:0)+playback+(placement?100:450)+(tuningLead[lines?.tuning]||0)
    +lines.timing.reduce((n,ms)=>n+ms,0)+recovery
    +(g.events.some(e=>e.kind==='leave'&&e.why!=='material')?930:0)
  }
  for(const p of [0,1]){
   if(p===cpu||reply&&!replay&&p!==reply.seat)continue
   const game=duel?.view(p)
+  if(game?.prompt)attackMenu(duel,game)
+
   if(game){if(!replay)game.events=[];game.history=history;game.lines=lines}
   send(p,{type:'state',reply:reply?.seat===p?{id:reply.id,status:reply.status}:undefined,cpu,leader,stage,seq,ready,world,track:wireTrackSpec(trackSpec),left,reset,stamp,online:players.map(Boolean),game,notice,race:riderFrame()})
+  if(game?.prompt&&stage==='duel'){
+   const version=seq,origin=duel.prompt
+   watchTiming(duel,p,hit=>{
+    if(seq===version&&duel?.prompt===origin)send(p,{type:'timingHint',seq,...hit})
+   })
+  }
  }
 }
 function attempt(fn){
@@ -253,11 +268,37 @@ function join(ws){
    }
    return
   }
+  if(m.type==='timingChoice'){
+   if(stage==='duel'&&players.every(Boolean)&&m.seq===seq&&duel.actor===p&&duel.prompt.multi&&Array.isArray(m.choice)){
+    const origin=duel.prompt
+    watchTiming(duel,p,hit=>{
+     if(seq===m.seq&&duel?.prompt===origin)send(p,{type:'timingHint',seq,...hit})
+    },m.choice)
+   }
+   return
+  }
+  if(m.type==='accelPreview'){
+   if(stage==='duel'&&players.every(Boolean)&&m.seq===seq&&duel.actor===p){
+    send(p,{type:'accelPreview',seq,index:m.index,ids:accelPreview(duel,p,m.index)})
+   }
+   return
+  }
+  if(m.type==='tune'){
+   if(stage==='duel'&&players.every(Boolean)&&m.seq===seq&&duel.actor===p)
+    send(p,{type:'tune',seq,index:m.index,sets:tuningOptions(duel,p,m.index)})
+   return
+  }
+  if(m.type==='fieldAim'){
+   if(stage==='duel'&&players.every(Boolean)&&m.seq===seq&&duel.actor===p)
+    send(p,{type:'fieldAim',seq,index:m.index,slots:aimOptions(duel,p,m.index)})
+   return
+  }
   if(m.type==='answer'||m.type==='answerCheck'){
    const check=m.type==='answerCheck'
-   const accepted=!check&&stage==='duel'&&players.every(Boolean)&&m.seq===seq&&duel.answer(p,m.index)
+   const accepted=!check&&stage==='duel'&&players.every(Boolean)&&m.seq===seq&&(m.index?.tune!=null?commitTuning(duel,p,m.index):answerAttack(duel,p,m.index))
    const reply=Number.isSafeInteger(m.id)?{seat:p,id:m.id,status:accepted?'accepted':m.seq!==seq?'stale':check?'unconfirmed':'rejected'}:null
    if(accepted){
+    if(duel.actor!==cpu)prepareReplay(duel)
     seq++;if(duel.winner!=null)stage='end'
     sync(true,reply)
    }else if(reply)sync(false,reply)
@@ -279,6 +320,7 @@ const clock=setInterval(()=>attempt(()=>{
   if(cpu>=0&&duel.actor===cpu&&Date.now()>=nextMove){
    const prev=duel.prompt.kind
    if(!duel.answer(cpu,decide(duel.view(cpu))))throw Error('电脑操作失败')
+   if(duel.actor!==cpu)prepareReplay(duel)
    seq++;if(duel.winner!=null)stage='end'
    sync(true)
    if(prev==='SELECT_POSITION'||prev==='SELECT_PLACE'&&!duel.summoning)nextMove+=3300
@@ -305,7 +347,7 @@ const clock=setInterval(()=>attempt(()=>{
   const times=race.map((r,p)=>r.meters>=gate?(gate-before[p])/(r.meters-before[p]):Infinity)
   if(Math.min(...times)<Infinity){
    const first=times[0]===times[1]?randomInt(2):Number(times[1]<times[0])
-   leader=first;stage='duel';duel=new Duel(first,world,false,choices,{record:!!replayDir,cpu})
+   leader=first;stage='duel';duel=new Duel(first,world,false,choices,{record:!!replayDir,preview:true,cpu})
    const after=performance.now(),extra=Math.min(.15,(after-now)/1000)
    if(extra>.002)advance(race,keys,extra,trackSpec.route)
    stamp=tickAt=after;seq++;sync(true);return

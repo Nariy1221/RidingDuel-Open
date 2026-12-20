@@ -52,7 +52,7 @@ export function director(random=Math.random,sounds=[],config=readVoices(undefine
     const lp=g.sides[p].lp
     events[j]=pick(p,lp>0&&lp<=1000&&lines(p).endDanger?'endDanger':'end')
    }
-   if(e.kind==='declare'){
+   if(e.kind==='declare'&&!e.redirect){
     const code=orig(p,i)?.code??g.sides[p].field[i]?.code
     const rule=card(p,code)
     events[j]=rule.Attack||rule.namedAttack||pick(p,'attack')
@@ -104,7 +104,8 @@ export function director(random=Math.random,sounds=[],config=readVoices(undefine
    }
    const arrival=g.events.filter(e=>e.kind==='arrival'&&e.p===p)
    for(const e of arrival){
-    const c=g.sides[p].field[e.i]
+    const at=g.events.indexOf(e)
+    const c=(e.extra&&g.frames?.find(f=>f.at>=at)?.sides[p].field[e.i])||g.sides[p].field[e.i]
     if(!c)continue
     if(e.i>=5){if(!(c.position&5))field[p][e.i]=pick(p,'set');continue}
     if(e.extra&&(c.position&5)&&!card(p,c.code).quietArrival&&!tuning&&lines(1-p).opponentExtra&&!events.some(Boolean))

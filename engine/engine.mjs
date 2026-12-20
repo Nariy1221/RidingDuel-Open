@@ -1,13 +1,14 @@
+import {AttackHistory} from './attack-history.mjs'
 import {printedRules} from './printed-rules.mjs'
 import {levels,validSum,sumChoice} from './material-sum.mjs'
 import {read} from './card-data.mjs'
 import {openScripts} from '../tools/scripts.mjs'
 import {readFileSync} from 'node:fs'
 import {createHash,randomBytes} from 'node:crypto'
-import createCore,{OcgDuelMode as D,OcgMessageType as M,OcgProcessResult as P,OcgResponseType as R,SelectIdleCMDAction as A,SelectBattleCMDAction as B} from 'ocgcore-wasm'
+import createCore,{OcgQueryFlags as Q,OcgDuelMode as D,OcgMessageType as M,OcgProcessResult as P,OcgResponseType as R,SelectIdleCMDAction as A,SelectBattleCMDAction as B} from 'ocgcore-wasm'
 import {deck,catalog,shuffled} from './decks.mjs'
 const hash=value=>createHash('sha256').update(value).digest('hex')
-export const rulesVersion=hash(['engine.mjs','material-sum.mjs','printed-rules.mjs','card-data.mjs','../package-lock.json'].map(f=>hash(readFileSync(new URL(f,import.meta.url)))).join())
+export const rulesVersion=hash(['engine.mjs','attack-history.mjs','material-sum.mjs','printed-rules.mjs','card-data.mjs','../package-lock.json'].map(f=>hash(readFileSync(new URL(f,import.meta.url)))).join())
 export const stateHash=d=>hash(JSON.stringify([d.view(0),d.view(1)]))
 const source=openScripts()
 const cache=new Map()
@@ -33,6 +34,20 @@ function lua(name){
      for i=1,n do Duel.Damage(tp,2000,REASON_EFFECT) end
     end)
     c:RegisterEffect(penalty)
+    -- Riding rules: both riders summon in face-up attack or defense. Spells can still be set.
+    for _,code in ipairs({EFFECT_CANNOT_MSET,EFFECT_LIGHT_OF_INTERVENTION,EFFECT_CANNOT_TURN_SET}) do
+     local rule=Effect.CreateEffect(c)
+     rule:SetType(EFFECT_TYPE_FIELD)
+     rule:SetRange(LOCATION_FZONE)
+     rule:SetCode(code)
+     if code==EFFECT_CANNOT_TURN_SET then
+      rule:SetTargetRange(LOCATION_MZONE,0)
+     else
+      rule:SetProperty(EFFECT_FLAG_PLAYER_TARGET)
+      rule:SetTargetRange(1,0)
+     end
+     c:RegisterEffect(rule)
+    end
     -- Global spell negation must not disable the race field or erase its counters.
     local immunity=Effect.CreateEffect(c)
     immunity:SetType(EFFECT_TYPE_SINGLE)
@@ -82,6 +97,10 @@ export function effectText(v){
  if(v==null)return
  const n=BigInt(v),id=Number(n>>20n),slot=Number(n&0xfffffn)
  return ({
+  40975574:['从手牌特殊召唤','选择表侧怪兽，按攻击力回复 LP'],
+  53855409:['从手牌特殊召唤自身','特殊召唤 2 只衍生物'],
+  74860293:['选择场上的卡破坏'],
+  60800381:['提升自身攻击力'],
   25784595:['① 特殊召唤自身','② 调整怪兽等级',null,'等级上升 1 星','等级下降 1 星'],
   37675907:['调整自身等级','对方主要阶段进行同调召唤','上升送墓调整的等级数','下降送墓调整的等级数'],
   87451661:['从额外卡组特殊召唤红莲魔龙','破坏对方全部攻击表示怪兽？'],
@@ -100,15 +119,17 @@ function menu(m){
  const rows=[],type=R[M[m.type]]
  let title='选择操作',multi
  const add=(label,data,c)=>rows.push({label,effect:effectText(c?.description),place:data.places?.[0]?.sequence,zone:c?.location,enemy:c?c.controller!==m.player:undefined,slot:c?.sequence,data:{type,...data},code:c?.code,hand:c?.location===2&&c.controller===m.player?c.sequence:undefined})
- const where=c=>(c.controller===m.player?'己':'敌')+({1:'卡组',2:'手',4:'怪',8:'后',16:'墓',64:'额外'}[c.location]||'')+(c.sequence+1)
- const show=c=>name(c.code)+' · '+where(c)
+ const show=c=>name(c.code)
  const act=c=>c.code===511600374?['4 点 · 展示烧血','7 点 · 抽牌','10 点 · 破坏'][Number(c.description)%1048576]:'发动 '+show(c)+(effectText(c.description)?' · '+effectText(c.description):'')
  const both=(yes,no)=>{add(yes,{yes:true});add(no,{yes:false})}
  switch(m.type){
  case M.SELECT_IDLECMD:
   title='选择手牌或场上操作'
-  for(const [key,action,label] of [['summons',A.SELECT_SUMMON,'召唤'],['special_summons',A.SELECT_SPECIAL_SUMMON,'特召'],['pos_changes',A.SELECT_POS_CHANGE,'转表示'],['monster_sets',A.SELECT_MONSTER_SET,'盖怪'],['spell_sets',A.SELECT_SPELL_SET,'盖放'],['activates',A.SELECT_ACTIVATE,'发动']]){
-   m[key].forEach((c,index)=>add(key==='activates'?act(c):(c.location===64?'同调':label)+' '+show(c),{action,index},c))
+  for(const [key,action,label] of [['summons',A.SELECT_SUMMON,'召唤'],['special_summons',A.SELECT_SPECIAL_SUMMON,'特召'],['pos_changes',A.SELECT_POS_CHANGE,'转表示'],['summons',A.SELECT_SUMMON,'守备召唤'],['spell_sets',A.SELECT_SPELL_SET,'盖放'],['activates',A.SELECT_ACTIVATE,'发动']]){
+   m[key].forEach((c,index)=>{
+    add(key==='activates'?act(c):(c.location===64?'同调':label)+' '+show(c),{action,index},c)
+    if(key==='summons')rows.at(-1).normalPosition=label==='守备召唤'?4:1
+   })
   }
   if(m.to_bp)add('战斗阶段',{action:A.TO_BP,index:null})
   if(m.to_ep)add('结束回合',{action:A.TO_EP,index:null})
@@ -165,11 +186,13 @@ function menu(m){
 }
 export class Duel{
  constructor(first,world,fixed,choices=[],options={}){
-  this.first=first;this.world=world;this.turn=0;this.sp=[0,0];this.errors=[]
+  this.battles=new AttackHistory()
+  this.veiled=new Map();this.revivals=[];this.links=[];this.closedChain=[];this.first=first;this.world=world;this.turn=0;this.sp=[0,0];this.errors=[]
   // Reject field cards before allocating a duel, including direct engine callers.
   for(const d of choices)if(d&&[...d.main,...d.extra,...(d.side??[])].some(id=>read(id)?.type&0x80000))
    throw Error('高速世界占用场地区，不能携带场地卡')
   const seed=options.setup?options.setup.seed.map(BigInt):Array.from({length:4},()=>randomBytes(8).readBigUInt64LE())
+  if(options.preview)this.trace={seed:seed.map(String),decks:[],steps:[]}
   if(options.record)this.recording={schema:1,rulesVersion,first,world,cpu:options.cpu??-1,seed:seed.map(String),decks:[],steps:[],winner:null}
   const h=this.h=lib.createDuel({flags:D.MODE_MR1&~D.ONE_FACEUP_FIELD,seed,team1:team,team2:team,cardReader:read,scriptReader:lua,errorHandler:(t,s)=>this.errors.push(s)})
   for(const f of ['constant.lua','utility.lua'])if(!lib.loadScript(h,f,lua(f)))throw Error(f)
@@ -178,6 +201,7 @@ export class Duel{
    add(511600372+world,8,5,1)
    const choice=choices[p^first]
    const d=options.setup?.decks[p^first]??(choice?shuffled(choice):deck(p^first,fixed))
+   if(this.trace)this.trace.decks[p^first]={main:[...d.main],extra:[...d.extra]}
    if(this.recording)this.recording.decks[p^first]={main:[...d.main],extra:[...d.extra]}
    d.main.forEach(id=>add(id));d.extra.forEach(id=>add(id,64))
   }
@@ -195,12 +219,27 @@ export class Duel{
    a={...rows[0].data,indicies:multi.sum?[...multi.required.map(()=>0),...i]:i}
   }else if(Number.isInteger(i)&&(!multi||i>=multi.count))a=rows[i]?.data
   if(!a)return false
-  if(this.prompt.kind==='SELECT_IDLECMD'){
+  const trick=this.prompt.kind==='SELECT_IDLECMD'&&rows[i]?.code===14778250&&rows[i]?.label.startsWith('特召')
+  if(this.prompt.kind==='SELECT_IDLECMD'||this.prompt.accel){
    this.syncTarget=rows[i]?.zone===64?rows[i].code:0
+   this.battles.materials=[]
    this.summoning=!!this.syncTarget
   }
+  const row=rows[i]
+  if(this.prompt.kind==='SELECT_IDLECMD')this.normalChoice=row?.normalPosition?{seat,code:row.code,position:row.normalPosition}:null
+  const dropped=(this.prompt.replay&&!row?.data.yes||this.prompt.battle?.replay&&row?.data.indicies===null)&&this.attack
+  const viaDirect=this.prompt.directQuestion&&!row?.data.yes
+  this.repick=this.prompt.replay&&row?.data.yes||viaDirect&&this.retargeting
+  if(this.repick)this.retargeting=true
+  this.aim=this.prompt.kind==='SELECT_BATTLECMD'&&row?.data.action===B.SELECT_BATTLE
+  if(this.aim)this.attackSlot=row.slot
+  if(viaDirect&&!this.retargeting)this.aim=true
+  this.paying=this.prompt.kind==='SELECT_IDLECMD'&&row?.code===11069680&&row.hand!=null&&row.data.action===A.SELECT_ACTIVATE
   lib.duelSetResponse(this.h,a);this.step()
+  if(dropped)this.events.push({kind:'standDown',...dropped})
+  if(trick&&this.prompt?.kind==='SELECT_UNSELECT_CARD')this.prompt.title='诡术师 · 选择要丢弃的手牌'
   if(!['SELECT_UNSELECT_CARD','SELECT_CARD','SELECT_PLACE','SELECT_POSITION'].includes(this.prompt?.kind))this.summoning=false
+  if(this.trace)this.trace.steps.push([seat,structuredClone(i)])
   if(this.recording){
    this.recording.steps.push({seat,index:structuredClone(i),state:stateHash(this)})
    this.recording.winner=this.winner??null
@@ -208,41 +247,167 @@ export class Duel{
   return true
  }
  step(){
-  this.events=[];this.prompt=null;this.actor=null
+  this.frames=[[],[]];this.closedChain=[];this.events=[];this.prompt=null;this.actor=null
   const h=this.h
   let last
   for(let n=0;n<5000;n++){
    const status=lib.duelProcess(h)
-   for(const m of lib.duelGetMessage(h)){
+   const batch=lib.duelGetMessage(h)
+
+   for(const m of batch){
     last=m
+    this.battles.observe(this,m)
     if(process.env.TRACE)console.log(M[m.type],m)
     const p=m.player^this.first
     const push=(kind,data={})=>this.events.push({kind,...data})
     switch(m.type){
+     case M.SUMMONING:case M.SPSUMMONING:case M.FLIPSUMMONING:
+      this.summon={p:m.controller^this.first,code:m.position&5?m.code:0,done:false};break
+     case M.SUMMONED:case M.SPSUMMONED:case M.FLIPSUMMONED:
+      if(this.summon)this.summon.done=true;break
      case M.NEW_TURN:this.active=p;this.turn++;break
      case M.NEW_PHASE:
-      this.phase=m.phase
+      this.summon=null;this.attack=null;this.phase=m.phase;this.attackedThisPhase=false
       if(m.phase===8||m.phase===512)push('phase',{p:this.active,phase:m.phase})
       break
      case M.ADD_COUNTER:case M.REMOVE_COUNTER:if(m.counter_type===145)this.sp[m.controller]+=(m.type===M.ADD_COUNTER?1:-1)*m.count;break
      case M.DRAW:if(this.turn)push('draw',{p});break
      case M.CONFIRM_CARDS:push('reveal',{codes:m.cards.map(c=>c.code)});break
-     case M.CHAINING:push('chain',{p:m.controller^this.first,i:index(m),code:m.code,zone:m.location,link:m.chain_size,
-       // Costs can move a card. Use the activation location and only its own aux.Stringid.
+     case M.CHAINING:
+      this.links.push({p:(m.triggering_controller??m.controller)^this.first,sourceP:m.controller^this.first,code:m.code,link:m.chain_size,zone:m.location,slot:m.sequence,targets:[]})
+      push('chain',{p:this.links.at(-1).p,sourceP:m.controller^this.first,i:index(m),code:m.code,zone:m.location,link:m.chain_size,
        origin:m.triggering_location,slot:Number(m.description>>20n)===m.code?Number(m.description&0xfffffn):null,
        // Junk Warrior's mandatory trigger arrives in the same step as its summon.
        onSummon:m.code===60800381&&m.location===4&&this.events.some(e=>e.kind==='arrival'&&e.extra&&e.p===(m.controller^this.first)&&e.i===index(m)),
        monster:!!(catalog[m.code]?.type&1),trap:!!(catalog[m.code]?.type&4),activationPhase:this.phase,descriptionSlot:Number(m.description)%1048576,effect:m.code===511600374?['支付 4 SPC，展示高速魔法并造成伤害','支付 7 SPC，抽 1 张卡','支付 10 SPC，破坏场上 1 张卡'][Number(m.description)%1048576]:effectText(m.description)});break
-     case M.CHAIN_NEGATED:case M.CHAIN_DISABLED:push('negate',{link:m.chain_size});break
-     case M.CHAIN_SOLVED:push('resolve',{link:m.chain_size});break
-     case M.ATTACK:this.attack={p:m.card.controller^this.first,i:m.card.sequence,j:m.target?.sequence??-1};push('declare',this.attack);break
+     case M.BECOME_TARGET:{
+      const top=this.links.at(-1)
+      if(top)for(const c of m.cards)if([4,8,16,32].includes(c.location))
+       {
+        const dest={p:c.controller^this.first,zone:c.location,slot:c.sequence}
+        const earlier=this.links.flatMap(l=>l.targets).find(t=>!t.gone&&t.p===dest.p&&t.zone===dest.zone&&t.slot===dest.slot)
+        dest.ref=earlier?.ref??(this.targetRef=(this.targetRef||0)+1)
+        dest.originalSlot=c.sequence;top.targets.push(dest)
+        const side=this.view(0).sides[dest.p],field=side.field[index(c)]
+        const publicCode=c.location===16?side.grave[c.sequence]:[4,8].includes(c.location)&&field?.position&5?field.code:0
+        dest.publicCode=publicCode
+        if(publicCode&&[4,8].includes(dest.zone)){
+         const earlierLinks=this.links.filter(l=>l!==top&&!l.left&&l.sourceP===dest.p&&l.zone===dest.zone&&l.slot===dest.slot&&l.code===publicCode)
+         if(earlierLinks.length===1)dest.originLink=earlierLinks[0].link
+        }
+        push('target',{dest:{...dest},link:top.link,publicCode})
+       }
+      break
+     }
+     case M.CARD_TARGET:{
+      const src=m.card,t=m.target
+      if(src?.location===8&&t?.location===4&&this.links.some(l=>l.code===97077563&&l.sourceP===(src.controller^this.first)&&l.slot===src.sequence&&!l.left)){
+       this.revivals.push({p:src.controller^this.first,i:index(src),owner:t.controller^this.first,monster:index(t)})
+      }
+      break
+     }
+     case M.CANCEL_TARGET:
+      if(m.card&&m.target)this.revivals=this.revivals.filter(b=>b.p!==(m.card.controller^this.first)||b.i!==index(m.card)||b.owner!==(m.target.controller^this.first)||b.monster!==index(m.target))
+      break
+     case M.CHAIN_END:this.closedChain=this.links;this.links=[];break
+     case M.CHAIN_NEGATED:case M.CHAIN_DISABLED:
+      if(this.links[m.chain_size-1])this.links[m.chain_size-1].negated=m.type===M.CHAIN_NEGATED?'发动无效':'效果无效'
+      {
+       const reason=m.type===M.CHAIN_NEGATED?'发动无效':'效果无效'
+       const layer=this.events.findLast(e=>e.kind==='solving')
+       if(layer)(layer.denials??=[]).push({link:m.chain_size,reason})
+       push('negate',{link:m.chain_size,reason})
+      }
+      break
+     case M.MISSED_EFFECT:{
+      const step=this.events.findLast(e=>e.kind==='solving'&&e.link===this.resolvingLink)
+      // Never publish the identity of a hidden card.
+      if(m.location!==16&&(![4,8,32].includes(m.location)||!(m.position&5)))break
+      const event=step??this.events.findLast(e=>e.kind==='missed')??{kind:'missed'}
+      if(!step&&!event.missedEffects)this.events.push(event)
+      const lost={p:m.controller^this.first,i:m.sequence,zone:m.location,code:m.code}
+      if(!event.missedEffects?.some(x=>x.p===lost.p&&x.i===lost.i&&x.zone===lost.zone&&x.code===lost.code))
+       (event.missedEffects??=[]).push(lost)
+      break
+     }
+     case M.CHAIN_SOLVING:
+      this.resolvingLink=m.chain_size
+      push('solving',{link:m.chain_size,depth:this.links.length,stack:structuredClone(this.links.slice(0,m.chain_size))})
+      if(this.links.length>1||this.links[m.chain_size-1]?.targets.length>1)this.capture()
+      break
+     case M.CHAIN_SOLVED:
+      this.resolvingLink=0
+      {
+       const l=this.links[m.chain_size-1]
+       if(l){
+        l.done=true
+        if(l.code===50091196&&this.active!==l.p&&!l.tuning&&!l.negated){
+         const cause=this.links.slice(l.link).flatMap(x=>x.targets).find(t=>t.zone===4&&t.gone&&t.p===l.p&&t.publicCode)
+         if(l.left||cause){
+          l.stopTune=l.left?'方程式同调士已离场，无法同调':name(cause.publicCode)+'已离场，没有合法同调组合'
+          const event=this.events.findLast(e=>e.kind==='solving'&&e.link===l.link)
+          if(event)event.stopTune=l.stopTune
+         }
+        }
+        if(l.code===97268402&&!l.negated)for(const t of l.targets)
+         if(!t.gone&&t.zone===4&&this.view(t.p).sides[t.p].field[t.slot]?.disabled)this.veiled.set(t.p*10+t.slot,this.turn)
+       }
+      }
+      push('resolve',{stopTune:this.links[m.chain_size-1]?.stopTune,link:m.chain_size,depth:this.links.length,lostSource:this.links[m.chain_size-1]?.lostSource,destroyedBy:this.links[m.chain_size-1]?.destroyedBy,missing:this.links[m.chain_size-1]?.targets.filter(t=>t.gone).map(t=>({code:t.publicCode,outcome:t.outcome,revivedBy:t.revivedBy,destroyedBy:t.destroyedBy})),remaining:this.links.slice(0,m.chain_size-1).map(l=>({link:l.link,targets:structuredClone(l.targets)})),code:this.links[m.chain_size-1]?.code});if(this.links.length>1||this.links[m.chain_size-1]?.targets.length>1)this.capture();break
+     case M.ATTACK:{
+      this.attackedThisPhase=true
+      const prior=this.attack
+      this.attack={p:m.card.controller^this.first,i:m.card.sequence,j:m.target?.sequence??-1}
+      this.targetCode=this.view(this.attack.p).sides[1-this.attack.p].field[this.attack.j]?.code||0
+      push('declare',this.retargeting&&prior?{...this.attack,redirect:true,same:!this.oldTargetLeft&&prior.j===this.attack.j}:this.attack)
+      this.oldTargetLeft=false;this.retargeting=false;this.arrivals=new Set()
+      break
+     }
      case M.BATTLE:if(this.attack)push('strike',this.attack);break
      case M.ATTACK_DISABLED:if(this.attack)push('block',this.attack);break
      case M.DAMAGE:push('damage',{p,n:m.amount,hit:this.attack&&this.phase>=8&&this.phase<=128&&(this.events.some(e=>e.kind==='strike')||m.amount===0)?(this.attack.j<0?'direct':'battle'):'effect'});break
-     case M.MOVE:
+     case M.MOVE:{
+      const from=m.from.controller^this.first,i=index(m.from)
+      if(this.attack&&m.from.location===4&&from!==this.attack.p){
+       if(i===this.attack.j)this.oldTargetLeft=true
+       this.arrivals?.delete(i)
+      }
+      if(this.attack&&m.to.location===4&&(m.to.controller^this.first)!==this.attack.p)this.arrivals?.add(m.to.sequence)
+      if(m.from.location===4)this.veiled.delete(from*10+i)
+      let revivedTarget
+      for(const l of this.links)for(const t of l.targets){
+       if(t.gone||t.zone!==m.from.location||t.p!==from)continue
+       if(t.slot===m.from.sequence){
+        t.gone=true
+        const layer=this.links[this.resolvingLink-1]
+        if(m.reason&1&&layer?.code===53582587&&t.zone===4)t.destroyedBy=layer.link
+        if(t.zone===16&&m.to.location===4&&layer===l)revivedTarget={ref:t.ref,originalSlot:t.originalSlot,link:l.link}
+        if(t.zone===16&&m.to.location===4&&[97077563,27551,41197012].includes(layer?.code)&&layer.targets.some(x=>x.ref===t.ref))t.revivedBy=layer.link
+        t.outcome=m.to.location===64?'已返回额外卡组':m.to.location===32?'已除外':m.to.location===2?'已回手':m.reason&1?'已破坏':t.zone===16&&m.to.location===4?'已复活':'对象已变化'
+       }
+       else if([16,32].includes(t.zone)&&t.slot>m.from.sequence)t.slot--
+      }
+      for(const l of this.links)if(!l.left&&l.zone===m.from.location&&l.slot===m.from.sequence&&l.sourceP===from){
+       l.left=true
+       const cause=this.links[this.resolvingLink-1]
+       if(m.reason&1&&cause?.code===100100516&&cause.targets.some(t=>t.originLink===l.link))l.destroyedBy=cause.link
+       if(m.reason&1&&cause?.code===53582587&&l.zone===4)l.destroyedBy=cause.link
+       if(!l.done&&l.zone===8&&[97077563,27551].includes(l.code))l.lostSource=true
+      }
+      
       if([4,8].includes(m.to.location)&&m.to.sequence<5&&m.to.location!==m.from.location)
-       push('arrival',{p:m.to.controller^this.first,i:index(m.to),extra:m.from.location===64,special:!!(m.reason&2048)||m.from.location===16})
-      if([4,8].includes(m.from.location))push('leave',{p:m.from.controller^this.first,i:index(m.from),why:m.reason&1?'destroy':m.reason&8?'material':'resolved'});break
+       push('arrival',{revivedTarget,p:m.to.controller^this.first,i:index(m.to),extra:m.from.location===64,revived:m.from.location===16&&m.to.location===4,special:!!(m.reason&2048)||m.from.location===16})
+      if([4,8].includes(m.from.location)){
+       const why=m.reason&1?'destroy':m.reason&8?'material':'resolved'
+       const binding=this.revivals.find(b=>b.p===from&&b.i===i)
+       this.revivals=this.revivals.filter(b=>!(b.p===from&&b.i===i||b.owner===from&&b.monster===i))
+       const prior=this.events.at(-1)
+       const follows=why==='destroy'&&prior?.binding?.owner===from&&prior.binding.monster===i&&prior.why==='destroy'
+       push('leave',{p:from,i,why,binding,viaCall:follows||undefined})
+       if(binding&&this.links.length>1)this.capture()
+      }
+      break
+     }
      case M.WIN:this.winner=m.player===2?2:p;break
      case M.RETRY:throw Error('内核拒绝应答')
     }
@@ -250,11 +415,67 @@ export class Duel{
    if(this.errors.length)throw Error(this.errors.join('\n'))
    if(this.winner!=null||status===P.END){this.winner??=2;return}
    if(status!==P.WAITING)continue
+   // Keep the chosen orientation through tribute and placement prompts.
+   const normal=this.normalChoice
+   if(normal&&last.type===M.SELECT_POSITION&&normal.seat===(last.player^this.first)&&normal.code===last.code&&(last.positions&normal.position)){
+    this.normalChoice=null
+    lib.duelSetResponse(h,{type:R.SELECT_POSITION,position:normal.position})
+    continue
+   }
+   if(![M.SELECT_CARD,M.SELECT_TRIBUTE,M.SELECT_PLACE,M.SELECT_YESNO,M.SELECT_UNSELECT_CARD,M.SELECT_OPTION].includes(last.type))this.normalChoice=null
    if(last.type===M.SELECT_CHAIN&&!last.selects.length){lib.duelSetResponse(h,{type:R.SELECT_CHAIN,index:null});continue}
    if([M.SORT_CARD,M.SORT_CHAIN].includes(last.type)){lib.duelSetResponse(h,{type:R.SORT_CARD,order:null});continue}
-   this.actor=last.player^this.first;this.prompt=menu(last);return
+   this.actor=last.player^this.first;this.prompt=menu(last)
+   const q=this.prompt
+   if(last.type===M.SELECT_IDLECMD||last.type===M.SELECT_BATTLECMD){this.summon=null;this.attack=null;this.retargeting=false}
+   if(last.type===M.SELECT_YESNO&&Number(last.description)===31&&(this.aim||this.repick)){
+    q.directQuestion=true;q.title='选择攻击方式'
+    q.rows[0].label='直接攻击';q.rows[1].label='选择怪兽'
+   }
+   if(last.type===M.SELECT_BATTLECMD)last.attacks.forEach((a,i)=>{if(a.can_direct)q.rows[i].canDirect=true})
+   if(last.type===M.SELECT_BATTLECMD&&!this.view(this.actor).sides[1-this.actor].field.slice(0,5).some(Boolean)){
+    for(const r of q.rows)if(r.data.action===B.SELECT_BATTLE)r.direct=true
+   }
+   if(last.type===M.SELECT_CHAIN){
+    const hint=last.hint_timing|last.hint_timing_other
+    q.spe=last.spe_count;q.forced=!!last.forced;q.trigger=q.spe===127
+    // Only label confirmed limits on this exact effect, never infer from equal card names.
+    if(q.trigger&&last.selects.length>1&&last.selects.every(c=>c.code===40975574&&c.location===4&&Number(c.description)===40975574*1048576+1))
+     q.sharedOnce=true
+    q.endMain=!!(hint&4)&&[4,256].includes(this.phase)
+    q.pass=q.rows.findIndex(r=>r.data.index===null)
+    q.self=this.links.at(-1)?.p===this.actor
+    q.single=last.forced===false&&q.pass>=0&&Number.isInteger(q.spe)&&!q.trigger&&Number.isInteger(last.hint_timing)&&Number.isInteger(last.hint_timing_other)
+    q.free=q.single&&!q.self
+    if(this.summon&&(!this.summon.done||hint&(64|128|256)))q.summon={...this.summon}
+   }
+   if(last.type===M.SELECT_YESNO&&Number(last.description)===30){
+    q.replay=true;q.title='对方场上有变化，继续这次攻击吗？'
+    q.rows[0].label='继续攻击';q.rows[1].label='放弃本次攻击'
+   }
+   if(last.type===M.SELECT_CARD){
+    const formula=this.links[this.resolvingLink-1]
+    if(formula?.code===50091196&&q.rows.every(r=>r.zone===64)){
+     const removed=this.links.slice(formula.link).flatMap(x=>x.targets).find(t=>t.zone===4&&t.gone&&t.p===formula.p&&t.publicCode)
+     q.accel={slot:formula.slot,removed:removed?.publicCode};formula.tuning=true
+    }
+    if(this.aim||this.repick){
+     q.battle={slot:this.repick?this.attack?.i:this.attackSlot,replay:!!this.repick,original:this.oldTargetLeft?null:this.attack?.j,arrivals:this.repick?[...this.arrivals??[]]:[]}
+     q.title=this.repick?'重新选择攻击目标':'选择攻击目标'
+     for(const r of q.rows)if(r.zone===4&&r.enemy)r.label='攻击 '+r.label+(this.repick&&!this.oldTargetLeft&&r.slot===this.attack?.j?' · 原目标':'')
+     else if(this.repick&&r.label==='取消')r.label='放弃本次攻击'
+    }else if(this.paying)q.title='废品转换者 · 丢弃 1 只调整'
+    else if(this.links.at(-1)?.code===511600374)q.title='高速世界 Ⅱ · 选择破坏对象'
+    else if(this.links.at(-1)?.code===100100516)q.title='旋风 · 选择破坏对象'
+    else if(q.rows.some(r=>r.zone===16)&&[97077563,11069680,63977008,66141736,27551].includes(this.links.at(-1)?.code))q.title='选择要复活的怪兽'
+   }
+   return
   }
   throw Error('内核等待超时')
+ }
+ capture(){
+  // Keep each seat's visibility rules even between two engine messages.
+  for(const seat of [0,1])this.frames[seat].push({at:this.events.length-1,sides:this.view(seat).sides})
  }
  view(seat){
   const {first,active,turn,phase,winner,events,actor,world}=this
@@ -263,11 +484,19 @@ export class Duel{
    const controller=s^first,own=s===seat
    const q=(location,flags=3)=>lib.duelQueryLocation(this.h,{controller,location,flags})
    const {lp,hand_size,deck_size,extra_size}=players[controller]
-   const field=[...q(4,771|16).slice(0,5),...q(8).slice(0,5)].map(c=>!c?null:!own&&!(c.position&5)?{position:c.position,code:0}:c)
+   const field=[...q(4,771|16|Q.STATUS).slice(0,5),...q(8).slice(0,5)].map(c=>!c?null:!own&&!(c.position&5)?{position:c.position,code:0}:c)
+   field.slice(0,5).forEach((c,i)=>{
+    if(!c)return
+    if(c.position&5&&c.status&1){
+     c.disabled=true
+     if(this.veiled.get(s*10+i)===turn)c.veiler=true
+    }
+    delete c.status
+   })
    return {lp:Math.max(0,lp|0),hand_size,deck_size,extra_size,field,sp:this.sp[controller],hand:own?q(2).map(c=>c.code):[],extra:own?q(64).map(c=>c.code):[],grave:q(16).map(c=>c.code)}
   })
   let prompt
-  if(actor===seat){const {rows,...other}=this.prompt;prompt={...other,rows:rows.map(({data,...r})=>r)}}
-  return {first,active,turn,phase,winner,events,actor,world,sides,prompt,summoning:!!this.summoning}
+  if(actor===seat){const {rows,...other}=this.prompt;prompt={...other,rows:rows.map(({data,...r})=>{if(r.enemy&&[4,8].includes(r.zone)&&sides[1-seat].field[r.slot+(r.zone===8?5:0)]?.code===0)return {...r,code:0,effect:undefined,label:(r.label.startsWith('攻击 ')?'攻击 ':'')+'对方'+(r.zone===8?'后场 ':'怪兽区 ')+(r.slot+1)+' · 盖卡'+(r.label.endsWith('原目标')?' · 原目标':'')};return r})}}
+  return {first,active,turn,phase,winner,events,actor,world,sides,prompt,frames:this.frames?.[seat]||[],links:structuredClone(this.links),closedChain:structuredClone(this.closedChain),attack:this.attack?{...this.attack}:null,summoning:!!this.summoning}
  }
 }

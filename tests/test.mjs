@@ -2,13 +2,14 @@ import {testServer} from './test-server.mjs'
 import assert from 'node:assert/strict'
 import {setTimeout as sleep} from 'node:timers/promises'
 import {script} from './path.mjs'
+const matches=(r,label)=>typeof label==='string'?r.label.includes(label):Object.entries(label).every(([key,value])=>r[key]===value)
 import {Duel} from '../engine/engine.mjs'
 import {verifyReplay} from '../engine/replay.mjs'
 import {mkdtempSync,readdirSync,readFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join as pathJoin} from 'node:path'
 const replayDir=mkdtempSync(pathJoin(tmpdir(),'rd-replay-'))
-const {port,origin,close}=await testServer({fixture:true,replayDir}).catch(error=>{
+const {port,origin,close}=await testServer({fixture:true,replayDir,pack:process.env.RD_TEST_PACK}).catch(error=>{
  rmSync(replayDir,{recursive:true,force:true})
  throw error
 })
@@ -72,9 +73,9 @@ try{
   assert.equal(messages[1-p].game.prompt,undefined)
   assert.deepEqual(g.sides[1-p].hand,[])
   assert.deepEqual(g.sides[1-p].extra,[])
-  const index=g.prompt.rows.findIndex(r=>r.label.includes(label))
-  assert(index>=0,label)
-  if(label==='敌怪1'){
+  const index=g.prompt.rows.findIndex(r=>matches(r,label))
+  assert(index>=0,JSON.stringify([label,g.prompt.rows.map(r=>r.label)]))
+  if(label.enemy){
    assert.equal(g.sides[0].field[5].code,0)
    assert(g.history.some(r=>r.p===0&&r.text.includes('盖放一张魔陷')))
    assert(!JSON.stringify(g.history).includes('攻击无力化'))
@@ -117,7 +118,7 @@ try{
  const d=new Duel(0,1,true)
  let blocked=false
  for(const label of script){
-  const i=d.prompt.rows.findIndex(r=>r.label.includes(label))
+  const i=d.prompt.rows.findIndex(r=>matches(r,label))
   assert(d.answer(d.actor,i),label)
   if(d.events.some(e=>e.kind==='block'))blocked=true
  }

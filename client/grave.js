@@ -31,6 +31,7 @@ export function graveUI({seat,card,choose,answer,get,clear}){
   box.append(bar);layer.append(box)
   if(!pile.length){box.append(el('p','墓地中还没有卡片。','graveEmpty'));return}
   box.append(list,detail)
+  slots.sort((a,b)=>Number(!!legal(b).length)-Number(!!legal(a).length))
   function inspect(slot){
    selected=slot
    const code=pile[slot],d=db[code],actions=legal(slot)
@@ -38,7 +39,7 @@ export function graveUI({seat,card,choose,answer,get,clear}){
    detail.replaceChildren(card(code),el('h2',d.name),el('p',d.desc||'通常怪兽'))
    if(!actions.length)detail.append(el('small','当前没有可用操作'))
    for(const i of actions){
-    const label=q.kind==='SELECT_EFFECTYN'?'发动效果':q.rows[i].label
+    const label=q.kind==='SELECT_EFFECTYN'||q.rows[i].label.startsWith('发动 ')?'发动效果':q.rows[i].label
     detail.append(button((multi.has(i)?'已选 · ':'')+label,()=>{close();choose(q,i)},'main'))
    }
   }

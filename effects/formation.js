@@ -56,12 +56,11 @@ const MAX_FACES=64
 export function formation(scene){
  const cards=new T.Group();scene.add(cards)
  const cache=new Map()
- const pos=[[-2.22,-.48],[2.2,-1.4],[-4.35,-2.4],[4.35,-3],[0,-5.3],[-1.8,1.15],[1.8,1.15],[-3.4,1.34],[3.4,1.34],[0,2.08]]
  const faces=new Map()
  let disposedObjects=0
  const _rackOut=new T.Vector3()
- const _fxTarget=new T.Vector3()
  const _fxOrigin=new T.Vector3()
+ const releasePoint=(b,p,s)=>b.localToWorld(_fxOrigin.set(...((p^(s.seat||0))?[.92,2.33,.43]:[1.04,1.57,.11])))
  function texture(id,draw){
   if(!faces.has(id)){
    const map=printMap(draw(id));map.colorSpace=T.SRGBColorSpace;faces.set(id,map)
@@ -70,7 +69,7 @@ export function formation(scene){
   }
   return faces.get(id)
  }
- let events=[],lastCast
+ let events=[]
  function pruneCache(maxOffField){
   const live=new Set(cards.children)
   for(const e of events)if(e.o)live.add(e.o)
@@ -102,15 +101,15 @@ export function formation(scene){
  function showCards(state,draw){
   if(state.phase==='ready'){
    for(const e of events){e.portal?.dispose();e.fx?.dispose();e.breakup?.dispose();if(e.type==='exit')scene.remove(e.o)}
-   events=[];lastCast=null
+   events=[]
   }
   const cast=state.cast,previous=new Set(cards.children)
   function add(o,p,i,id,type,delay,len,def=false){
    const sync=!!cast?.sync&&cast.p===p&&cast.i===i
    const portal=type==='in'&&i<5?passage(scene,id,sync,def,state.syncCounts):null
-   const fx=type==='exit'||sync&&i<5?null:projection(scene,draw,id,i>=5&&id===8&&type!=='spell',false,def,type==='exit')
+   const fx=type==='exit'||sync&&i<5?null:projection(scene,draw,id,i>=5&&id===8,false,def,type==='exit')
    const source=sync&&portal?events.find(e=>e.p===p&&e.type==='exit'&&e.id!==0)?.o.position.clone():null
-   events.push({o,p,i,id,type,onLight:type==='spell'?cast.onLight:null,age:-delay,len,portal,sync,fx,source})
+   events.push({o,p,i,id,type,age:-delay,len,portal,sync,fx,source,started:sync?performance.now()+delay*1000:null})
   }
   for(const o of previous){
    const {p,i,id}=o.userData
@@ -126,9 +125,7 @@ export function formation(scene){
     if(i<5)scene.add(o)
    }
   }
-  if(cast&&cast!==lastCast&&cast.spell)add(null,cast.p,cast.i,cast.id,'spell',0,1.46)
   state.departures.clear()
-  lastCast=cast
   cards.clear()
   state.fields.forEach((row,p)=>row.forEach((id,i)=>{
    if(id==null)return
@@ -152,7 +149,7 @@ export function formation(scene){
     o.tag.update(id,p,def,state.values?.[p][i]??(def?deck[id][2]:attackAt(state,p,i)),state.levels?.[p][i])
    }
    cards.add(o)
-   if(!previous.has(o)&&cast&&!(i>=5&&state.revealed?.[p]?.[i]!=null)){
+   if(!previous.has(o)&&cast&&!cast.spell&&!(i>=5&&state.revealed?.[p]?.[i]!=null)){
     const primary=i===cast.i&&p===cast.p
     add(o,p,i,id,'in',primary||i>=5?0:.27,i<5?(cast.sync?3.26:primary?2.02:1.75):1.1,def)
    }
@@ -258,6 +255,19 @@ export function formation(scene){
     const age=turning?s.flip.age:face!=null?1.6:0
     const home=rack(me,foe,s,p,i)
     o.turn(age,home.x,home.y+h*.42,home.z,b.rotation.z*.18,.91)
+    if(s.cast?.spell&&s.cast.p===p&&s.cast.i===i){
+     const air=T.MathUtils.clamp((s.cast.age-castRelease)/.37,0,1)
+     o.visible=air>0
+     if(air===1&&s.cast.onLight){s.cast.onLight();s.cast.onLight=null}
+     if(air<1){
+      // Interpolate from the rider to this frame's final upright pose.
+      const rest=(1-air)**2
+      o.position.lerp(releasePoint(b,p,s),rest)
+      o.position.y+=Math.sin(Math.PI*air)*.54
+      o.scale.multiplyScalar(1-.83*rest)
+      o.rotation.z+=.55*rest
+     }
+    }
    }
   }
   // Aim after both formations have moved. Unwrap through +/- pi during passes.
@@ -278,9 +288,10 @@ export function formation(scene){
   }
   for(const e of events){
    const {p,i,id,o,type,len}=e,b=p?foe:me
-   e.age+=dt
+   // Match the wall clock used by presentation even if the riding timestep is clamped.
+   e.age=e.started!=null?Math.max(e.age,(performance.now()-e.started)/1000):e.age+dt
+   const a=e.age
    if(e.breakup&&e.onBreak&&e.age>=len*.4){e.onBreak();e.onBreak=null}
-   const a=e.age,[x,z]=pos[i]
    if(type==='shift'){
     const k=Math.min(1,a/len)
     const guard=e.fx.run(k)
@@ -300,12 +311,10 @@ export function formation(scene){
     if(absorb){o.position.y+=dt*1.5;o.scale.multiplyScalar(Math.exp(-dt*4))}
     e.breakup?.run(o.position,k,p?1.24:1)
    }else{
-    const target=o?o.position:_fxTarget.copy(b.position).add(_fxOrigin.set(x*(p?-1:1),1.34,z))
-    const origin=b.localToWorld(_fxOrigin.set(...((p^(s.seat||0))?[.92,2.33,.43]:[1.04,1.57,.11])))
+    const origin=releasePoint(b,p,s)
     const air=Math.max(0,Math.min(1,(a-castRelease)/.37))
     const u=Math.max(0,Math.min(1,(a-.88)/Math.max(.2,len-.88)))
-    e.fx?.run(target,u,origin,air)
-    if(e.onLight&&u>=.1){e.onLight();e.onLight=null}
+    e.fx?.run(o.position,u,origin,air)
     if(o&&i>=5){o.visible=air>=1;e.fx.finish(air,p)}
     if(o&&i<5){
      const start=e.sync?1.74:.88

@@ -1,4 +1,5 @@
 import {accident} from '../effects/accident.js'
+import {fieldOutline} from './field-outline.js'
 import {drawRate,castFrame,castRelease} from './beats.mjs'
 import {createThemeLifecycle} from './theme-lifecycle.js'
 import {winglight} from '../effects/winglight.js'
@@ -140,7 +141,29 @@ for(const b of [me,foe]){
 const {ride,showCards,cards,stats:formationStats}=formation(scene)
 const crash=accident(scene,cam,[me,foe],cards)
 export {showCards}
+const outline=fieldOutline(renderer,cam,({p,i})=>i===-1?foe:cards.children.find(c=>c.userData.p===p&&c.userData.i===i))
+export function highlightField(marks,now){outline(marks,now)}
+export function aimPoints(){
+ const list=[]
+ for(const c of cards.children){
+  if(!c.visible)continue
+  const {p,i}=c.userData
+  const v=c.getWorldPosition(_projVec)
+  if(i<5)v.y+=c.height*c.scale.x*.52
+  v.project(cam)
+  if(Math.abs(v.z)>1)continue
+  list.push({p,i,x:(v.x+1)*800,y:(1-v.y)*450})
+ }
+ const at=foe.visible&&riderAnchor(1)
+ if(at)list.push({p:1,i:-1,...at})
+ return list
+}
 const pointerRay=new T.Raycaster()
+export function riderAnchor(p){
+ const v=(p?foe:me).getWorldPosition(_projVec)
+ v.y+=1.1;v.project(cam)
+ return v.z>=-1&&v.z<=1?{x:(1+v.x)*800,y:(1-v.y)*450}:null
+}
 export function fieldAnchor({p,i}){
  const o=cards.children.find(o=>o.visible&&o.userData.p===p&&o.userData.i===i)
  if(!o)return null
@@ -159,7 +182,7 @@ export function pickField(x,y){
   const meshes=i<5?[...root.children[0].children,root.tag]:root.children.slice(0,2)
   for(const m of meshes){
    if(!m?.visible)continue
-   if(m.isMesh&&i<5)m.geometry.computeBoundingSphere()
+   if(m.isMesh&&i<5&&!m.geometry.boundingSphere)m.geometry.computeBoundingSphere()
    const hit=pointerRay.intersectObject(m,false)[0]
    if(hit)hits.push({p,i,d:hit.distance})
   }

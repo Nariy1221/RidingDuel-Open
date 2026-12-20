@@ -28,13 +28,14 @@ export function beats(game,prior,cues=[],chainMs={}){
  return game.events.map((e,j)=>{
   if(e.onSummon)return 0
   switch(e.kind){
+   case 'declare':return e.redirect?510:760
    case 'strike':case 'block':{
     const card=prior?.sides[e.p].field[e.i]??game.sides[e.p].field[e.i]
     return impactMs([44508094,70902743].includes(card?.code))
    }
    case 'draw':return 1700
    case 'phase':return e.phase===8?1000:1160
-   case 'reveal':return 1350
+   case 'reveal':return e.adjust?2450:1350
    case 'chain':{
     const payment=paymentPlan(e,game,prior)
     if(payment)return payment.duration
@@ -53,4 +54,26 @@ export function clock(now,wait){
   deadline+=ms
   return wait(Math.max(0,deadline-now()))
  }
+}
+
+// Long stacks keep time for decisions and impacts, compressing repeated misses and transitions.
+export function layerTime(e){
+ const src=e.stack.at(-1)
+ if(e.denials?.length)return 1170
+ if(src.lostSource)return 790
+ if(src.targets.length&&src.targets.every(t=>t.gone))return e.link>=6?1030:610
+ if(src.code===97268402)return 1080
+ return src.targets.length?760:650
+}
+export const handoff=95, exitTime=335, summonTime=1220
+export function stackTime(events){
+ let ms=0,move=0
+ for(const e of events){
+  if(e.kind==='solving')ms+=layerTime(e)+handoff
+  if(e.kind==='arrival')move=Math.max(move,e.extra?3300:summonTime)
+  if(e.kind==='leave')move=Math.max(move,exitTime)
+  if(e.viaCall)ms+=1000
+  if(e.kind==='resolve'){ms+=move;move=0}
+ }
+ return ms+move
 }

@@ -198,3 +198,4 @@ function playSync(rings,stars){
  sample('clear',.4,.31,1.74,.2)
  return true
 }
+
