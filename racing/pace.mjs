@@ -71,7 +71,11 @@ function cruise(race,keys,dt,route=null){
  const fallbackBend=route?0:Math.cos(((race[0].meters+race[1].meters)*.5-230)/126)
  const desired=race.map((r,p)=>{
   const k=keys[p],behind=p?gap:-gap
-  r.x=k.manual?clamp(r.x+(k.steer||0)*dt*6.4,-6.7,6.7):r.x+((p?1.85:-1.85)-r.x)*(1-Math.exp(-dt*1.25))
+  // Ease into lane keeping on release, including the opening sprint handoff.
+  r.laneAge=k.manual?0:Math.min(.6,(r.laneAge||0)+dt)
+  const u=r.laneAge/.6
+  const correction=((p?1.85:-1.85)-r.x)*(1-Math.exp(-dt*1.25*u*u*(3-2*u)))
+  r.x=k.manual?clamp(r.x+(k.steer||0)*dt*6.4,-6.7,6.7):r.x+clamp(correction,-4*dt,4*dt)
   const pedal=k.manual?Number(!!k.gas)-Number(!!k.brake):0
   const inside=route?cruiseInsideBonus(route,r.meters,r.x):-clamp(r.x/2,-1,1)*fallbackBend*4.5
   // A short tow builds behind the other bike and fades as the riders pass.

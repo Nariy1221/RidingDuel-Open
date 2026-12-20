@@ -544,7 +544,8 @@ function transmit(){
  const gas=keys.has('KeyW'),brake=keys.has('KeyS'),steer=Number(keys.has('KeyD'))-Number(keys.has('KeyA'))
  manual=!!game&&keys.size>0
  if(game)$('auto').textContent=manual?'手动驾驶 · 松开自动':fold?'展开手牌':'收起手牌 · 驾驶'
- send('keys',{gas,brake,steer,manual})
+ // Carry held controls through the server tick that opens the duel.
+ send('keys',{gas,brake,steer,manual:keys.size>0})
 }
 window.driveKey=(key,down)=>{
  const k=arrows[key]||key

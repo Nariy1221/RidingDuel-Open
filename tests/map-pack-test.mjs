@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {loadCourses} from '../server/courses.mjs'
+import manifest from '../server/course-files.mjs'
 import {openPack} from '../server/pack.mjs'
 
 delete process.env.RD_PACK
@@ -13,6 +15,14 @@ assert.throws(()=>resolveTrackSpec({id:'custom',custom:{}}),/扩展地图/)
 assert.throws(()=>setCustomTrack({}),/扩展地图/)
 const root=mkdtempSync(join(tmpdir(),'map-test-'))
 try{
+ const skipped=[]
+ assert.equal(loadCourses(()=>undefined,skipped),undefined)
+ assert.deepEqual(skipped,[])
+ const first=Object.keys(manifest)[0],file=join(root,'invalid')
+ writeFileSync(file,Buffer.alloc(manifest[first][0]))
+ const get=name=>name==='maps/enhanced'?root:file
+ assert.equal(loadCourses(get,skipped),undefined)
+ assert.deepEqual(skipped,['enhanced'])
  mkdirSync(join(root,'local/cache'),{recursive:true})
  writeFileSync(join(root,'local/cache/cn.json'),'{}')
  assert.deepEqual(openPack(root).catalog.routes,[])

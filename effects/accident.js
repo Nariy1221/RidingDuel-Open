@@ -10,15 +10,23 @@ const pi=Math.PI,S=(a,b,v)=>T.MathUtils.smoothstep(v,a,b),clamp=(x,a,b)=>Math.ma
 const impact=5.68,fall=2.32,scrape=2.77,v0=39,drag=9.75
 const wave=u=>Math.sin((u-2.2)*6.45)
 const sway=u=>S(.15,.66,u)*(.67+.24*S(.9,2.1,u))*wave(u)
+// In the shot the road origin follows the fallen bike. Transfer its
+// actual lateral position first, then ease edge starts into the stunt.
+function scaleAt(a){
+ return active.widthAt?active.widthAt(active.base+travel(a))/6.7:1
+}
 function lateral(a){
-
- if(a<=fall)return first+side*sway(a)
+ const scale=scaleAt(a)
+ if(a<=fall){
+  const entry=active.entryX??first
+  return scale*(entry+(first-entry)*S(0,1.65,a)+side*sway(a))
+ }
  const d=impact-fall,t=clamp((a-fall)/d,0,1),s=sway(fall)
  // Hermite continuation of the last swerve. Preserve lateral speed until rail impact.
  const v=.91*6.45*Math.cos((fall-2.2)*6.45)
  const path=s+(finishX-side*first-s)*t*t*(3-2*t)+d*t*(1-t)*(v*(1-t)-2.65*t)
  const recoil=1.23*(1-(1-clamp((a-impact)/settle,0,1))**2)
- return first+side*(path-recoil)
+ return scale*(first+side*(path-recoil))
 }
 const puff=document.createElement('canvas');puff.width=puff.height=128
 const ctx=puff.getContext('2d')
@@ -30,6 +38,8 @@ for(let i=0;i<75;i++){
 const tex=new T.CanvasTexture(puff)
 const smoke=Array.from({length:72},()=>{
  const a=new T.Sprite(new T.SpriteMaterial({map:tex,depthWrite:false,transparent:true}))
+ // The pool exists before the first crash. Only particles() may show live puffs.
+ a.visible=false
  scene.add(a);return a
 })
 const bounds=new T.Box3(),vertex=V(),floorPoint=V(),tip=V()
@@ -66,7 +76,8 @@ function pose(b,t){
  const w=clamp((u-fall)/(scrape-fall),0,1)
  const tilt=u<fall?lean:.59*wave(fall)+(.59*6.45*Math.cos(.12*6.45))*(u-fall)*(1-w)**2+(1.52-.59*wave(fall))*bank-1.28*w*w*(1-w)
  const roll=(r?.roll||0)-side*(tilt-(touch>0?.14*Math.sin(touch*13)*Math.exp(-touch*2.8):0)-.17*wobble)
- let x=lateral(a)+(r?.dx||0)
+ let x=lateral(a)+(r?.dx||0)*scaleAt(a)
+ if(active.widthAt&&a<=fall)x=clamp(x,-6.7*scaleAt(a),6.7*scaleAt(a))
  b.recoil=skid?{tuck:.81*skid,bend:side*.12*skid,neck:-.2*skid,back:0}:r
  const wheel=travel(Math.min(t,zero+scrape))+(a>scrape?4*(1-Math.exp(-4*(a-scrape))):0)
  b.step(1,wheel-(b.userData.rotationDistance||0),0);b.userData.rotationDistance=wheel
@@ -82,11 +93,14 @@ const shadow=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
  vertexShader:'varying vec2 coord;void main(){coord=2.*uv-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:'varying vec2 coord;uniform float amount;void main(){float k=max(0.,1.-dot(coord,coord));gl_FragColor=vec4(.008,.009,.022,amount*k*k);}'
 }))
-shadow.rotation.x=-pi/2;scene.add(shadow)
+shadow.visible=false;shadow.rotation.x=-pi/2;scene.add(shadow)
 function begin(f,b){
  side=f.owner? -1:1
- first=clamp(f.x,-3.5,3.5)
- edge=f.edge
+ if(f.widthAt||f.contactLayer)f.entryX=f.x/scaleAt(0)
+ first=clamp(f.entryX??f.x,-3.5,3.5)
+ // Keep the original shoulder allowance outside the local riding lane.
+ const impactScale=scaleAt(impact)
+ edge=f.edge+6.7*(impactScale-1)
  b.shadow.visible=false
  b.userData.rotationDistance=0
  angle=2.25*2*pi;finishX=6
@@ -105,7 +119,7 @@ function begin(f,b){
  angle-=yawFix
  if(angle>5.5*pi)angle-=2*pi
  if(angle<3.5*pi)angle+=2*pi
- finishX=edge-radius
+ finishX=(edge-radius)/impactScale
  pose(b,zero+impact);contact.copy(front)
 
  b.userData.rotationDistance=0
@@ -164,7 +178,8 @@ function render(f){
  pose(b,time)
  shadow.position.copy(bounds.getCenter(V()));shadow.position.y=.073
  shadow.scale.set((bounds.max.x-bounds.min.x)*1.55,(bounds.max.z-bounds.min.z)*1.55,1)
- shadow.material.uniforms.amount.value=.67*S(fall,scrape,a)
+ const upright=f.contactLayer?.38:0
+ shadow.material.uniforms.amount.value=upright+(.67-upright)*S(fall,scrape,a)
  const fallIn=S(1.92,3.51,a),stop=S(-.65,1.82,post)
  const cx=b.position.x-side*.62*sway(a)*(1-S(2.12,2.64,a))
  const shake=t=>t<0?0:.105*Math.sin(t*66)*Math.exp(-t*8)

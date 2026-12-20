@@ -1,4 +1,5 @@
 import {buildClosedRoute,parseCustomRoute} from './route.mjs'
+import {wiiTracks} from './wii-routes.mjs'
 import data from './map-data.mjs'
 
 // Gentle classic sunset loop for smooth look-ahead curvature without changing classic visuals.
@@ -18,6 +19,7 @@ const CLASSIC_ROUTE=buildClosedRoute({
 export const hasMaps=data.routes.length>0
 export const BUILTIN_TRACKS=[
  {id:'classic',name:CLASSIC_ROUTE.name,theme:'classic',route:CLASSIC_ROUTE},
+ ...wiiTracks,
  ...data.routes.map(spec=>({id:spec.id,name:spec.name,theme:spec.theme,route:buildClosedRoute(spec)}))
 ]
 

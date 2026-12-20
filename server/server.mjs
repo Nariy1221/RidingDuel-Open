@@ -34,6 +34,10 @@ import {musicHandler} from './music.mjs'
 const music=musicHandler()
 const http=createServer((req,res)=>{
  const url=req.url.split('?')[0]
+ if(pack.scenes?.has(url)){
+  res.writeHead(200,{'Content-Type':'model/gltf-binary','Cache-Control':'private, no-cache'})
+  return res.end(pack.scenes.get(url))
+ }
  if(url==='/music.json'||url.startsWith('/music/'))return music(req,res,url)
  const deckFile=presets.find(d=>url==='/decks/'+d.id+'.ydk')
  if(deckFile){

@@ -14,6 +14,21 @@ function simulate(r,seconds,keys=[{},{}]){
  }
  return history
 }
+// Steering held across the start gate must survive the first duel tick.
+for(const hz of [30,60,144]){
+ const bikes=initial(),dt=1/hz
+ bikes[0].x=-6.7;bikes[1].x=6.7
+ advance(bikes,[{manual:true,steer:-1},{manual:true,steer:1}],.15)
+ assert.deepEqual(bikes.map(b=>b.x),[-6.7,6.7])
+ for(let i=0;i<5*hz;i++){
+  const x=bikes[0].x
+  advance(bikes,[{},{}],dt)
+  assert(bikes[0].x>=x&&bikes[0].x-x<=4*dt+1e-6)
+  if(!i)assert(bikes[0].x-x<.005)
+  assert(Math.abs(bikes[0].x+bikes[1].x)<1e-6)
+ }
+ assert(Math.abs(bikes[0].x+1.85)<.04)
+}
 const r=initial()
 const margins=simulate(r,23)
 assert(margins[119]>1&&margins[180]<-2&&margins[400]>2)

@@ -22,7 +22,7 @@ Race for the first turn, then duel while you ride. Play against the computer or 
 
 ## Asset packs and tracks
 
-The base game includes one circuit, 逐光环道, and supports full duels. A matching expansion for 0.5.0 adds **eight tracks for a total of nine**. Asset packs are separate from the source download.
+The base game includes one circuit, 逐光环道, and supports full duels. A matching expansion for 0.5.0 adds **eight tracks for a total of nine**. The optional enhanced pack adds seven circuits and six reverse layouts, bringing the total to **22 choices**. It requires a build that supports `maps/enhanced`. Asset packs are separate from the source download.
 
 | What you have | How to install it |
 | --- | --- |

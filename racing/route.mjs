@@ -80,6 +80,11 @@ export function buildClosedRoute(spec){
  const rounded=filletClosedPolygon(scaled,spec.cornerRadius??28,6)
  const sampleCount=Math.round(targetLength/step)
  const pts=resampleClosed(rounded,sampleCount)
+ return finishRoad(spec,pts,step)
+}
+
+export function finishRoad(spec,pts,step){
+ const sampleCount=pts.length
  const length=sampleCount*step
 
  // Compute centroid and normalized minimap bounds
