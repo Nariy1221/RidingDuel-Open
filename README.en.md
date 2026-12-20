@@ -8,7 +8,7 @@ Race for the first turn, then duel while you ride. Play against the computer or 
 
 | Windows version | Which one should I choose? |
 | --- | --- |
-| [0.6.0 source from the main branch](https://github.com/Nariy1221/RidingDuel-Open/archive/refs/heads/main.zip) | Choose this for extra tracks. The first launch needs an internet connection to set up the game automatically. |
+| [0.7.0 source from the main branch](https://github.com/Nariy1221/RidingDuel-Open/archive/refs/heads/main.zip) | Choose this for extra tracks. The first launch needs an internet connection to set up the game automatically. |
 | [0.4.18 player bundle](https://github.com/Nariy1221/RidingDuel-Open/releases/tag/v0.4.18) | Choose this for offline setup. Download the file with `Play` in its name. Pick `x64` for most PCs or `arm64` for Windows on ARM. This version lacks track expansion support. |
 
 [Alternate download on Lanzou](https://wwarn.lanzouw.com/b0waabwta) · Access code `1234`
@@ -23,7 +23,7 @@ Race for the first turn, then duel while you ride. Play against the computer or 
 
 ## Asset packs and tracks
 
-The base game includes one circuit, 逐光环道, and supports full duels. A matching expansion for 0.6.0 adds **eight tracks for a total of nine**. The optional enhanced pack adds seven circuits and six reverse layouts, bringing the total to **22 choices**. It requires a build that supports `maps/enhanced`. Asset packs are separate from the source download.
+The base game includes one circuit, 逐光环道, and supports full duels. A matching expansion for 0.7.0 adds **eight tracks for a total of nine**. The optional enhanced pack adds seven circuits and six reverse layouts, bringing the total to **22 choices**. It requires a build that supports `maps/enhanced`. Asset packs are separate from the source download.
 
 | What you have | How to install it |
 | --- | --- |
@@ -46,10 +46,9 @@ Still seeing one track? Check that `Pack/maps/` contains matching copies of `rou
 
 ## Major updates
 
-### Main branch after 0.6.0 · Pre-race setup, duel controls and track updates
+### 0.7.0 · Pre-race setup, duel controls and track updates
 
 - **Track updates** — The matching pack supports independent updates for 16 circuits and six reverse layouts. Six Earthbound previews now show distinctive landmarks from the updated tracks. Hummingbird uses its original colors.
-
 - **Before the race** — Choose a rider independently of your deck in solo mode. Check the track direction, Speed World rules and graphics quality before starting.
 - **Hands and selection** — Browse long hands with the mouse wheel or side arrows. Switch long lists between a single row and four columns. Click outside the Extra Deck to close it unless a choice is required.
 - **Card zones** — Open the Extra Deck, Graveyard or banished cards beside your hand. Select a highlighted card to activate its effect. Triggered effects have separate prompts. When reviving a monster, check whether the prompt asks for a card from your hand or a revival target.
