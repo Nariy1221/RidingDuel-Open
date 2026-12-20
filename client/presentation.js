@@ -5,6 +5,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
  now=()=>performance.now(),wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),later=setTimeout}){
  const {loadCards,ensureModel,name,codes,draw}=assets
  const {voice,tone}=sound
+ const chainTone=hz=>{if(!globalThis.document?.hidden)tone(hz)}
  const {say,info,announce}=view
  let materials=null,depth=0
  const denied=new Set(),genericAt=new Map()
@@ -90,13 +91,18 @@ export function createPresentation({seat,names,assets,view,sound,current,
     if(e.kind==='chain'){
      if(e.link===1)denied.clear()
      depth=e.link
-     if(depth>1)fx('chaincatch',145)
+     if(depth>1&&!fx('chaincatch',145))chainTone(800)
     }
     if(e.kind==='negate'&&!denied.has(e.link)){
      denied.add(e.link)
-     if(fx('chaincut'))await step(340)
+     if(!fx('chaincut'))chainTone(173)
+     // A spent frame deadline must not collapse cut and release into one hit.
+     await wait(340)
     }
-    if(e.kind==='resolve'&&depth>1&&!denied.has(e.link)&&fx('chainfree'))await step(340)
+    if(e.kind==='resolve'&&(e.depth??depth)>1&&!denied.has(e.link)){
+     if(fx('chainfree'))await step(340)
+     else chainTone(570+e.link*60)
+    }
     if(!valid())return
    }
    // Keep simultaneous chain links behind the mandatory summon trigger.
@@ -165,7 +171,10 @@ export function createPresentation({seat,names,assets,view,sound,current,
    if(e.kind==='solving'&&(e.depth>1||e.stack.at(-1)?.targets.length>1||e.denials?.length)){
     say('')
     view.cost?.(g)
-    view.chain?.('resolve',e,g);tone(570+e.link*60)
+    view.chain?.('resolve',e,g)
+    // With samples, decide once at resolve/negate, even across frame boundaries.
+    // A single multi-target layer has no release sample.
+    if(!sound.cue||e.depth===1)chainTone(570+e.link*60)
     const long=e.depth>=4,src=e.stack.at(-1)
     const failed=src.lostSource||src.targets.length&&src.targets.every(t=>t.gone)
     if(e.denials?.length){
@@ -173,7 +182,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
      await wait(lead)
      if(!valid())return
      for(const denied of e.denials)view.chain?.('deny',denied,g)
-     tone(173)
+     if(!sound.cue)chainTone(173)
      await wait(fast?layerTime(e)-lead:820)
     }else await wait(e.stopTune?1800:e.missedEffects?.length?1480:e.stack.at(-1)?.code===53582587&&e.link===1&&source.events.some(x=>x.extra&&x.kind==='arrival')?1480:fast?layerTime(e):long?(failed?970:src.targets.length?1110:820):src.targets.length?1250:610)
     if(!valid())return
@@ -208,7 +217,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
      }else light()
      if(zone)activated.add(slot)
     }
-    if(!sound.cue)tone(800)
+    if(!sound.cue)chainTone(800)
     const lead=e.link===1?560:e.link===2?675:480
     const cueWait=timed?step:wait
     const buildTime=timed?Math.min(lead,timing[j]||0):lead

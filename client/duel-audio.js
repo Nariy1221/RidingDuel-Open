@@ -36,6 +36,8 @@ export function dialogue(on){speaking=on}
 export function duck(ms){if(ctx)until=Math.max(until,ctx.currentTime+ms/1000)}
 export function cue(name,delay=0,valid=()=>true,pan=0){
  if(!name||!enabled||!ctx||document.hidden)return false
+ // Do not acknowledge a delayed latch that cannot play. The caller owns its fallback.
+ if(name==='chaincatch'&&!bank.fxchaincatch)return false
  if(delay){
   const timer=setTimeout(()=>{timers.delete(timer);if(valid())cue(name,0,valid,pan)},delay)
   timers.add(timer);return true
