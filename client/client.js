@@ -202,8 +202,8 @@ function receive(a){
 }
 $('speedbox').insertAdjacentHTML('afterbegin','<div id="interval" hidden></div>')
 $('app').insertAdjacentHTML('beforeend','<div id="contact" hidden></div><div id="actionNote" hidden></div>')
-const interval=$('interval'),gapLabel=document.createTextNode(''),rateLabel=document.createElement('span')
-interval.replaceChildren(gapLabel,rateLabel)
+const interval=$('interval'),gapLabel=document.createTextNode(''),otherSpeed=document.createElement('b'),rateLabel=document.createElement('span')
+interval.replaceChildren(otherSpeed,gapLabel,rateLabel)
 let lastContact=0,contactTimer,stream=timeline(seat)
 function showContact(r,jack){
  if(!r.contact||lastContact===r.contact)return
@@ -267,8 +267,9 @@ function sampleMotion(frameTime){
  const el=interval
  if(el.hidden)el.hidden=false
  if(el.dataset.side!==side)el.dataset.side=side
- const text=distance+'　/　对方 '+Math.round(b.otherV)+' km/h'
- if(gapLabel.data!==text)gapLabel.data=text
+ const text='对方 '+Math.round(b.otherV)+' km/h'
+ if(otherSpeed.textContent!==text)otherSpeed.textContent=text
+ if(gapLabel.data!==distance)gapLabel.data=distance
  const rate=closingLabel(b)
  if(rateLabel.textContent!==rate)rateLabel.textContent=rate
 }
@@ -457,14 +458,23 @@ function header(state=game){
 }
 let inspected=null,visibleBoard=null
 function focusCode(){
- return inspected??game.sides[seat].hand[selected]??game.events.findLast(e=>e.kind==='chain')?.code
+ return inspected??game.sides[seat].hand[selected]
+}
+let leaveTimer
+function leaveCard(){
+ clearTimeout(leaveTimer)
+ leaveTimer=setTimeout(()=>{if(!busy&&game&&!$('large').matches(':hover'))info()},360)
 }
 function info(code){
+ clearTimeout(leaveTimer)
  ui.show(code)
- const d=db[code]
- $('info').innerHTML=d?'<b>'+d.name+'</b><br>'+(d.desc||'通常怪兽')+'<br><small>'+(d.type&1?'★ '+d.level+'　ATK '+d.attack+'　DEF '+d.defense:'')+'</small>':'<b>驾驶辅助</b><br>W 加速 · S 刹车 · A / D 转向<br>松开自动驾驶 · 空格收起手牌'
+ $('info').innerHTML='<b>驾驶辅助</b><br>W 加速 · S 刹车 · A / D 转向<br>松开自动驾驶 · 空格收起手牌'
 }
-const ui=interaction({seat,names,card:preview,lookup:code=>db[code],clear:()=>{inspected=null},pick:pickField,fieldAnchor,inspect({p,i},event){
+function clearCardFocus(){
+ selected=-1;inspected=null;clearTimeout(leaveTimer)
+ $('hand').querySelector('.card.on')?.classList.remove('on')
+}
+const ui=interaction({seat,names,card:preview,lookup:code=>db[code],clear:clearCardFocus,pick:pickField,fieldAnchor,inspect({p,i},event){
  if(!game||busy||connection.pending)return
  if(picks.hit(p,i))return
  const c=game.sides[p^seat].field[i]
@@ -532,7 +542,13 @@ function choose(q,i){
 }
 const drag=handDrag({card,seat,riderAnchor,aimPoints,choose,info,ui,
  current:()=>!busy&&!fold&&!connection.pending&&msg?.online.every(Boolean)&&$('modal').hidden&&$('log').hidden&&!grave.visible()&&!$('settings').open?game?.prompt:null})
-const extra=extraDeck({get:()=>({links:game?.links,q:game?.prompt,me:game?.sides[seat],seq,quick,db,online:msg?.online.every(Boolean)}),send,answer,refresh:render,drag,info,name,card:preview})
+// Keep the preview alive while crossing the gap to its scrollable text.
+$('large').onmouseenter=()=>clearTimeout(leaveTimer)
+$('large').onmouseleave=()=>{if(!busy&&game)info()}
+$('app').addEventListener('mouseleave',e=>{
+ if(e.target.matches('.extraCard,.pickTile,.opponentCard,.matCard,.candidate,#entries .inspect'))leaveCard()
+},true)
+const extra=extraDeck({get:()=>({links:game?.links,q:game?.prompt,me:game?.sides[seat],seq,quick,db,online:msg?.online.every(Boolean)}),send,answer,refresh:()=>{clearCardFocus();render()},drag,info:code=>code?info(code):leaveCard(),name,card:preview})
 const fan=document.createElement('div'),strip=document.createElement('div')
 fan.className='handFan'
 function pageHand(delta,label){
@@ -574,7 +590,8 @@ function render(){
  const {stage,online,ready,world,reset}=msg
  const waitRoom=stage==='wait',q=game?.prompt
  $('app').dataset.phase=s.phase
- $('table').hidden=waitRoom||stage==='count'
+ $('matchLinks').hidden=!solo&&!game
+ $('viewBoard').hidden=!game
  $('tools').hidden=stage==='count'&&!$('retryRender')
  $('tools').classList.toggle('lobby',waitRoom)
  $('start').hidden=!waitRoom;$('race').hidden=!['race','count'].includes(stage)
@@ -656,7 +673,7 @@ function render(){
   if(legal&&idle)drag.bind(b,q,i,code,db[code],game.sides[seat])
   if(handFaces[i]?.code!==code)handFaces[i]={code,canvas:card(code)}
   b.append(handFaces[i].canvas);b.setAttribute('aria-label',name(code));
-  const caption=document.createElement('small');caption.textContent=name(code);b.append(caption);b.onmouseenter=()=>info(code);b.onmouseleave=()=>{if(!busy&&game)info(focusCode())}
+  const caption=document.createElement('small');caption.textContent=name(code);b.append(caption);b.onmouseenter=b.onfocus=()=>info(code);b.onmouseleave=leaveCard
  })
  if(hand.length){
   strip.replaceChildren(...$('hand').children)
@@ -706,7 +723,7 @@ function render(){
    tag.textContent=status.total>status.used?'余 '+(status.total-status.used)+' 次':status.mode?'逐只攻击':'可再攻击'
    b.append(tag)
   }
-  if(r.code){b.onmouseenter=()=>info(r.code);b.onmouseleave=()=>info(focusCode())}
+  if(r.code){b.onmouseenter=()=>info(r.code);b.onmouseleave=leaveCard}
   if(q.multi&&i<q.multi.count)b.setAttribute('aria-pressed',String(multi.has(i)))
   if(fixed)bar.append(b)
   else list.append(b)
@@ -727,7 +744,7 @@ function panel(title,body){
  btn('panel','返回',()=>$('modal').hidden=true,'main')
 }
 $('help').onclick=()=>panel('本地双人 · 骑乘决斗','<p>单人可选场地，双人由左侧玩家选择场地，两人各点准备。倒计时后按住加速，率先通过黑白格先攻线的一方先攻。双屏左侧用 WASD，右侧用方向键。随时按住 WASD 或方向键接管，松开自动驾驶。过线后，SPC、过弯线路、油门和受击会改变车距。追近后可借尾流超车，顺位不改变回合。<br><br>快捷模式　点手牌，在牌旁选择召唤、盖放或发动。有多种操作时点选其一。点场上怪兽或盖卡即可操作。召唤为表侧攻击，守备召唤为表侧守备。可将手牌拖到相应动作上松手。玩家可放弃复活。点额外卡组选择同调怪兽，快捷模式下唯一素材自动确认，有多组时自行选。先攻可以再盖放攻击无力化。<br><br>从第二回合起，双方每个准备阶段各 +1 SPC，上限 12。每次盖放或发动非高速魔法卡，操作者受到 2000 伤害。Ⅰ每次受伤每满千扣 1 点。Ⅱ支付 4 展示全部高速魔法，每张造成 800 伤害，7 抽 1 张，10 破坏 1 张。<br>双方各有 40 张测试预组。每局双方重新洗牌。双方点重开重新比赛。</p>')
-$('tools').insertAdjacentHTML('beforebegin','<div id="table"></div>')
+
 const settings=$('settings')
 function syncPreferences(){
  for(const [id,value,label] of [['quick',quick,'快捷出牌'],['sound',enabled,'语音与音效']]){
@@ -747,15 +764,16 @@ settings.onclick=e=>{
  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)settings.close()
 }
 settings.onclose=()=>$('settingsOpen').blur()
-if(solo)btn('table','双人',()=>location.assign('/'))
-btn('table','场况',()=>{
- if(!game)return $('help').click()
+if(solo)btn('matchLinks','本地双人',()=>location.assign('/'))
+$('viewBoard').onclick=()=>{
+ if(!game)return
+ settings.close()
  panel('场况 · 第 '+game.turn+' 回合',[seat,other].map(p=>{
   const d=game.sides[p]
   return '<h3>'+names[p]+'</h3>'+['怪兽','魔陷'].map((t,k)=>'<div class="line">'+t+'　'+d.field.slice(k*5,k*5+5).map(c=>(c?(c.position&5?'':'盖·')+name(c.code)+(!k&&c.code&&(c.position&5)?' ★'+(c.level??db[c.code]?.level):''):'—')).join('　')+'</div>').join('')+'<div class="line">墓地　'+(d.grave.map(name).join(' / ')||'—')+'</div><small>额外 '+d.extra_size+'　'+d.extra.map(name).join(' / ')+'</small>'
  }).join(''))
-})
-const grave=graveUI({seat,card,choose,menu:ui.menu,hover:code=>info(code??focusCode()),get:()=>({game:game&&busy&&visibleBoard||game,db,busy:busy||connection.pending,multi,online:msg?.online.every(Boolean)}),clear:()=>{ui.hideMenu();window.clearDrive()}})
+}
+const grave=graveUI({seat,card,choose,menu:ui.menu,hover:code=>code?info(code):leaveCard(),get:()=>({game:game&&busy&&visibleBoard||game,db,busy:busy||connection.pending,multi,online:msg?.online.every(Boolean)}),clear:()=>{clearCardFocus();ui.hideMenu();window.clearDrive()}})
 import {musicControl} from './music.js'
 const timing=cockpit({seat,fieldAnchor,grave,choose,send:answer,name,show:info,card:preview,get:()=>({g:game,db,multi,valid:()=>validSum(game.prompt.multi,[...multi]),ready:!busy&&!connection.pending&&msg?.stage==='duel'&&msg.online.every(Boolean),rejected:connection.rejected})})
 const startMusic=musicControl($('music'))

@@ -9,7 +9,7 @@
 #app:has(#timing:not([hidden])) #msg{top:188px;font-size:17px}
 #app:has(#timing:not([hidden])) #actionNote{top:229px}
 #app:has(#controls.asking:not([hidden])) :is(#actionNote,#msg){display:none}
-#app #controls.asking #ops{position:absolute;bottom:202px;left:245px;right:145px;width:auto;min-height:0;max-height:344px;padding:12px 15px 14px;background:linear-gradient(110deg,#092537f7,#061323fa);border:1px solid #497286;border-top:3px solid #70eadf;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:11px 16px;z-index:4;box-shadow:0 12px 30px #01081777;overflow:hidden}
+#app #controls.asking #ops{position:absolute;bottom:202px;left:calc(var(--detail-right) - 24px);right:145px;width:auto;min-height:0;max-height:344px;padding:12px 15px 14px;background:linear-gradient(110deg,#092537f7,#061323fa);border:1px solid #497286;border-top:3px solid #70eadf;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:11px 16px;z-index:4;box-shadow:0 12px 30px #01081777;overflow:hidden}
 #ops .askTitle{grid-column:1/-1;color:#efffff;font-size:22px;font-weight:700;line-height:1.35}
 #ops .askTitle small{color:#7bf8ed}
 .options,.passZone{display:flex;gap:9px;align-items:stretch}
@@ -171,7 +171,7 @@
 
 /* World controls and direct card selection */
 .worldRail,.pickBar,.pilePick{position:absolute;color:#efffff;background:linear-gradient(118deg,#0c2638f7,#061222f5);border:1px solid #84ccdf66;border-top:3px solid var(--ice);border-radius:6px;box-shadow:0 9px 30px #01061366;z-index:4}
-.worldRail{left:32px;top:211px;width:229px;padding:9px 10px}
+.worldRail{left:32px;top:var(--tools-top);width:229px;padding:9px 10px}
 .worldHead,.worldEffect{display:flex;align-items:center;justify-content:space-between}
 .worldHead{font-weight:700;font-size:17px;padding:0 4px 4px}
 .worldHead b{color:var(--ice);font:700 16px Arial}
@@ -188,10 +188,6 @@
 .worldConfirm{padding:8px 2px 0;font-size:17px;line-height:1.45}
 .worldConfirm p{margin:0 0 8px}
 .worldConfirm button,.pickBar button{font-size:18px;padding:6px 15px;margin-right:6px}
-#app:has(.worldRail:not([hidden])) #large{top:411px;width:230px;max-height:354px;overflow:auto;pointer-events:auto}
-#app:has(.worldRail:not([hidden])) #large :is(canvas,img){width:113px;margin:auto}
-#app:has(.worldRail:not([hidden])) #large div{max-height:131px}
-#app:has(.worldRail:not([hidden])) #large strong{padding-top:2px}
 #app:has(#linkStage:is([data-mode=resolve],[data-mode=build],[data-mode=passage])) .worldRail{opacity:.22;z-index:0;pointer-events:none}
 #controls[data-pick] :is(#info,#ops),#app:has(#controls[data-pick]) :is(#msg,#actionNote){display:none}
 #controls[data-pick] #hand{padding-inline:214px}
@@ -200,7 +196,7 @@
 #controls[data-pick=hand] #hand .legal:is(:hover,:focus-visible,.marked){transform:translateY(-52px) scale(1.1);outline-color:#ffe891;z-index:3}
 .pickBar{top:167px;left:50%;transform:translateX(-50%);padding:10px 18px;display:flex;align-items:center;gap:16px;font-size:22px;white-space:nowrap;z-index:6}
 .pickBar span{color:var(--ice);font-size:18px}
-.pilePick{left:50%;transform:translateX(-50%);top:253px;width:max-content;max-width:1030px;padding:18px 20px}
+.pilePick{left:50%;transform:translateX(-50%);top:253px;width:max-content;max-width:980px;padding:18px 20px}
 .pickGrid{display:flex;gap:14px;overflow-x:auto;overflow-y:hidden;max-width:942px;padding:8px;scroll-padding-inline:8px;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
 .pickGrid::-webkit-scrollbar{display:none}
 .pickGrid .pickTile{scroll-snap-align:start}
@@ -265,7 +261,7 @@
 .zoneLabel{font-size:18px;font-weight:bold;color:var(--team);text-align:center}
 .vacant,.matCard{border:1px solid #d1eeff26;border-radius:5px;height:100%;position:relative}
 .laneGap{color:#a9c1d1aa;font-size:32px;text-align:center}
-.duelMat[data-columns="5"]:is([data-rows="1"],[data-rows="2"]){--art:155px;--cell:171px;--gap:9px}
+.duelMat[data-columns="5"]:is([data-rows="1"],[data-rows="2"]){left:calc(50% + 24px);--art:155px;--cell:171px;--gap:9px}
 .duelMat[data-rows="4"]{top:540px;padding-block:9px}
 .duelMat[data-rows="3"]{top:531px}
 .duelMat[data-rows="4"] .zoneRow+.zoneRow{margin-top:6px}
@@ -284,9 +280,6 @@
 .matText small,.matText em{position:absolute;bottom:25px;left:50%;transform:translateX(-50%);font:700 16px/1 "Microsoft YaHei";color:#fff;background:#061423;display:grid;place-items:center;width:var(--art);height:max(22px,calc(var(--art)*.21));white-space:nowrap;border-radius:2px}
 .matText .hiddenName{display:none}
 .matText em{color:#ffdf8c;border:1px solid #ffc7528c}
-#app:has(.fieldPick:not([hidden]):not(.leaving)) #large{max-height:425px}
-#app:has(.fieldPick:not([hidden]):not(.leaving)) #large :is(canvas,img){width:176px}
-#app:has(.fieldPick:not([hidden]):not(.leaving)) #large div{max-height:95px}
 #app:has(.fieldPick:not([hidden]):not(.leaving)) #speedbox{visibility:hidden}
 #app:has(#controls:is([data-pick=field],[data-pick=attack])) #linkStage{visibility:hidden}
 #app:has(#controls[data-pick=field]) #hand{opacity:.24;transform:translateY(156px)}
@@ -412,12 +405,12 @@
 .held.flying{z-index:21}
 .landing{width:58px;height:82px;background:#58fbe733;box-shadow:0 0 15px #56ffdf59;border:2px dashed #74ffee}
 #controls[data-pick=extra] :is(#hand,#ops),#app:has(.tuning) #controls :is(#ops,#hand),#app:has(.tuning) .worldRail,#app:has(#controls[data-pick=extra]) .worldRail{visibility:hidden}
-.extraShelf{position:absolute;z-index:9;bottom:14px;left:256px;right:50px;background:linear-gradient(115deg,#071525f5,#082133f2);padding:13px 22px 18px;border-radius:12px;border-top:2px solid #80e8e0;box-shadow:0 -8px 32px #0210208c;animation:extraIn .16s ease-out}
+.extraShelf{position:absolute;z-index:9;bottom:14px;left:calc(var(--detail-right) + 10px);right:50px;background:linear-gradient(115deg,#071525f5,#082133f2);padding:13px 22px 18px;border-radius:12px;border-top:2px solid #80e8e0;box-shadow:0 -8px 32px #0210208c;animation:extraIn .16s ease-out}
 @keyframes extraIn{from{transform:translateY(28px);opacity:.15}}
 .extraHead{display:flex;align-items:center;gap:24px;font-size:22px}
 .extraHead small,.tuning small{color:#b5d6e1;font-size:16px}
 .returnHand{margin-left:auto}
-.extraShelf:has(.layoutToggle){left:260px;right:62px;padding:13px 0 0}
+.extraShelf:has(.layoutToggle){right:62px;padding:13px 0 0}
 .extraShelf:has(.layoutToggle) .extraHead{padding:0 22px 6px}
 .extraShelf .pickView{padding-inline:42px}
 .extraShelf.compact .pickView{padding-inline:12px}
@@ -500,6 +493,16 @@
 #ops .triggerTile button>b{position:absolute;right:9px;top:50%;transform:translateY(-50%)}
 #effectAim span.triggerFocus{color:#111b24;background:#ffdb85;box-shadow:0 0 18px #ffdd7b}
 
+/* Reading uses the same left column as Speed World. Only the text scrolls. */
+#app #large:not([hidden]){display:flex;flex-direction:column;top:142px;left:20px;width:calc(var(--detail-right) - 20px);max-height:614px;overflow:hidden;pointer-events:auto;padding:9px;background:#061626f7;border-top:2px solid var(--ice)}
+#app #large :is(canvas,img){width:178px;height:auto;align-self:center;flex:none}
+#app #large div{max-height:none;overflow:hidden}
+#app #large .cardText{min-height:0;overflow-y:auto;flex:1;scrollbar-width:thin;scrollbar-color:#67cbca #102b3b;font-size:15px;line-height:1.5;padding-right:5px}
+#app #large strong{font-size:17px}
+#app #large small{font-size:14px}
+#app #controls:not(.asking,.respond) #ops{width:306px;padding:12px}
+#app #controls:not(.asking,.respond) #ops button{font-size:17px;overflow-wrap:anywhere}
+#app:has(#large:not([hidden])) .worldRail{visibility:hidden}
 #app:has(.zoneShelf:not([hidden])) :is(#controls,.worldRail){visibility:hidden}
 #app:has(.zoneShelf:not([hidden])) #context{z-index:10}
 #hand .zoneDock{position:relative;flex:0 0 76px;align-self:flex-end;margin:0 5px 9px}

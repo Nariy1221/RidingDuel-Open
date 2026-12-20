@@ -4,7 +4,6 @@
 #hand canvas{width:100%;height:auto}#ops b{font-size:19px}#controls{gap:14px}
 #auto{font-size:16px}#msg{top:144px}#tools{top:144px}#foe{top:202px;max-width:380px}
 #foe div{font-size:17px}#speedbox{bottom:244px}#info small{color:#92bdd4}
-#table{position:absolute;left:35px;top:146px;display:flex;gap:6px;font-size:17px}
 #panel{width:950px}#panel p{white-space:pre-line}#panel .line{padding:6px 0;border-top:1px solid #ffffff20}
 #panel h3{color:#ffbd87;margin:10px 0}#panel small{color:#a7c5d8}
 #controls[hidden],#slots{display:none}#ops button.on{border-color:#76ffff}
@@ -23,7 +22,6 @@
 #slots button.open{color:#82fff7;background:#0c4758;border:1px solid #56eaff}
 #slots button.open:hover{color:#042744;background:#87faff}
 #slots button:disabled{color:#87a5b8;border-color:#314960;background:#122239}
-#table button{padding:8px 10px}
 #interval{font:600 17px "Microsoft YaHei";color:#a2eaff;background:#06162be3;border-left:3px solid currentColor;padding:6px 10px;margin-bottom:4px}
 #interval[data-side="追赶"]{color:#ffbe88}
 #interval[data-side="并行"]{color:#fff2ab}

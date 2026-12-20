@@ -16,6 +16,7 @@ export function interaction({seat,names,card,lookup,clear,pick,fieldAnchor,inspe
   if(current===key)return
   current=key
   const desc=document.createElement('div')
+  desc.className='cardText'
   desc.textContent=d.desc||(d.type&1?'通常怪兽':'')
   const heading=document.createElement('strong')
   heading.textContent=d.name
@@ -24,6 +25,10 @@ export function interaction({seat,names,card,lookup,clear,pick,fieldAnchor,inspe
   const traits=document.createElement('small')
   traits.className='monsterTraits'
   traits.textContent=monsterTraits(d)
+  large.onwheel=e=>{
+   e.preventDefault();e.stopPropagation()
+   desc.scrollTop+=e.deltaY*(e.deltaMode===1?18:e.deltaMode===2?desc.clientHeight:1)
+  }
   large.replaceChildren(card(code),heading,traits,stats,desc)
   large.scrollTop=0
   if(state?.disabled){

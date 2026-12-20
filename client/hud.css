@@ -33,15 +33,16 @@ header .player.r{flex-direction:row}
 #phase{font:700 24px "Microsoft YaHei";margin:5px 0}
 #msg{top:107px;white-space:normal;width:max-content;max-width:665px;font:500 19px/1.4 "Microsoft YaHei";padding:6px 54px}
 #app:has(#race:not([hidden])) #msg{font:italic 900 30px "Microsoft YaHei"}
-#table,#tools{top:166px;gap:1px;background:#050e1bb5}
+#app{--tools-top:166px;--detail-right:300px}
+#tools{top:var(--tools-top);gap:1px;background:#050e1bb5}
 #app button:not(.card){border-radius:2px;border:0;background:#bddeff0e;color:#e1ecf3;transition:background .13s,color .13s}
 #app button:not(.card):is(:hover,:focus-visible):not(:disabled){background:#c2f8ff38;color:white}
 #app button:not(.card):is(.main,.open,.on):not(:disabled){background:var(--ice);color:#062528}
 #app button:not(.card):is(.main,.open,.on):hover:not(:disabled){background:#dafffa}
-#tools button,#table button{font-size:16px;padding:7px 14px}
+#tools button{font-size:16px;padding:7px 14px}
 #app #quick.on{background:none;color:var(--ice)}
 #info,#ops,#panel,#race,#slots:not([hidden]){background:var(--glass);border:1px solid var(--line);border-radius:4px;box-shadow:0 8px 22px #01071144}
-#interval{background:transparent;border:0;padding:0;color:#defaff}
+#interval{width:calc(var(--detail-right) - 36px);background:transparent;border:0;padding:0;color:#defaff}
 #speedbox{color:#c2dfef;text-shadow:0 2px 6px #05101b}
 #speed{font:italic 900 54px Arial}
 #app #auto{display:block;margin:0;padding:5px 11px;background:#051321cf;color:var(--ice)}
@@ -82,13 +83,14 @@ header .player.r{flex-direction:row}
 #app #context button:hover,#app #context button:focus-visible{background:var(--ice);color:#05222b}
 #app:has(#log:not([hidden])) #logTab{visibility:hidden}
 
-#app #tools[hidden],#app #table[hidden]{display:none}
+#app #tools[hidden]{display:none}
 #actionNote,#contact{position:absolute;left:50%;transform:translateX(-50%);pointer-events:none;text-align:center;z-index:3}
 #actionNote{top:160px;color:#fff;max-width:590px;background:linear-gradient(90deg,transparent,#0a1127ee 12% 88%,transparent);padding:8px 49px}
 #actionNote b{display:block;color:#ffbf89;font-size:21px;letter-spacing:.5px}
 #actionNote span{font-size:17px;line-height:1.45}
 #actionNote span:empty{display:none}
 #contact{bottom:256px;background:#170d17db;border-bottom:2px solid #ff925a;padding:6px 24px;color:#ffb482;font-weight:800;letter-spacing:3px}
+#interval b{float:right;font:inherit}
 #interval span{display:block;margin-top:3px;color:#b1fff5;font-size:16px;font-variant-numeric:tabular-nums}
 #contact{font-variant-numeric:tabular-nums;letter-spacing:1px}
 
@@ -150,6 +152,7 @@ header .player.r{flex-direction:row}
 #settings::backdrop{background:#020a16a8}
 #settings .settingsHead,#settings .pref,#settings .graphics,#settings .musicLevel:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:0;background:none;color:inherit;border-bottom:1px solid #95dffe22}
 #settings .settingsHead{font-size:22px;color:var(--ice);min-height:64px}
+#matchLinks span{margin-right:auto}
 #settings footer,#settings small{font-size:13px;color:#a5bacf}
 #settings footer{padding:16px 0}
 #app #settings button{font:inherit;padding:6px 14px;border-radius:5px}
