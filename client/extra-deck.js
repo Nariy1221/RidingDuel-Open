@@ -95,8 +95,9 @@ export function extraDeck({get,send,answer,refresh,drag,info,name,card}){
    if(job!==prompt||get().seq!==seq||get().online===false)return
    if(answer(a.request==null?{tune:index,plan}:{tune:index,plan,request:a.request})){job=null;open=false}
   }
-  const level=i=>me.field[i].level
-  const tuner=i=>!!(db[me.field[i].code]?.type&4096)
+  const material=i=>i<0?me.hand[-1-i]:me.field[i].code
+  const level=i=>i<0?db[material(i)].level:me.field[i].level
+  const tuner=i=>!!(db[material(i)]?.type&4096)
   const chosen=new Set()
   const forced=q.accel?.slot,locked=!!q.accel,canSwitch=locked&&new Set(q.rows.map(r=>r.code)).size>1
   const automatic=locked&&!canSwitch&&quick&&sets.length===1
@@ -107,13 +108,14 @@ export function extraDeck({get,send,answer,refresh,drag,info,name,card}){
   const prompt={kind:'SELECT_CARD',rows:[],title:name(code)}
   const match=s=>[...chosen].every(i=>s.includes(i))
   const plan=()=>sets.findIndex(s=>s.length===chosen.size&&match(s))
+  let eligible
   function update(){
-   const eligible=new Set(sets.filter(match).flat())
-   prompt.rows=[...eligible].map(slot=>({zone:4,slot,code:me.field[slot].code,enemy:false,label:chosen.has(slot)?'撤回':'选择'}))
+   eligible=new Set(sets.filter(match).flat())
+   prompt.rows=[...eligible].filter(i=>i>=0).map(slot=>({zone:4,slot,code:me.field[slot].code,enemy:false,label:chosen.has(slot)?'撤回':'选择'}))
    refresh()
   }
   function toggle(slot){
-   if(automatic||slot===forced||job!==prompt||!prompt.rows.some(r=>r.slot===slot))return
+   if(automatic||slot===forced||job!==prompt||!eligible.has(slot))return
    if(!chosen.delete(slot))chosen.add(slot)
    update()
   }
@@ -126,7 +128,7 @@ export function extraDeck({get,send,answer,refresh,drag,info,name,card}){
   function header(bar){
    bar.classList.add('tuning')
    const title=el('div','tuneTitle')
-   title.append(el('strong','',name(code)),el('small','',locked?automatic?'加速同调 · 唯一组合':'方程式同调士必选':plan()>=0?(sets.length===1?'唯一组合 · 可调整':'已选齐 · 可调整'):chosen.size?'点选其余素材':'点击场上素材'))
+   title.append(el('strong','',name(code)),el('small','',locked?automatic?'加速同调 · 唯一组合':'方程式同调士必选':plan()>=0?(sets.length===1?'唯一组合 · 可调整':'已选齐 · 可调整'):chosen.size?'点选其余素材':'点击素材'))
    const stars=el('div','starSum'),sum=[...chosen].reduce((v,i)=>v+level(i),0),target=db[code].level
    const strip=el('div','starStrip')
    for(const i of chosen)strip.append(el('i',tuner(i)?'adjust':'support','★'.repeat(level(i))))
@@ -139,6 +141,14 @@ export function extraDeck({get,send,answer,refresh,drag,info,name,card}){
    ok.disabled=plan()<0
    const face=card(code);face.classList.add('tuneFace')
    bar.append(face,title,stars)
+   for(const i of eligible)if(i<0){
+    const selected=chosen.has(i)
+    const pick=button(selected?'go':'',(selected?'✓ ':'')+'手牌 · '+name(material(i))+' ★'+level(i),()=>toggle(i))
+    pick.setAttribute('aria-pressed',String(selected))
+    pick.disabled=automatic
+    pick.onmouseenter=pick.onfocus=()=>info(material(i))
+    bar.append(pick)
+   }
    if(!automatic)bar.append(ok)
    if(!locked||canSwitch)bar.append(button('cancelTune',locked?'返回选怪':'取消',back))
   }

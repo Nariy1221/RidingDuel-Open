@@ -183,8 +183,12 @@ export function tuningOptions(d,p,index,request){
      for(const [i,r] of t.prompt.rows.entries()){
       if(r.label==='确认素材')choices.push({steps:[...steps,i],slots:[...slots]})
       if(!r.label.startsWith('选择 '))continue
-      if(r.enemy||r.zone!==4||r.slot>=5||slots.includes(r.slot))return false
-      choices.push({steps:[...steps,i],slots:[...slots,r.slot]})
+      // Field slots stay 0..4. Negative keys address the acting player's
+      // hand without colliding with field slots. Only accept engine choices.
+      const key=r.zone===2&&Number.isInteger(r.hand)&&r.hand>=0?-1-r.hand:
+       r.zone===4&&Number.isInteger(r.slot)&&r.slot>=0&&r.slot<5?r.slot:null
+      if(r.enemy||key===null||slots.includes(key))return false
+      choices.push({steps:[...steps,i],slots:[...slots,key]})
      }
      const first=choices.shift()
      if(!first)return false
