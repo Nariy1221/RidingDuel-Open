@@ -542,3 +542,7 @@
 #hand .handStrip .card:last-child::before{width:100%}
 #hand .handStrip .card:hover::before{bottom:-20px}
 #controls[data-pick=field] #hand .card::before{pointer-events:none}
+
+/* Preserve layout during locked draw beats without exposing the command panel. */
+#app #controls.handOnly :is(#info,#ops,.zoneDock,.handPage){visibility:hidden}
+#app #controls.handOnly .card{transform:none;outline:none;box-shadow:none}
