@@ -595,6 +595,25 @@ for(const world of [1,2]){
   assert.ok(used&&log.some(e=>e[0]==='CHAIN_DISABLED'))
   assert.equal(b.lp,1300)
  })
+ for(const id of [20228463,66690411,81434470])for(const first of [0,1])
+ test(world,'持续公开手牌 · '+id+' 座位 '+first,{
+  first,field:[[0,4,id],[0,8,94192409,8],[0,8,82732705,8,1]],hand:[5318639,...repeat(axe,5)]
+ },({play,d})=>{
+  const check=active=>{
+   for(const p of [first,first^1]){
+    const own=d.view(p).sides[p],other=d.view(p^1).sides[p]
+    assert.deepEqual(other.hand,[])
+    assert.deepEqual(other.publicHand??[],active&&(p!==first||id===20228463)?own.hand:[])
+   }
+  }
+  check(true)
+  play(cast(82732705))
+  check(false)
+  play(cast(5318639),(k,r)=>k==='SELECT_CARD'?r.findIndex(x=>x.code===82732705):undefined)
+  check(true)
+  play(cast(94192409))
+  check(false)
+ })
  test(world,'三连锁 · 第二张神之宣告无效第一张，火星仍结算',{n:6,hand:[sparks,...repeat(axe,5)],field:[[0,8,41420027,8],[1,8,41420027,8]]},({play,log,d})=>{
   let next=1
   const [a,b]=play(cast(sparks),(k,r)=>{

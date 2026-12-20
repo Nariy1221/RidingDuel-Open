@@ -560,7 +560,9 @@ export class Duel{
     }
     delete c.status
    })
-   return {lp:Math.max(0,lp|0),hand_size,deck_size,extra_size,field,sp:this.sp[controller],hand:own?q(2).map(c=>c.code):[],extra:own?q(64).map(c=>c.code):[],grave:q(16).map(c=>c.code),banished:q(32).map(c=>own||(c.position&5)?c.code:0)}
+   // Send only face-up cards, without revealing the slots of any hidden cards.
+   const hand=q(2),publicHand=hand.filter(c=>c?.position&5).map(c=>c.code)
+   return {lp:Math.max(0,lp|0),...(publicHand.length?{publicHand}:{}),hand_size,deck_size,extra_size,field,sp:this.sp[controller],hand:own?hand.map(c=>c.code):[],extra:own?q(64).map(c=>c.code):[],grave:q(16).map(c=>c.code),banished:q(32).map(c=>own||(c.position&5)?c.code:0)}
   })
   let prompt
   if(actor===seat){const {rows,...other}=this.prompt;prompt={...other,rows:rows.map(({data,...r})=>{if(r.enemy&&r.zone===32&&!sides[1-seat].banished[r.slot])return {...r,code:0,effect:undefined,label:'对方除外卡片'};if(r.enemy&&[4,8].includes(r.zone)&&sides[1-seat].field[r.slot+(r.zone===8?5:0)]?.code===0)return {...r,code:0,effect:undefined,label:(r.label.startsWith('攻击 ')?'攻击 ':'')+'对方'+(r.zone===8?'后场 ':'怪兽区 ')+(r.slot+1)+' · 盖卡'+(r.label.endsWith('原目标')?' · 原目标':'')};return r})}}

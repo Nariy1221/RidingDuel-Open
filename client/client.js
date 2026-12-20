@@ -589,7 +589,15 @@ strip.onwheel=e=>{
  strip.scrollLeft+=(e.deltaY||e.deltaX)*(e.deltaMode===1?36:1)
 }
 const handFaces=[]
+function refreshPublicHands(){
+ for(const row of $('panel')?.querySelectorAll?.('[data-public-hand]')??[]){
+  const cards=game?.sides[Number(row.dataset.publicHand)]?.publicHand??[]
+  row.hidden=!cards.length
+  row.textContent=cards.length?'公开手牌　'+cards.map(name).join(' / '):''
+ }
+}
 function render(){
+ refreshPublicHands()
  drag.cancel();extra.reset()
  picks.reset(!busy&&!fold&&!connection.pending&&msg?.stage==='duel'&&msg.online.every(Boolean)?extra.prompt||game?.prompt:null)
  ui.hideMenu();grave.refresh()
@@ -799,8 +807,9 @@ $('viewBoard').onclick=()=>{
  settings.close()
  panel('场况 · 第 '+game.turn+' 回合',[seat,other].map(p=>{
   const d=game.sides[p]
-  return '<h3>'+names[p]+'</h3>'+['怪兽','魔陷'].map((t,k)=>'<div class="line">'+t+'　'+d.field.slice(k*5,k*5+5).map(c=>(c?(c.position&5?'':'盖·')+name(c.code)+(!k&&c.code&&(c.position&5)?' ★'+(c.level??db[c.code]?.level):''):'—')).join('　')+'</div>').join('')+'<div class="line">墓地　'+(d.grave.map(name).join(' / ')||'—')+'</div><small>额外 '+d.extra_size+'　'+d.extra.map(name).join(' / ')+'</small>'
+  return '<h3>'+names[p]+'</h3><div class="line" data-public-hand="'+p+'"></div>'+['怪兽','魔陷'].map((t,k)=>'<div class="line">'+t+'　'+d.field.slice(k*5,k*5+5).map(c=>(c?(c.position&5?'':'盖·')+name(c.code)+(!k&&c.code&&(c.position&5)?' ★'+(c.level??db[c.code]?.level):''):'—')).join('　')+'</div>').join('')+'<div class="line">墓地　'+(d.grave.map(name).join(' / ')||'—')+'</div><small>额外 '+d.extra_size+'　'+d.extra.map(name).join(' / ')+'</small>'
  }).join(''))
+ refreshPublicHands()
 }
 const grave=graveUI({seat,card,choose,menu:ui.menu,hover:code=>code?info(code):leaveCard(),get:()=>({game:game&&busy&&visibleBoard||game,db,busy:busy||connection.pending,multi,online:msg?.online.every(Boolean)}),clear:()=>{clearCardFocus();ui.hideMenu();window.clearDrive()}})
 import {musicControl} from './music.js'

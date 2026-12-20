@@ -41,7 +41,7 @@ export function display(el,who,d){
  el.lp=lp
  const [name,side]=who.split(' · ')
  find('.identity').innerHTML=name+'<small>'+side+'</small>'
- find('.stock').textContent='手牌 '+(d?.hand_size??0)+'  卡组 '+(d?.deck_size??40)+'  墓地 '+(d?.grave.length??0)
+ find('.stock').textContent=(d?.publicHand?.length?'公开手牌 ':'手牌 ')+(d?.hand_size??0)+'  卡组 '+(d?.deck_size??40)+'  墓地 '+(d?.grave.length??0)
  find('.charge').innerHTML='SPC <b>'+el.spShown+'</b>'+'<span style="--sp:'+el.spShown/12*100+'%"></span>'
  if(old===lp)return
  cancelAnimationFrame(el.roll)
