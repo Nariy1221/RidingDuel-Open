@@ -174,3 +174,19 @@ console.log('PASS entrance before mandatory effect and subsequent chain link')
  assert.deepEqual(cues,[['attack',320]])
 }
 console.log('PASS monster silence, chain denial, SPC payments, lethal call and one victory line')
+{
+ const calls=[],scene={departures:new Map()}
+ const field=cards=>({sides:[{field:cards,hand:[]},{field:[]}],events:[]})
+ const presenter=createPresentation({
+  seat:0,names:[],current:()=>true,wait:async()=>{},
+  assets:{codes:[42,43],name:String,ensureModel:noop},sound:{voice:(key,optional)=>{if(key)calls.push([key,optional])}},
+  view:{commit:noop,lock:noop,announce:noop,say:noop,failed:e=>{throw e}}
+ })
+ const monster=code=>({code,position:1,level:1})
+ const facedown={position:8}
+ const next=field([monster(42),monster(43),null,null,null,facedown,facedown])
+ next.lines={field:[{0:'first',1:'second',5:'YOU33',6:'YOU33'},{}],events:[]}
+ await presenter.present(scene,field([]),next,1)
+ assert.deepEqual(calls,[['first',false],['YOU33',false]])
+}
+console.log('PASS simultaneous summons and sets each use one protected call')

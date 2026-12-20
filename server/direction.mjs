@@ -22,7 +22,9 @@ export function director(random=Math.random,sounds=[]){
  }
  function summon(p,c,special,extra){
   // Even the owner must not announce the name of a set monster.
-  if(!(c.position&5))return random()<.25?pick(p,'normal',[16,17]):undefined
+  if(!(c.position&5))return tag(p,33)
+  // This take names Junk Synchron in 1.55 s, before its next action.
+  if(!p&&c.code===63977008&&available.has('YOU27'))return 'YOU27'
   const line=custom(p,c.code,'Summon')
   if(line)return line
   const named=[{44508094:24,60800381:25,63977008:27,9365703:28,36472900:26},
@@ -35,12 +37,13 @@ export function director(random=Math.random,sounds=[]){
  function monsterLine(p,e){
   const zone=e.origin??e.zone,loc=({2:'Hand',4:'Field',16:'Grave',32:'Banished'})[zone]
   const key=kind=>custom(p,e.code,'Effect'+kind)
+  if(!p&&zone===4&&e.code===63977008&&available.has('YOUfx3'))return 'YOUfx3'
   if(e.onSummon)return key('OnSummon')
   // Stardust Trail's material trigger has no description; its hand/GY effect is slot 0.
   const material=zone===16&&(
    ([11069680,53855409].includes(e.code)&&e.slot===1)||
    (e.code===63184227&&e.slot===null))
-  return (material&&key('Material'))||
+  return (material&&(key('MaterialShort')||key('Material')))||
    (loc&&e.slot!=null&&key(loc+e.slot+'For'))||
    (e.slot!=null&&key('Slot'+e.slot+'For'))||
    (loc&&key(loc))||key('')
@@ -116,7 +119,7 @@ export function director(random=Math.random,sounds=[]){
    for(const e of arrival){
     const c=g.sides[p].field[e.i]
     if(!c)continue
-    if(e.i>=5){if(!(c.position&5)&&random()<.25)field[p][e.i]=tag(p,33);continue}
+    if(e.i>=5){if(!(c.position&5))field[p][e.i]=tag(p,33);continue}
     if(p===1&&e.extra&&e.i<5&&(c.position&5)&&![70902743,97489701].includes(c.code)&&!tuning&&available.has('YOU58')&&!events.some(Boolean))events[g.events.indexOf(e)]='YOU58'
     field[p][e.i]=summon(p,c,e.special,e.extra)
    }

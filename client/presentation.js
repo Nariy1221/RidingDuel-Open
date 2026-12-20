@@ -36,6 +36,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
   if(!valid())return
   let step=clock(now,wait)
   const afterEntrance=[]
+  let deferChain=false
   const knockout=view.skid&&(g.winner===0||g.winner===1)&&g.events.some(e=>
    e.kind==='damage'&&e.n>0&&e.p!==g.winner&&g.sides[e.p].lp===0)
   for(const [j,e] of g.events.entries()){
@@ -56,7 +57,8 @@ export function createPresentation({seat,names,assets,view,sound,current,
     if(!valid())return
    }
    // Keep simultaneous chain links behind the mandatory summon trigger.
-   if(e.kind==='chain'&&(e.onSummon||afterEntrance.length)){
+   if(e.kind==='chain'&&(e.onSummon||deferChain)){
+    deferChain=true
     if(cue)afterEntrance.push(cue)
     if(e.onSummon)continue
    }else if(e.kind!=='draw'&&!(view.skid&&e.kind==='damage')&&!s.fall){
@@ -71,7 +73,8 @@ export function createPresentation({seat,names,assets,view,sound,current,
      if(ms>lead)await wait(Math.min(5000,ms-lead))
      if(!valid())return
      step=clock(now,wait)
-    }else voice(cue,reaction?'reaction':routine?'routine':false)
+    }else if(e.kind==='chain')voice(cue,'effect',undefined,valid)
+    else voice(cue,reaction?'reaction':routine?'routine':false)
    }
    if(e.kind==='phase'){
     const battle=e.phase===8
@@ -161,7 +164,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
   }
   if(materials){old=materials;materials=null}
   s.cast=null;s.flip=null
-  const sets=[],rings=new Map()
+  const sets=[],rings=new Map(),setOwners=new Set(),entrances=new Set()
   s.onRing=(p,i)=>{const key=rings.get(p*10+i);if(key&&valid())fx(key)}
   s.onBreak=()=>{if(valid())fx('shatter')}
   if(old)for(let p=0;p<2;p++){
@@ -177,6 +180,12 @@ export function createPresentation({seat,names,assets,view,sound,current,
      const arrival=i<5&&g.events.findLast(e=>e.kind==='arrival'&&e.p===(p^seat)&&e.i===i)
      const sync=!!arrival?.extra&&assets.synchro?.(c.code)!==false
      let cue=lines?.field?.[p^seat]?.[i]
+     // One call per simultaneous group. Never queue a row of stale card names.
+     const group=c.position&5?entrances:setOwners
+     if(cue&&!sync){
+      if(group.has(p))cue=undefined
+      else group.add(p)
+     }
      const generic=/^(YOU|JAK)19$/.test(cue)
      const repeat=generic&&now()-(genericAt.get(cue)??-Infinity)<4500
      if(generic)genericAt.set(cue,now())
@@ -184,7 +193,8 @@ export function createPresentation({seat,names,assets,view,sound,current,
      if(sync&&cue){
       sound.prepare(cue)
       later(()=>{if(valid())voice(cue)},1490)
-     }else voice(cue,i>=5||/^(YOU|JAK)1[6-9]$/.test(cue)?'routine':false)
+     }else if(!(c.position&5))voice(cue,false,undefined,valid)
+     else voice(cue,/^(YOU|JAK)1[6-9]$/.test(cue)?'routine':false)
      if(i<5&&(c.position&5)){
       if(sync){
        const prior=old.sides[p^seat].field
@@ -229,7 +239,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
   const triggered=g.events.find(e=>e.onSummon)
   if(triggered){
    view.trigger(triggered.code,old,g)
-   for(const cue of afterEntrance)voice(cue)
+   for(const cue of afterEntrance)voice(cue,'explain',undefined,valid)
   }
   s.cast=null;s.action=-1;s.drawTime=-1;view.lock(false)
  }

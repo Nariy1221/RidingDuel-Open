@@ -45,6 +45,10 @@ console.log('PASS character voice priority, hidden cards, both ace fallbacks')
  assert.equal(effect(63184227,16,null),keys[7])
  for(const slot of [0,1])assert.equal(effect(77075360,4,slot),keys[8+slot])
  assert.equal(effect(60800381,4,0,true),keys[10])
+ const short='YOUEffectMaterialShort11069680'
+ const compact=director(()=>0,[...keys,short])
+ const material={kind:'chain',monster:true,p:0,i:2,zone:16,origin:16,slot:1,code:11069680}
+ assert.equal(compact.plan({sides:[{field:[]},{field:[]}],events:[material]}).events[0],short)
 }
 console.log('PASS activation, face-up, grave, material, slot and actor isolation')
 
@@ -59,10 +63,11 @@ console.log('PASS activation, face-up, grave, material, slot and actor isolation
  assert.ok(!plan(900,2000,broken).events.length)
  assert.ok(plan(6200,950,damage(100)).events[0])
  const set={sides:[{field:[null,null,null,null,null,{position:8}]},{field:[]}],events:[{kind:'arrival',p:0,i:5}]}
- assert.equal(dir.plan(set).field[0][5],undefined)
- assert.equal(dir.summon(0,{position:8,code:60800381},false,false),undefined)
- assert.equal(director(()=>.1).summon(0,{position:8,code:60800381},false,false),'YOU16')
+ assert.equal(dir.plan(set).field[0][5],'YOU33')
+ assert.equal(dir.summon(0,{position:8,code:60800381},false,false),'YOU33')
+ assert.equal(director(()=>.1).summon(0,{position:8,code:60800381},false,false),'YOU33')
  assert.equal(director(()=>.1).plan(set).field[0][5],'YOU33')
+ assert.equal(dir.plan({sides:set.sides.slice().reverse(),events:[{kind:'arrival',p:1,i:5}]}).field[1][5],'JAK33')
  const pass=(gap,now)=>dir.pass([{meters:gap},{meters:0}],now,true)
  pass(10,0);pass(-10,100)
  assert.ok(pass(-10,1200))
@@ -70,3 +75,11 @@ console.log('PASS activation, face-up, grave, material, slot and actor isolation
  pass(-10,61000);assert.ok(pass(-10,62500))
 }
 console.log('PASS quiet minor hits, merged reactions, set frequency and pass cooldown')
+{
+ const dir=director(()=>.99,['YOUSummon63977008','YOU27','YOUEffect63977008','YOUfx3'])
+ const summon={position:1,code:63977008}
+ for(const special of [true,false])assert.equal(dir.summon(0,summon,special,false),'YOU27')
+ const events=[{kind:'chain',p:0,i:0,zone:4,code:63977008,monster:true}]
+ assert.equal(dir.plan({sides:[{field:[summon]},{field:[]}],events}).events[0],'YOUfx3')
+ assert.equal(director(()=>0,['YOUSummon63977008']).summon(0,summon,false,false),'YOUSummon63977008')
+}

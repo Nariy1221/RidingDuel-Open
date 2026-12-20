@@ -172,6 +172,7 @@ export function playDraw(ctx,key,lead,valid){
 export function silence(){
  loadingBump=false
  if(bump){bump.stop();bump=null}
+ mix.dialogue(false)
  generation++;pending=0;lastEnd=-Infinity
  interruptible?.cancel()
  interruptible=null
@@ -181,42 +182,64 @@ export function silence(){
 }
 export function callout(ctx,key,optional=false,onStart,volume=1,valid,start){
  if(!ctx||!key)return
- const priority=optional===true?0:optional==='reaction'?1:optional==='routine'?2:3
+ // An effect describes the current action. Keep at most one, even when
+ // it is still decoding or waiting for a protected summon to finish.
+ const effect=optional==='effect'||optional==='explain'
+ const priority=optional===true?0:optional==='reaction'?1:optional==='routine'?2:effect?3:4
  if(priority===0&&ctx.currentTime-lastEnd<8)return
- if(interruptible&&priority>interruptible.priority){
-  interruptible.cancel()
+ const previous=interruptible
+ if(previous&&(priority>previous.priority||previous.effect&&priority>=2)){
+  // Within the final syllable, yielding naturally sounds better than a cut.
+  if(!previous.effect||!previous.source||previous.end-ctx.currentTime>.45)previous.cancel()
   interruptible=null
- }else if(optional&&pending)return
+ }else if(optional&&!effect&&pending)return
  const version=generation,requested=ctx.currentTime
  pending++
  const clip=preload(ctx,key).catch(()=>{buffers.delete(key);return null})
  // A slow optional download must not hold up a chant or a named card.
  let ticket
  const ready=optional?Promise.race([clip,new Promise(resolve=>{
-  ticket=interruptible={priority,cancel(){
+  ticket=interruptible={priority,effect,cancel(){
+   if(ticket.cancelled)return
    ticket.cancelled=true
-   ticket.source?.stop()
+   if(ticket.timer){clearTimeout(ticket.timer);ticket.release()}
+   if(ticket.source){
+    const t=ctx.currentTime
+    if(effect&&ticket.level.linearRampToValueAtTime){
+     ticket.level.setValueAtTime(ticket.level.value,t)
+     ticket.level.linearRampToValueAtTime(0,t+.075)
+     ticket.source.stop(t+.075)
+    }else ticket.source.stop()
+   }
    resolve(null)
   }}
  })]):clip
+ // Give immediate follow-up choices a chance to supersede an automatic
+ // explanation without playing the beginning of a word.
+ const grace=optional==='explain'?new Promise(resolve=>{
+  ticket.timer=setTimeout(resolve,340)
+  ticket.release=resolve
+ }):null
  queue=queue.then(async()=>{
+  if(grace)await grace
   const buffer=await ready
   if(!buffer||ticket?.cancelled||version!==generation||valid&&!valid())return
   if(optional&&ctx.currentTime-requested>.6)return
   const late=start==null?0:Math.max(0,ctx.currentTime-start)
   if(late>=buffer.duration||late>.12)return
   const source=current=ctx.createBufferSource()
-  if(ticket)ticket.source=source
+  if(ticket){ticket.source=source;ticket.end=ctx.currentTime+buffer.duration-late}
   source.buffer=buffer
   const gain=ctx.createGain();gain.gain.value=.76*volume
+  if(ticket)ticket.level=gain.gain
   source.connect(gain);gain.connect(mix.output(ctx))
   await new Promise(done=>{
    source.onended=()=>{
-    if(current===source){current=null;lastEnd=ctx.currentTime}
+    if(current===source){current=null;mix.dialogue(false);lastEnd=ctx.currentTime}
     source.disconnect();gain.disconnect();done()
    }
    source.start(Math.max(ctx.currentTime,start??0),late)
-   mix.duck((Math.max(0,(start??0)-ctx.currentTime)+buffer.duration-late)*1000)
+   mix.dialogue(true)
    onStart?.(buffer.duration*1000)
   })
  }).catch(()=>{buffers.delete(key)}).finally(()=>{

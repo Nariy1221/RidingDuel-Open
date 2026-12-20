@@ -5,7 +5,7 @@ const clips={
  draw:[2155,.09,.245,.96],change:[9013,.079,.28,1.24],summon:[9020,.084,.52],followup:[9020,.056,.4,1.24],
  attack:[9016,.108,.46],block:[2261,.084,.54,.84],damage:[2165,.108,.51,.91],finish:[9010,.063,.31,.82]
 }
-let ctx,speech,drive,eventBus,master,enabled=true,until=0,dip=0,layers={},prev={},wall=false,ducked=false
+let ctx,speech,drive,eventBus,master,enabled=true,speaking=false,until=0,dip=0,layers={},prev={},wall=false,ducked=false
 const bank={},cool={},shots=new Set(),timers=new Set()
 const clamp=x=>Math.max(0,Math.min(1,x))
 const follow=(param,value,time=.065)=>param.setTargetAtTime(value,ctx.currentTime,time)
@@ -31,6 +31,8 @@ export function reset(){
  prev={};wall=false;until=dip=0;music(false)
  for(const k in cool)delete cool[k]
 }
+// Dialogue may end early. Only collision voices use a fixed timer.
+export function dialogue(on){speaking=on}
 export function duck(ms){if(ctx)until=Math.max(until,ctx.currentTime+ms/1000)}
 export function cue(name,delay=0,valid=()=>true,pan=0){
  if(!name||!enabled||!ctx||document.hidden)return false
@@ -46,7 +48,7 @@ export function cue(name,delay=0,valid=()=>true,pan=0){
  if(samples[name]){
   if(t<(cool[name]||0))return true
   cool[name]=t+.045
-  if(name.startsWith('sp')&&t<until){const [key,gain,length]=samples[name];return sample(key,gain*1.42,length)}
+  if(name.startsWith('sp')&&(speaking||t<until)){const [key,gain,length]=samples[name];return sample(key,gain*1.42,length)}
   return sample(...samples[name])
  }
  const spec=clips[name]
@@ -117,7 +119,7 @@ function set(name,v,rate,pan=0){
 export function ride(on,r,w,brake,duel=false,manual=false,fall=null){
  if(!ctx)return
  if(on!==enabled)mute(!on)
- const t=ctx.currentTime,live=enabled&&!document.hidden,dialog=t<until
+ const t=ctx.currentTime,live=enabled&&!document.hidden,dialog=speaking||t<until
  music(live&&(dialog||!!fall&&fall.age<10.6))
  if(fall){follow(drive.gain,0,.016);prev={};return}
  if(!live||!r){follow(drive.gain,0,live&&duel?.32:.04);prev={};wall=false;return}
