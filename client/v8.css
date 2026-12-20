@@ -452,7 +452,7 @@
 .soloPreview .extraRow{padding:5px;flex-shrink:0}
 #app .extraHead .go:not(:disabled){background:#83f1db;color:#07252b}
 .extraHead .pendingFlood{display:block;color:#ffc585;font-size:17px;grid-column:1/-1}
-#app:has(#controls[data-pick]) #linkStage[data-mode=pending]{visibility:visible}
+
 #linkStage[data-mode=pending] .face{filter:brightness(1);pointer-events:none;transition:transform .42s var(--ease),opacity .32s}
 #linkStage[data-mode=pending] .face b{transform:translateX(-50%) scale(1.55)}
 #linkStage[data-mode=pending] strong{opacity:1;left:1220px;top:328px;width:280px;font-size:20px;color:#ffd8a6;background:#160e0bdd;border-radius:5px;padding:6px 0}
@@ -467,7 +467,12 @@
 .pickTile .pickArt{position:relative}
 .pickTile .missBadge{position:absolute;top:7px;left:7px;right:7px;padding:6px;background:#2a1c0ff2;color:#ffda8b;font-size:17px;text-align:center;pointer-events:none}
 
-#app:has(#controls[data-pick=pile]) #linkStage[data-mode=dock]{translate:-390px -95px}
+/* Keep mounted faces and their transforms for the continuation. */
+#linkStage{transition:opacity .16s ease-out}
+#app:has(#controls.chainChoice,#controls[data-pick]) #linkStage[data-mode]{
+ opacity:0;visibility:hidden;transition:none
+}
+#app:has(#controls.chainChoice,#controls[data-pick]) #linkStage .face{pointer-events:none}
 .pickTile .pickArt .missBadge{top:128px;box-shadow:0 1px 6px #0009}
 
 .pickTile .missDetail{display:none;position:fixed;pointer-events:none;left:50%;transform:translateX(-50%);top:calc(100% + 3px);width:max-content;max-width:490px;padding:10px 14px;color:#ffda8b;background:#191e26fa;border:1px solid #ac823e;font-size:17px;line-height:1.5;z-index:6}

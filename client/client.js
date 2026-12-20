@@ -609,6 +609,10 @@ function render(){
  syncPreferences()
  const {stage,online,ready,world,reset}=msg
  const waitRoom=stage==='wait',q=game?.prompt
+ // Keep the chain inspectable during responses. A resolving choice owns the screen
+ // until presentation resumes, including the round trip after confirmation.
+ $('controls').classList.toggle('chainChoice',!!(!busy&&q&&game.links?.length&&
+  (q.kind!=='SELECT_CHAIN'||q.forced||q.trigger||game.links.some(l=>l.done))))
  $('app').dataset.phase=s.phase
  $('matchLinks').hidden=!solo&&!game
  $('viewBoard').hidden=!game

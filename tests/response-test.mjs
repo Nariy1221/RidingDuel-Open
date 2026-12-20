@@ -34,6 +34,24 @@ for(const mode of ['closed','peer','local','throw','solo']){
   btn:(id,label,click)=>{ctx[label]=click;return element()},kits:{lock:noop}
  }
  vm.runInNewContext(code+'connect();render()',ctx)
+ if(mode==='solo'){
+  let covered
+  nodes.controls.classList.toggle=(key,on)=>{if(key==='chainChoice')covered=on}
+  const g=ctx.game
+  g.links=[{link:1},{link:2},{link:3,done:true}]
+  for(const kind of ['SELECT_CARD','SELECT_POSITION','SELECT_OPTION','SELECT_CHAIN']){
+   g.prompt={...prompt,kind}
+   ctx.render()
+   assert.equal(covered,true,kind)
+  }
+  g.links.pop()
+  ctx.render()
+  assert.equal(covered,false,'keep ordinary responses inspectable')
+  g.prompt=prompt
+  ctx.busy=true;ctx.render()
+  assert.equal(covered,false,'resume presentation')
+  ctx.busy=false;g.links=[];ctx.render()
+ }
  const first=ctx.ws
  if(mode==='closed')first.readyState=3
  ctx.B()
