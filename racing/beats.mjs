@@ -1,3 +1,4 @@
+import {styles,ranged} from '../effects/profiles.js'
 export function paymentPlan(e,game,prior){
  if(e.kind!=='chain'||e.code!==511600374||e.zone!==8||e.i!==10)return null
  const from=prior?.sides[e.p].sp,to=game.sides[e.p].sp,count=from-to
@@ -22,22 +23,21 @@ export function drawVisible(seat,frame,release=false){
 export const impactMs=dragon=>dragon?1480:810
 export const hitRecovery=1450
 export const strikeRecovery=900
-const fighters=new Set([44508094,24696097,97489701,52687916,70902743,73580471,50321796,25862681,70780151,74860293,60800381,7391448,14898066,9365703,11069680,63977008,97021916,36472900])
-const casters=new Set([44508094,97489701,52687916,70902743,73580471,50321796,25862681,70780151,97021916])
+const caster=code=>ranged.has(styles[code])&&styles[code]!==162
 export function soloMs(code){
  if(code===24696097)return 1260
- if(code===74860293)return 2052
- if(code===11069680)return 2100
- return casters.has(code)?1850:fighters.has(code)?2100:impactMs(false)
+ if(styles[code]===162)return 2052
+ if(styles[code]===189)return 2100
+ return caster(code)?1850:styles[code]!=null?2100:impactMs(false)
 }
 export function clashMs(code,other,guard){
- if(!fighters.has(code)||!fighters.has(other)||code===24696097)return null
- if(code!==74860293){
-  if(guard||other!==74860293)return 2100
+ if(styles[code]==null||styles[other]==null||code===24696097)return null
+ if(styles[code]!==162){
+  if(guard||styles[other]!==162)return 2100
   other=code
  }
  // Settle damage on the fourth wave. The first punch lands at 2.1 s.
- const span=guard?1840:other===24696097?2860:casters.has(other)?2050:other===74860293?1840:1860
+ const span=guard?1840:other===24696097?2860:caster(other)?2050:styles[other]===162?1840:1860
  return 2100+Math.round(span*(.848-.274))
 }
 
@@ -55,9 +55,9 @@ export function beats(game,prior,cues=[],chainMs={}){
      if(clash)return clash
     }
     if(e.kind==='strike'&&e.j<0)return soloMs(card?.code)
-    if(e.kind==='strike'&&card?.code===74860293)return 2052
+    if(e.kind==='strike'&&styles[card?.code]===162)return 2052
     if(e.kind==='strike'&&card?.code===24696097)return 1260
-    return impactMs([44508094,70902743].includes(card?.code))
+    return impactMs([0,5].includes(styles[card?.code]))
    }
    case 'draw':return 1700
    case 'phase':return e.phase===8?1000:1160

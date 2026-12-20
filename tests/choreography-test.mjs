@@ -286,3 +286,52 @@ console.log('PASS dense escort slots, headroom and district sky clearing')
  }
  mesh.dispose()
 }
+
+// A pack may add a public monster without changing the engine or card tables.
+{
+ const {installProfiles,validateProfile,styles,profile,materialFor,accent,ranged}=await import('../effects/profiles.js')
+ const {readProfiles,actorFiles}=await import('../server/actor-files.mjs')
+ const {soloMs,clashMs}=await import('../racing/beats.mjs')
+ const {mkdtempSync,mkdirSync,writeFileSync,rmSync}=await import('node:fs')
+ const {tmpdir}=await import('node:os')
+ const {join}=await import('node:path')
+ const dir=mkdtempSync(join(tmpdir(),'actor-config-')),code=99990321
+ const file=join(dir,'local','assets','actor-profiles.json')
+ const pack={attack:'bolt',span:1.6,lift:.8,entry:'auto',contact:.42,origin:[0,.7,.2],range:7,color:'#00ccff',material:'petals'}
+ const warnings=[]
+ try{
+  mkdirSync(join(dir,'local','assets'),{recursive:true})
+  writeFileSync(join(dir,'local','assets','actor'+code+'.json.gz'),'fixture')
+  const ids=new Set(actorFiles(dir).keys())
+  const load=()=>readProfiles(dir,ids,m=>warnings.push(m))
+  assert.deepEqual(load(),{})
+  writeFileSync(file,JSON.stringify({version:1,cards:{[code]:pack,1:{attack:'glide'}}}))
+  const valid=load()
+  assert.deepEqual(valid,{[code]:pack})
+  assert.equal(warnings.length,1)
+  installProfiles(ids,valid)
+  assert.equal(styles[code],8)
+  assert(ranged.has(styles[code]))
+  assert.equal(materialFor(code),14)
+  assert.equal(accent(code),0x00ccff)
+  assert.equal(soloMs(code),1850)
+  assert.equal(clashMs(code,44508094,true),2100)
+  for(const bad of [{attack:'constructor'},{attack:'meteor'},{attack:null},{lift:Infinity},{span:-1},{shader:'x'},{origin:[1,2]},{attack:'jab',range:10},{contact:0},{entry:'script'},{tint:'red'}]){
+   assert.equal(validateProfile(bad,code),false)
+  }
+  writeFileSync(file,'{')
+  assert.deepEqual(load(),{})
+  installProfiles(ids,{[code]:{attack:'rush',reach:[0,.1,.4]}})
+  assert(!ranged.has(styles[code]))
+  assert.equal(soloMs(code),2100)
+  installProfiles(ids)
+  assert.equal(styles[code],3)
+  assert.equal(profile(code),undefined)
+ }finally{
+  installProfiles([])
+  rmSync(dir,{recursive:true,force:true})
+ }
+ assert.equal(styles[code],undefined)
+ assert.equal(styles[25862681],139)
+ console.log('PASS pack profile validation, fallback, attack timing and reload')
+}

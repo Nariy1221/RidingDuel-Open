@@ -1,9 +1,7 @@
 import * as T from 'three'
 
-export const fieldActors={
- 10875327:{size:184,lift:4,x:-57,z:172},
- 93483212:{size:131,lift:0,x:-48,z:165}
-}
+import {fieldActors} from './profiles.js'
+export {fieldActors}
 export function placeField(o,player,travel,side=0){
  const cfg=fieldActors[o.actor.code]
  o.currentSpan=cfg.size

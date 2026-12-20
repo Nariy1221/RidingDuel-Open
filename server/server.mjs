@@ -1,4 +1,5 @@
-import {actorFiles} from './actor-files.mjs'
+import {installProfiles} from '../effects/profiles.js'
+import {actorFiles,readProfiles} from './actor-files.mjs'
 import {serialize} from '../editor/deck-format.mjs'
 import {cardFiles} from './pictures.mjs'
 import {director} from './direction.mjs'
@@ -36,7 +37,10 @@ const displayCatalog=Object.fromEntries(Object.entries(catalog).map(([id,d])=>
  [id,d.type&1?{...d,race:readCard(+id)?.race.toString()}:d]))
 const actors=new Map([...actorFiles(process.env.RD_PACK),...actorFiles(process.env.RD_MODEL_PACK)])
 const finishes=new Map([...actorFiles(process.env.RD_PACK,true),...actorFiles(process.env.RD_MODEL_PACK,true)])
-const library=JSON.stringify({presets,catalog:displayCatalog,finishes:[...finishes.keys()].filter(code=>catalog[code]?.type&1),actors:[...actors.keys()].filter(code=>catalog[code]?.type&1),images:prints.sources,models:modelIndex(pack,catalog)})
+const actorIds=new Set([...actors.keys()].filter(code=>catalog[code]?.type&1))
+const profiles={...readProfiles(process.env.RD_PACK,actorIds),...readProfiles(process.env.RD_MODEL_PACK,actorIds)}
+installProfiles(actorIds,profiles)
+const library=JSON.stringify({profiles,presets,catalog:displayCatalog,finishes:[...finishes.keys()].filter(code=>catalog[code]?.type&1),actors:[...actorIds],images:prints.sources,models:modelIndex(pack,catalog)})
 const preferred=Number(process.env.PORT||5210)
 import {musicHandler} from './music.mjs'
 const music=musicHandler()

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {styles} from './attack-paths.js'
+import {materialFor,profile} from './profiles.js'
 const custom={
 5:`
  float hot=smoothstep(.05,.30,t.r-max(t.g,t.b)*1.35);
@@ -52,7 +52,7 @@ const custom={
 `
 }
 export function surface(map,id,env,guard,contact=null){
- const code=id===89631139?31:id===46263076?145:styles[id]
+ const code=materialFor(id)
  const glossy=[1,162,189,4,9,159,170,0,111,171].includes(code)
  const recipe=custom[code]||''
  const fn=recipe?`
@@ -62,7 +62,7 @@ export function surface(map,id,env,guard,contact=null){
  return col;
  }`:''
 
- const material=new T.ShaderMaterial({side:T.DoubleSide,clipping:true,uniforms:{...env,...contact,exit34:{value:-1},grave34:{value:0},silence:{value:0},cut:{value:0},albedo:{value:map},guard,paint:{value:new T.Color()},alpha:{value:1}},vertexShader:`
+ const material=new T.ShaderMaterial({side:T.DoubleSide,clipping:true,uniforms:{...env,...contact,modelTint:{value:new T.Color(profile(id)?.tint??0xffffff)},exit34:{value:-1},grave34:{value:0},silence:{value:0},cut:{value:0},albedo:{value:map},guard,paint:{value:new T.Color()},alpha:{value:1}},vertexShader:`
  ${recipe?"attribute float occlusion,zoneAttr;varying float ao,zone;":""}
  #include <common>
  #include <skinning_pars_vertex>
@@ -85,7 +85,7 @@ export function surface(map,id,env,guard,contact=null){
  #include <clipping_planes_pars_fragment>
  uniform float guard15,hit15,fade15;
  uniform float exit34,grave34,silence,cut,special,guard,alpha,environment,travel;
- uniform vec3 paint,sky,sun,ground,rail,sunDir,pulse,pulseAt;
+ uniform vec3 modelTint,paint,sky,sun,ground,rail,sunDir,pulse,pulseAt;
  uniform sampler2D albedo;uniform float clock,style,night;
  float sat(float x){return clamp(x,0.,1.);}
  ${fn}
@@ -220,7 +220,7 @@ export function surface(map,id,env,guard,contact=null){
   }
 
  c=outgoingLight;`:''}
- c=max(c,vec3(0.));gl_FragColor=vec4(paint*((style==0.&&special<.5&&guard==0.)?c:c/(1.+.20*c)),a*alpha);
+ c=max(c,vec3(0.));gl_FragColor=vec4(modelTint*paint*((style==0.&&special<.5&&guard==0.)?c:c/(1.+.20*c)),a*alpha);
  if(cut>0. && fract(dot(floor(gl_FragCoord.xy),vec2(.7548777,.56984)))<cut)discard;
  float y34=dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722));
  gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.49,.56,.69)*y34,silence);

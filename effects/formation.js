@@ -16,6 +16,7 @@ import {placeField,watchField} from './field-actor.js'
 import {entryCamera} from './entry-camera.js'
 import {tempo,entrance} from '../racing/tempo.mjs'
 import {animatedActor} from './actor.js'
+import {profile,styles} from './profiles.js'
 import {redGate} from './red-gate.js'
 import {monster} from './monster.js'
 import {deck,attackAt} from '../engine/field.mjs'
@@ -447,7 +448,7 @@ export function formation(scene){
     o.position.z-=.13*f+1.13*back
     o.position.y+=.62*f+.26*back
     o.rotation.z+=.29*f-.68*back
-    if(o.actor&&f>0)o.pose(t,.74*(o.actor.code===60800381?.58:.56)*f,'Attack')
+    if(o.actor&&f>0)o.pose(t,.74*(profile(o.actor.code)?.contact??(styles[o.actor.code]===1?.58:.56))*f,'Attack')
    }
    const dim=cue?.kind==='unlock'?.86*(1-S(0,.49,u)):cue?.kind==='lock'?.86*S(0,.4,u):
     s.disabled?.has(key)?.86:cue?.kind==='no'?.86*S(0,.19,u)*(1-S(.4,.73,u)):0

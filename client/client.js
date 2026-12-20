@@ -15,6 +15,7 @@ import {loadCards,fillLater,decodedPrint,printedCard,frameFallback} from './card
 import {graveUI} from './grave.js'
 import {timeline,closingLabel,collisionVoice} from '../racing/motion.mjs'
 import {prepareReadout,preload,announce,paySP,display,callout,playDraw,playBump,silence} from './hud.js'
+import {installProfiles} from '../effects/profiles.js'
 import {loadActor} from '../effects/actor.js'
 import {loadModel} from '../effects/monster.js'
 import {interaction} from './interaction.js'
@@ -1057,7 +1058,7 @@ function tick(now){
 }
 $('controls').hidden=$('race').hidden=true
 prepareReadout()
-say('连接本机房间…');Promise.all([loadCards([511600373,511600374]),fetch('/pool.json').then(r=>r.json()),prepared]).then(([,data])=>{setDB(data.catalog,data.models);for(const id of data.actors??[])actorIds.add(id);for(const code of data.finishes??[])finishIds.add(code);kits.init(data);return loadCards(data.presets.flatMap(d=>[...d.main,...d.extra])).then(connect)}).catch(e=>{window.stageCurtain.hide();say('卡池载入失败 · '+e.message)})
+say('连接本机房间…');Promise.all([loadCards([511600373,511600374]),fetch('/pool.json').then(r=>r.json()),prepared]).then(([,data])=>{installProfiles(data.actors??[],data.profiles);setDB(data.catalog,data.models);for(const id of data.actors??[])actorIds.add(id);for(const code of data.finishes??[])finishIds.add(code);kits.init(data);return loadCards(data.presets.flatMap(d=>[...d.main,...d.extra])).then(connect)}).catch(e=>{window.stageCurtain.hide();say('卡池载入失败 · '+e.message)})
 function startFrames(){guardedFrames(tick,(error,count)=>{
  diag.record('render-error',count,seq)
  console.error('绘制中断',error)

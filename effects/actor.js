@@ -1,3 +1,4 @@
+import {profile,beamStyles} from './profiles.js'
 import {fieldActors} from './field-actor.js'
 import {meteorFlight} from './meteor.js'
 import {weapon,cannon} from './weapon.js'
@@ -14,6 +15,7 @@ const finite=(v,max=100)=>Number.isFinite(v)&&Math.abs(v)<=max
 export function decodeActor(data,code){
  const {parts,images,clips,span,lift,period,height,low}=data
  valid(data.version===1&&data.code===code&&Number.isInteger(code))
+ const cfg=profile(code)
  const fixed=fieldActors[code]
  valid(!!fixed===!!data.fixed&&(!fixed||span===fixed.size&&lift===fixed.lift))
  valid(finite(span,fixed?240:20)&&[lift,period,height,low].every(v=>finite(v,20))&&span>0&&period>.1&&height>0&&low<=0)
@@ -24,7 +26,7 @@ export function decodeActor(data,code){
  }
  valid(Array.isArray(images)&&images.length<=32&&images.every(x=>/^data:image\/(?:png|webp);base64,/.test(x)))
  valid(Array.isArray(parts)&&parts.length>0&&parts.length<=64)
- if(data.wrists)valid(code===74860293&&Array.isArray(data.wrists)&&data.wrists.length===1001&&
+ if(data.wrists)valid(styles[code]===162&&Array.isArray(data.wrists)&&data.wrists.length===1001&&
   data.wrists.every(row=>Array.isArray(row)&&row.length===2&&row.every(v=>Array.isArray(v)&&v.length===3&&v.every(n=>finite(n,20)))))
  if(data.anchors){
   const n=({48:1,171:1,159:3,111:1,139:2,124:1})[styles[code]]
@@ -58,6 +60,16 @@ export function decodeActor(data,code){
    for(let i=0;i<values.length;i++)values[i]=bytes.charCodeAt(i*2)|(bytes.charCodeAt(i*2+1)<<8)
    frame[6]=values
   }
+ }
+ if(!fixed){
+  const style=styles[code]
+  if(style===162)valid(data.wrists)
+  if(style===170)valid(parts.length===1&&clips.enter.length>=49)
+  if([48,171,159,111,139,124].includes(style))valid(data.anchors)
+  if(cfg?.span!=null)data.span=cfg.span
+  if(cfg?.lift!=null)data.lift=cfg.lift
+  if(cfg?.reach)data.reach=cfg.reach
+  if(cfg?.entry)data.red=cfg.entry==='red'
  }
  return data
 }
@@ -143,7 +155,11 @@ export function animatedActor(data,env={}){
   mesh.frustumCulled=false;body.add(mesh)
   return {geometry,pos,material}
  })
- if(data.mouth)root.muzzle=()=>{
+ const cfg=profile(data.code)
+ if(beamStyles.has(styles[data.code])&&(cfg?.origin||!data.mouth)){
+  const origin=new T.Vector3(...(cfg?.origin??[0,data.height*.65,.2]))
+  root.muzzle=()=>root.localToWorld(origin.clone())
+ }else if(beamStyles.has(styles[data.code])&&data.mouth)root.muzzle=()=>{
   const p=new T.Vector3(),v=new T.Vector3()
   for(const [j,k] of data.mouth)p.add(v.fromBufferAttribute(tracks[j].pos,k))
   return root.localToWorld(p.divideScalar(data.mouth.length))

@@ -1,3 +1,4 @@
+import {profile,accent} from './profiles.js'
 import * as T from 'three'
 import {makeFX} from './weapon.js'
 import {styles,pursuitRoute,firingLine} from './attack-paths.js'
@@ -21,7 +22,7 @@ function attackPose(s,u){
 }
 function fighter(g,index,clock,seat){
  const id=styles[g.actor.code],team=g.userData.p,sign=(team^seat)?1:-1,size=g.scale.x
- const {hit,ranged,reach,mouth}=index
+ const {hit,ranged,reach}=index
  const a={period:g.actor.period,group:g,pose(k,u){
   if(k==='Wait')g.pose(clock,null)
   else if(k==='Impact')g.pose(clock,u,'Hit')
@@ -37,7 +38,7 @@ function fighter(g,index,clock,seat){
  }}
  const p=g.position.clone(),r=g.rotation.clone()
  const sample=t=>[p.x,p.y,p.z,Math.PI-r.y,r.z,r.x]
- return {g,id,i:g.escortRole??g.userData.i,a,sign,team,refine:true,hit,ranged,reach,mouth,clock,sample,c:{size},d:g.dimensions.clone().multiplyScalar(size)}
+ return {g,id,code:g.actor.code,i:g.escortRole??g.userData.i,a,sign,team,refine:true,hit,ranged,reach,clock,sample,c:{size},d:g.dimensions.clone().multiplyScalar(size)}
 }
 
 export function pursuit(scene,shell,contacts,ranged,beams){
@@ -47,8 +48,7 @@ export function pursuit(scene,shell,contacts,ranged,beams){
  function spec(o){
   if(!cache.has(o)){
    const id=styles[o.actor.code]
-   const mouth=(o.actor.mouth??[]).map(([m,i])=>[o.children[0].children[m],i])
-   cache.set(o,{hit:contacts[id],ranged:ranged.has(id),reach:V(...(o.actor.reach??[0,o.height*.5,.3])),mouth})
+   cache.set(o,{hit:profile(o.actor.code)?.contact??contacts[id],ranged:ranged.has(id),reach:V(...(o.actor.reach??[0,o.height*.5,.3]))})
   }
   return cache.get(o)
  }
@@ -93,7 +93,7 @@ function clash(){
  for(const s of [A,D]){
   const g=s.g,dir=normal.clone().multiplyScalar(s.sign)
   const stage=middle.clone()
-  const base=g.rotation.y,face=s.ranged?firingLine(stage,s.id,s.sign,middle,s.d.y,true):Math.atan2(-dir.x,-dir.z)
+  const base=g.rotation.y,face=s.ranged?firingLine(stage,s.id,s.sign,middle,s.d.y,true,profile(s.code)?.range):Math.atan2(-dir.x,-dir.z)
   g.rotation.y+=Math.atan2(Math.sin(face-base),Math.cos(face-base))*w
   g.rotation.x*=1-w;g.rotation.z*=1-w
   if(!s.ranged){
@@ -127,14 +127,12 @@ function clash(){
    if(low<.012)g.position.y+=.012-low
   }
   if(!down)clearRoad(s)
-  if(s.mouth.length&&age>-.38&&age<.38){
-   const p=V(),v=V();g.updateMatrixWorld(true)
-   for(const [m,j] of s.mouth)p.add(m.getVertexPosition(j,v).applyMatrix4(m.matrixWorld))
-   p.divideScalar(s.mouth.length)
+  if(g.muzzle&&age>-.38&&age<.38){
+   const p=g.muzzle(),col=accent(s.code,beams[s.id])
    const energy=S(-.2,-.02,age)*(1-S(.03,lost(s)?.14:.33,age))
    const q=p.clone().lerp(dest,S(-.16,0,age))
    light.glow(p,.46,energy)
-   for(const [r,c,f] of [[.47,beams[s.id],.22],[.21,beams[s.id],.84],[.072,0xffffff,1]])light.ray(p,q,r,c,f*energy)
+   for(const [r,c,f] of [[.47,col,.22],[.21,col,.84],[.072,0xffffff,1]])light.ray(p,q,r,c,f*energy)
   }
  }
  const flash=(time-(times.map(u=>launch+u*span).filter(h=>first.volley&&h<=time).at(-1)??hit))/.39
@@ -190,7 +188,7 @@ function strike(){
   stage.y=Math.max(.18,aim.y-A.reach.y*A.c.size+.36)
  }
  const face=Math.atan2(-side,-.47)
- const look=A.ranged?firingLine(stage,A.id,side,goal,A.d.y,false):face
+ const look=A.ranged?firingLine(stage,A.id,side,goal,A.d.y,false,profile(A.code)?.range):face
  const base=g.rotation.y,turn=Math.atan2(Math.sin(look-base),Math.cos(look-base))
  g.rotation.y=base+turn*w;g.rotation.z*=1-w;g.rotation.x*=1-w
  g.position.lerp(stage,w)
@@ -210,11 +208,9 @@ function strike(){
   attackPose(A,u)
  }
  clearRoad(A)
- const col=beams[A.id]??(blocked?0x72eaff:0xffb83a)
- if(A.mouth.length&&Math.abs(t)<.37){
-  const p=V(),v=V();g.updateMatrixWorld(true)
-  for(const [mesh,j] of A.mouth)p.add(mesh.getVertexPosition(j,v).applyMatrix4(mesh.matrixWorld))
-  p.divideScalar(A.mouth.length)
+ const col=accent(A.code,beams[A.id]??(blocked?0x72eaff:0xffb83a))
+ if(g.muzzle&&Math.abs(t)<.37){
+  const p=g.muzzle()
   const strength=S(-.18,-.024,t)*(1-S(.105,.31,t)),q=p.clone().lerp(goal,S(-.15,0,t))
   light.glow(p,.56,S(-.34,-.14,t)*(1-S(.1,.33,t)))
   for(const [r,c,f] of [[.48,col,.22],[.22,col,.75],[.08,0xffffff,1]])light.ray(p,q,r,c,f*strength)
@@ -247,7 +243,7 @@ function strike(){
    // last anchor so the survivor completes the return without a second strike.
    const proxy=new T.Group()
    proxy.position.copy(o.position);proxy.rotation.copy(o.rotation)
-   d.partners[key]={...s,g:proxy,mouth:[],a:{period:1,pose(){},bounds:()=>new T.Box3().setFromCenterAndSize(center(s),s.d)}}
+   d.partners[key]={...s,g:proxy,a:{period:1,pose(){},bounds:()=>new T.Box3().setFromCenterAndSize(center(s),s.d)}}
    return s
   }
   d.partners??={}

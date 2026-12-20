@@ -1,16 +1,11 @@
 import * as T from 'three'
 const S=(a,b,t)=>T.MathUtils.smoothstep(t,a,b)
 const times=[.274,.438,.602,.848]
-export const styles={
- 44508094:0,24696097:170,97489701:171,52687916:159,70902743:5,73580471:14,
- 50321796:111,25862681:139,70780151:124,74860293:162,60800381:1,7391448:9,
- 14898066:48,9365703:4,11069680:189,63977008:3,97021916:8,36472900:2
-}
+export {styles} from './profiles.js'
 // Root-to-claw / mouth offsets vary with the attack clip. Leave a visible
 // flight lane beyond the outlet, even against a lunging melee opponent.
 const castDistance={0:9.6,5:9.4,14:8.8,8:6.2,171:10.7,159:9.2,111:9.6,139:10.6,124:7.3,162:7.1}
-export function firingLine(stage,id,side,goal,height,paired){
- const gap=castDistance[id]
+export function firingLine(stage,id,side,goal,height,paired,gap=castDistance[id]){
  stage.x=side*Math.min(gap,Math.max(gap*.76,side*goal.x+gap))
  stage.z=paired?Math.min(-4,goal.z+2.5):Math.min(-3.8,goal.z+3.3)
  stage.y=Math.max(.14,goal.y-height*.48+(paired?0:height*.27))

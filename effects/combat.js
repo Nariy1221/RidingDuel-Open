@@ -1,9 +1,9 @@
+import {profile,ranged,accent} from './profiles.js'
 import {pursuit,poseWeight} from './pursuit.js'
 import {makeFX} from './weapon.js'
 import * as T from 'three'
 import {styles,bendRoute,glide30,firingLine} from './attack-paths.js'
 const S=(a,b,x)=>T.MathUtils.smoothstep(x,a,b)
-const ranged=new Set([0,5,8,14,162,111,124,139,159,171])
 const vector=()=>new T.Vector3()
 
 // Only determine the choreography here. Destruction, life and surviving
@@ -70,7 +70,7 @@ export function combat(scene){
   if(blend>.18)o.tag.visible=false
   stage.copy(goal)
   const close=o.actor?.reach&&!distance&&!o.flight
-  const face=distance?firingLine(stage,style,side,goal,o.height*o.scale.x,false):Math.atan2(goal.x-home.x,goal.z-home.z)
+  const face=distance?firingLine(stage,style,side,goal,o.height*o.scale.x,false,profile(o.actor.code)?.range):Math.atan2(goal.x-home.x,goal.z-home.z)
   const angle=distance||close?Math.atan2(Math.sin(face-r.y),Math.cos(face-r.y)):Math.atan2(home.x-goal.x,home.z-goal.z)
   const prev=turn.angle??angle
   if(!d.hit)turn.angle=prev+Math.atan2(Math.sin(angle-prev),Math.cos(angle-prev))
@@ -92,13 +92,13 @@ export function combat(scene){
   if(close)o.position.lerp(stage,S(-.21,0,age)*(1-S(.02,.25,age)))
   o.position.y=Math.max(.035,o.position.y)
   if(o.actor){
-   const strikeAt=contacts[style]??.51
+   const strikeAt=profile(o.actor.code)?.contact??contacts[style]??.51
    const phase=style===162?Math.min(1,t/impact*.848):t<impact?strikeAt*t/impact:strikeAt+(1-strikeAt)*S(0,.75,age)
    if(o.flight){
     o.pose(turn.time,null)
     o.flight(age<0?.315*t/impact:.315+.685*Math.min(1,age/2.74),o.worldToLocal(goal.clone()))
    }else o.pose(turn.time,phase,'Attack',blend)
-   if(o.muzzle&&Math.abs(age)<.38)breath(light,o.muzzle(),goal,age,beams[style],!d.exchange?.pair,second?d.exchange?.toHit:d.exchange?.fromHit)
+   if(o.muzzle&&Math.abs(age)<.38)breath(light,o.muzzle(),goal,age,accent(o.actor.code,beams[style]),!d.exchange?.pair,second?d.exchange?.toHit:d.exchange?.fromHit)
    if(o.project)o.project(o.worldToLocal(goal.clone()),Math.min(.18,(other?.currentSpan??1)*.13/o.currentSpan),phase)
    if(age>0&&(second?d.exchange?.toHit:d.exchange?.fromHit))recoil(o,age,turn.time)
   }
@@ -130,14 +130,14 @@ function bodyBox(b){
   o.rotation.y=base+Math.atan2(Math.sin(yaw-base),Math.cos(yaw-base))*turn
   const reach=vector().fromArray(o.actor.reach??[0,.5,.3]).multiplyScalar(o.scale.x).applyQuaternion(o.quaternion)
   stage.copy(goal).sub(reach);stage.y=Math.max(.10,stage.y)
-  if(o.actor.code===11069680)glide30({g:o},stage,age,side)
+  if(styles[o.actor.code]===189)glide30({g:o},stage,age,side)
   else{
    const go=S(-1.88,-.12,age),back=S(.15,1.98,age)
    o.position.lerp(stage,go*(1-back))
    bendRoute(o,styles[o.actor.code],-side,go,back,age,d.time,{launch:0,span:1.84})
   }
   o.tag.visible=turn<.05
-  const style=styles[o.actor.code],u=contacts[style]+age/1.84
+  const style=styles[o.actor.code],u=(profile(o.actor.code)?.contact??contacts[style])+age/1.84
   if(u>=0&&u<=1){
    o.pose(d.time,u,'Attack',poseWeight(style,u))
    o.project?.(o.worldToLocal(goal.clone()),.04,u)

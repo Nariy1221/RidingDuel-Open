@@ -1,3 +1,4 @@
+import {accent} from './profiles.js'
 import {styles} from './attack-paths.js'
 import * as T from 'three'
 const V=(...x)=>new T.Vector3(...x), C=x=>new T.Color(x)
@@ -92,7 +93,7 @@ export function lighting(scene){
    const a=s.attackTime-h
    if(a>-.27&&a<.64)power+=a<0?.6*T.MathUtils.smoothstep(a,-.27,0):1.9*Math.exp(-a*6.3)
   }
-  hue.setHex(effectColors[styles[attacker?.actor?.code]]??0xffa442)
+  hue.setHex(accent(attacker?.actor?.code,effectColors[styles[attacker?.actor?.code]]??0xffa442))
   for(const [i,bike] of [me,foe].entries()){
    const ages=s.fall?(i===s.fall.p?[s.fall.age,s.fall.age-5.68]:[]):[s.hits?.[i]?.age]
    for(const a of ages)if(a>-.27&&a<.64){

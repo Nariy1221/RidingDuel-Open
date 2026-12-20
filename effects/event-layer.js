@@ -1,3 +1,4 @@
+import {ranged} from './profiles.js'
 import {styles} from './attack-paths.js'
 import * as T from 'three'
 import {cancelPaint} from './cancel.js'
@@ -48,7 +49,7 @@ export function cueEvent(s,e,seat,previous){
  if(e.kind==='block'){
   const id=s.fields?.[e.p^seat]?.[e.i]
   const style=styles[previous?.sides?.[e.p]?.field?.[e.i]?.code??s.actors?.[id]?.code]
-  const beam=style==null?id===3||id===4:[0,5,8,14,111,124,139,159,162,171].includes(style)
+  const beam=style==null?id===3||id===4:ranged.has(style)
   enqueue(s,beam?'rayStop':'brake',key,0,{len:(beam?2.12:2.89)*tempo(s.tempo).chain,target:(1-(e.p^seat))*10+(e.j<0?9:e.j)})
  }
  if(e.kind==='solving'){
