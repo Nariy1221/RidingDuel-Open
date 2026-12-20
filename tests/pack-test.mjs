@@ -1,3 +1,4 @@
+import {actorFiles} from '../server/actor-files.mjs'
 import {openPack,loadPack} from '../server/pack.mjs'
 import {cardFiles} from '../server/pictures.mjs'
 import assert from 'node:assert/strict'
@@ -13,6 +14,10 @@ try{
  put('local/pics/123.jpg')
  put('local/assets/start1.wav')
  put('local/assets/private.json')
+ put('local/assets/actor42.json.gz')
+ put('local/assets/actor42.js')
+ assert.deepEqual([...actorFiles(root).keys()],[42])
+ assert.equal(actorFiles().size,0)
  put('local/assets/test.js')
  put('pack.json',JSON.stringify({names:['甲','乙']}))
  const p=openPack(root)

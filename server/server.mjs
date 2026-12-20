@@ -1,3 +1,4 @@
+import {actorFiles} from './actor-files.mjs'
 import {serialize} from '../editor/deck-format.mjs'
 import {cardFiles} from './pictures.mjs'
 import {director} from './direction.mjs'
@@ -28,12 +29,23 @@ for(const name of pack.files.keys())if(name.startsWith('assets/'))assets.add('/'
 const page=()=>read('../client/page.html').replace('<!--curtain-->',()=>read('../client/curtain.html')).replace('</style>',read('../client/local.css')+read('../client/hud.css')+read('../client/v8.css')+'</style>').replace('逐光环道 · 双车对决','骑乘决斗 · 本地双人')
 import {statSync} from 'node:fs'
 import {modelIndex} from '../engine/model-cards.mjs'
-const library=JSON.stringify({presets,catalog,images:prints.sources,models:modelIndex(pack,catalog)})
+const actors=new Map([...actorFiles(process.env.RD_PACK),...actorFiles(process.env.RD_MODEL_PACK)])
+const library=JSON.stringify({presets,catalog,actors:[...actors.keys()].filter(code=>catalog[code]?.type&1),images:prints.sources,models:modelIndex(pack,catalog)})
 const preferred=Number(process.env.PORT||5210)
 import {musicHandler} from './music.mjs'
 const music=musicHandler()
 const http=createServer((req,res)=>{
  const url=req.url.split('?')[0]
+ const actor=/^\/actors\/([1-9]\d{0,8})\.json$/.exec(url)
+ if(actor){
+  const path=actors.get(+actor[1])
+  if(!path)return res.writeHead(404).end()
+  try{
+   const bytes=readFileSync(path)
+   res.writeHead(200,{'Content-Type':'application/json','Content-Encoding':'gzip','Cache-Control':'private, no-cache'})
+   return res.end(bytes)
+  }catch{return res.writeHead(404).end()}
+ }
  if(pack.scenes?.has(url)){
   res.writeHead(200,{'Content-Type':'model/gltf-binary','Cache-Control':'private, no-cache'})
   return res.end(pack.scenes.get(url))
