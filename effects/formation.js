@@ -7,7 +7,7 @@ import {accompany,riderDynamics} from './escort.js'
 import {castRelease} from '../racing/beats.mjs'
 import {equipTrap,shift,shatter} from './card-motion.js'
 import {poseTime} from './strike.js'
-import {passage} from './passage.js'
+import {passage,gateLift} from './passage.js'
 import {projection,ease} from './project.js'
 import {printMap} from './print-map.js'
 import * as T from 'three'
@@ -145,7 +145,7 @@ export function formation(scene){
     state.entryEnds??=new Map()
     state.entryEnds.set(p*10+i,performance.now()+(delay+len)*1000)
    }
-   const fx=type==='exit'||sync&&i<5?null:projection(scene,draw,id,i>=5&&id===8,false,def,type==='exit')
+   const fx=type==='exit'||sync&&i<5?null:projection(scene,draw,id,i>=5&&id===8,false,def,type==='exit',i<5)
    const source=sync&&portal?events.filter(e=>e.p===p&&e.type==='exit'&&e.o.userData.absorb).map(e=>e.o.position.clone()):null
    events.push({o,p,i,id,type,age:-delay,len,portal,sync,fx,source,start,rate,rise,tail,after:plan.after,started:portal?performance.now()+delay*1000:null})
   }
@@ -521,7 +521,9 @@ export function formation(scene){
      const elapsed=a-e.start,slotHeight=o.position.y
      const meta=o.actor.entry,body=o.actor.clips.enter.length/30
      const raw=meta&&!e.rise,heading=o.actor.code===24696097?Math.atan2(38.02,202.29):0
-     const entryY=raw?Math.max(slotHeight,meta.floor*(o.scale.y/(meta.span||o.scale.y)),.09-o.actor.low*o.scale.y):slotHeight
+     const baseY=raw?Math.max(slotHeight,meta.floor*(o.scale.y/(meta.span||o.scale.y)),.09-o.actor.low*o.scale.y):slotHeight
+     const lift=e.rise?0:gateLift(o,e.sync,clearance,baseY)
+     const entryY=baseY+lift
      if(raw&&s.followEntry)e.base={x:o.position.x,y:entryY,z:o.position.z,home:slotHeight,heading}
      const anchor=raw?new T.Vector3(...meta.aim).multiplyScalar(o.scale.x/(meta.span||o.scale.x)).applyAxisAngle(new T.Vector3(0,1,0),heading).add(new T.Vector3(o.position.x,entryY,o.position.z)):null
      o.visible=elapsed>=0
@@ -536,12 +538,13 @@ export function formation(scene){
        o.rotation.set(o.rotation.x*mix,T.MathUtils.lerp(Math.PI,o.rotation.y,mix)+yaw-Math.PI,o.rotation.z*mix,'YXZ')
        o.position.y=T.MathUtils.lerp(entryY,slotHeight,mix)
       }
+      if(!meta)o.position.y+=lift*(1-mix)
       o.clearRoad(.07)
       if(!meta)o.fade(ease(elapsed/.17),.68*(1-ease(elapsed/.48)))
      }
      if(!e.closed){
       const end=e.sync?3.26:2.02
-      e.portal.run(o,Math.min(gateAge,end),e.source,slotHeight,anchor)
+      e.portal.run(o,Math.min(gateAge,end),e.source,slotHeight+lift,anchor)
       if(gateAge>=end){e.portal.dispose();e.portal=null;e.closed=true}
      }
      if(!e.sync&&!e.sounded&&gateAge>=.64){e.sounded=true;s.onRing?.(p,i)}
@@ -554,7 +557,7 @@ export function formation(scene){
       o.fade(ease(v*6),.98*(1-ease(v*2.4)))
       
      }
-     e.portal.run(o,gateAge,e.source)
+     e.portal.run(o,gateAge,e.source,o.position.y+gateLift(o,e.sync,clearance))
      if(!e.sync&&!e.sounded&&gateAge>=.64){e.sounded=true;s.onRing?.(p,i)}
     }
    }

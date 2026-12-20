@@ -31,13 +31,13 @@ export function cancelPaint({offset,ray,draw,curve,ring,tri,star,hash,tau},actor
   fragments(o,r,d-.11,col,68)
  }
  if(type==='no'||type==='lock'||type==='unlock'){
-  const lock=type!=='no',strength=lock?S(.86,1.26,time)*(1-S(3.73,4.22,time)):0
+  const strength=1-S(3.73,4.22,time)
   if(type!=='unlock'){
    const v=1-S(.04,.47,age)
    for(let i=0;i<4;i++)ring(p,R*(.52+v*.55),cold,v,.72,i*tau/4-age*3,.178,.048)
    fragments(p,R,age,cold)
   }
-  if(lock){
+  if(type==='unlock'){
    const o=offset(p,0,-Math.min(1.45,actor.d.y*.32),1)
    ring(o,.31,0xcacde9,strength,.98,0,1,.028)
    draw(offset(o,-.18,0),offset(o,.18,0),.037,white,strength)

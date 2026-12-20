@@ -13,14 +13,14 @@ function tile(k){
 export function preloadProjection(){
  return ['normal','seal','flare','column','break'].map(tile)
 }
-export function projection(scene,draw,id,back,sync,def,broken=false){
+export function projection(scene,draw,id,back,sync,def,broken=false,monster=false){
  const obj=new T.Group();scene.add(obj)
  const tint=broken?0xff8245:def?0x459aff:sync?0x88ffdf:back?0xd28bff:id>=7?0x55ffba:0xffd573
  function plane(map,add=true){
   const mat=new T.MeshBasicMaterial({map,color:add?tint:0xffffff,transparent:true,depthWrite:false,side:T.DoubleSide,blending:add?T.AdditiveBlending:T.NormalBlending})
   const m=new T.Mesh(new T.PlaneGeometry(),mat);obj.add(m);return m
  }
- const summon=!broken&&id<7
+ const summon=!broken&&monster
  const seal=plane(tile(broken?'break':sync?'seal':'normal'))
  const ring=plane(tile('seal')),shine=plane(tile('flare'))
  const bars=Array.from({length:sync?18:10},()=>plane(tile('column')))

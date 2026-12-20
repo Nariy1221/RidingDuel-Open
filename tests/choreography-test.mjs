@@ -335,3 +335,14 @@ console.log('PASS dense escort slots, headroom and district sky clearing')
  assert.equal(styles[25862681],139)
  console.log('PASS pack profile validation, fallback, attack timing and reload')
 }
+
+// A small fallback monster and an animated model both clear the road.
+// The temporary displacement must not leak into the formation anchor.
+import {gateLift} from '../effects/passage.js'
+for(const actor of [null,{}])for(const sync of [false,true]){
+ const o={actor,position:{y:.15},height:.62,scale:{y:1},currentSpan:1.1}
+ const lift=gateLift(o,sync,30)
+ assert(lift+.15+.62*.52>=(sync?3:1.58))
+ assert.equal(gateLift(o,sync,1),0)
+ assert.equal(o.position.y,.15)
+}

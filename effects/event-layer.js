@@ -125,7 +125,7 @@ export function effectLayer(scene){
  scene.onBeforeRender=function(renderer,world,cam,...args){
   before?.call(this,renderer,world,cam,...args)
   for(const tag of tags.values())tag.visible=false
-  if(!paint&&!frame?.s.cues?.length&&!frame?.s.disabled?.size)return
+  if(!paint&&!frame?.s.cues?.length)return
   paint??=brush(scene)
   paint(cam,tools=>{
    if(!frame||frame.s.phase==='ready'||frame.s.fall)return
@@ -142,12 +142,7 @@ export function effectLayer(scene){
    }
    const {offset,ring,star,draw,hash,tau,tri,leaf,curve,ray}=tools
    const cues=s.cues??[]
-   for(const k of s.disabled??[]){
-    if(!cues.some(e=>e.key===k&&['lock','unlock'].includes(e.kind))){
-     const o=cards.children.find(x=>10*x.userData.p+x.userData.i===k)
-     cancelPaint(tools,{point:point(k),d:{x:3,y:o?.height*o?.scale.y||2.8}},'lock',1)
-    }
-   }
+   // The HUD owns the persistent disabled badge. Only animate transitions here.
    for(const e of cues){
     const phase=e.age/e.len
     const obj=cards.children.find(o=>10*o.userData.p+o.userData.i===e.key)

@@ -352,7 +352,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
     }
     const arrival=c&&g.events.findLast(e=>e.kind==='arrival'&&e.p===(p^seat)&&e.i===i)
     if(c&&(!was||s.departures.has(10*p+i)&&(arrival||was.code!==c.code))){
-     const sync=i<5&&!!arrival?.extra&&assets.synchro?.(c.code)!==false
+     const sync=i<5&&!arrival?.revived&&!!arrival?.extra&&assets.synchro?.(c.code)!==false
      const plan=entrance(mode,sync,s.actors?.[codes.indexOf(c.code)]?.red)
      let cue=lines?.field?.[p^seat]?.[i]
      // One call per simultaneous group. Never queue a row of stale card names.

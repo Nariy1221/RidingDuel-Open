@@ -34,6 +34,15 @@ function stamp(kind){
 }
 const quad=new T.PlaneGeometry(),tube=new T.CylinderGeometry(1,1,1,48,1,false)
 tube.rotateX(Math.PI/2)
+function radiusOf(o,sync){
+ return Math.max(sync?1.84:o.actor?.78:1.04,Math.min(2.78,o.currentSpan*.57))
+}
+// Lift the portal and its emerging body together, never the formation anchor.
+export function gateLift(o,sync,ceiling,y=o.position.y){
+ const r=radiusOf(o,sync),h=o.height*o.scale.y
+ const lift=Math.max(sync?.9:.75,r*1.4+.52-y-h*.52)
+ return Math.min(lift,Math.max(0,ceiling-.38-y-Math.max(h,h*.52+r*1.35)))
+}
 export function passage(scene,id,sync,def,counts,mode){
  const group=new T.Group();scene.add(group)
  const tint=sync?0x17ff7c:0xffb438
@@ -93,8 +102,8 @@ export function passage(scene,id,sync,def,counts,mode){
   if(anchor)group.position.copy(anchor)
   // Separate near and far rings in the rider's sightline even for the centre slot.
   group.rotation.y=sync?0:-.12*smooth(1-Math.abs(pos.x-.85)/3)
-  const r=Math.max(sync?1.84:o.actor?.78:1.04,Math.min(2.78,o.currentSpan*.57))
-  if(o.actor)group.position.y=Math.max(group.position.y,r*1.3+.09)
+  const r=radiusOf(o,sync)
+  group.position.y=Math.max(group.position.y,r*1.35+.32)
   const blast=sync?gate(t,1.41,1.54,1.81,2.16):gate(t,.88,1,1.12,1.33)
   const charge=sync?gate(t,.84,1.41,1.43,1.7):0
   const shoot=sync?smooth((t-1.41)/.22):0
@@ -109,7 +118,7 @@ export function passage(scene,id,sync,def,counts,mode){
    const fade=smooth(f*4)*(1-smooth((t-(sync?2.02+j*.075:1.24))/.38))
    const depth=sync?5.4-(5.4-z+4.7*(count-1-j))*k:z+2.6*(1-k)
    const size=r*(.17+.83*smooth(f*3))*(1+.1*blast+.32*(1-fade))
-   const radius=o.actor?Math.min(size,(group.position.y-.07)/1.13):size
+   const radius=Math.min(size,(group.position.y-.12)/1.13)
    for(const m of [rim,core]){
     m.position.z=depth;m.scale.setScalar(radius*2.62)
     m.rotation.z=t*(j%2?-1:1)*1.9+j
@@ -163,7 +172,7 @@ export function passage(scene,id,sync,def,counts,mode){
   }
   cut.constant=pos.z+z
   pos.z+=3.1-5.2*move+2.1*end
-  pos.y+=.28*Math.sin(move*Math.PI)
+  pos.y+=(group.position.y-height*.52-pos.y)*(1-end)+.18*Math.sin(move*Math.PI)
   if(out===1)reset()
   o.children[1].visible=end>.28
   o.children[2].visible=def&&end>.28
