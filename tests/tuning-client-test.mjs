@@ -7,7 +7,16 @@ const node=()=>({
 })
 const ui={app:node(),hand:node(),controls:node()},sent=[],answers=[],timers=new Set()
 globalThis.document={createElement:node,getElementById:id=>ui[id]}
-globalThis.window={addEventListener(){}}
+const handlers={}
+globalThis.window={addEventListener(type,fn){handlers[type]=fn}}
+ui.modal=ui.log=ui.handDrag={hidden:true}
+ui.settings={open:false}
+function outside(){
+ let stopped=0
+ const e={target:ui.app,button:0,preventDefault(){},stopImmediatePropagation(){stopped++}}
+ handlers.pointerdown(e);handlers.click(e)
+ return stopped
+}
 globalThis.setTimeout=f=>{timers.add(f);return f}
 globalThis.clearTimeout=f=>timers.delete(f)
 function tick(){
@@ -21,6 +30,7 @@ const deck=extraDeck({get:()=>state,send:(type,msg)=>sent.push(msg),answer:x=>an
  refresh,drag:{bind(){}},info(){},name:String,card:node})
 function refresh(){deck.reset();deck.paint()}
 const shelf=ui.app.children[0],click=b=>b.onclick({detail:1})
+shelf.contains=target=>target===shelf
 function start(){
  if(shelf.hidden)click(ui.hand.children.at(-1))
  click(shelf.children[1].children[0])
@@ -43,7 +53,9 @@ deck.receive({...start(),sets:[]})
 assert.equal(timers.size,0)
 assert.match(shelf.querySelector().textContent,/无法预览/)
 const cancel=start()
-wait(cancel);click(shelf.children[0].children.at(-1))
+wait(cancel)
+assert.equal(outside(),2)
+assert(shelf.hidden)
 assert.equal(timers.size,0)
 const current=start()
 done(cancel);assert.equal(deck.prompt,null)
@@ -57,6 +69,8 @@ refresh();wait(start());state.online=false;refresh()
 assert.equal(timers.size,0)
 state.online=true;state.seq++;state.q.accel={slot:0};refresh()
 const automatic=sent.at(-1)
+assert.equal(outside(),0)
+assert.equal(shelf.hidden,false)
 wait(automatic);tick();done(sent.at(-1))
 assert(deck.prompt.tune.automatic)
 state.seq++;delete state.q.accel;refresh();tick()

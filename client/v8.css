@@ -423,11 +423,24 @@
 .extraHead{display:flex;align-items:center;gap:24px;font-size:22px}
 .extraHead small,.tuning small{color:#b5d6e1;font-size:16px}
 .returnHand{margin-left:auto}
-.extraRow{display:flex;gap:14px;overflow-x:auto;padding:15px 5px 10px;scrollbar-color:#65b4c4 #112c40}
-.extraShelf .extraCard{position:relative;padding:0;flex:0 0 135px;width:135px;background:#0a2030;border:1px solid #7fffe5;overflow:hidden;box-shadow:0 0 9px #56ffcb42}
+.extraShelf:has(.layoutToggle){left:260px;right:62px;padding:13px 0 0}
+.extraShelf:has(.layoutToggle) .extraHead{padding:0 22px 6px}
+.extraShelf .pickView{padding-inline:42px}
+.extraShelf.compact .pickView{padding-inline:12px}
+.extraRow{max-width:none;padding-block:12px 8px}
+.extraShelf.compact .extraRow{padding-block:8px}
+.extraShelf .extraCard{position:relative;padding:0;flex:0 0 135px;width:135px;background:#0a2030;border:1px solid #7fffe5;overflow:hidden;box-shadow:0 0 9px #56ffcb42;scroll-snap-align:start}
 .extraCard :is(canvas,img){display:block;width:100%;height:187px}
-.extraCard small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:16px;line-height:30px;color:#fff}
-.extraCard b{position:absolute;right:0;bottom:30px;background:#07131ced;color:#ffdc84;padding:3px 7px;font-size:17px}
+.extraCard .pickMeta{display:flex;align-items:center;justify-content:center;padding-inline:3px;gap:5px;color:white}
+.extraCard strong{font-size:16px;line-height:30px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.extraCard small{color:#ffdc84;font-size:16px}
+.extraShelf.compact .extraCard{display:flex;align-items:center;text-align:left;gap:10px;width:100%;height:88px;padding:4px}
+.extraShelf.compact .extraCard :is(canvas,img){width:54px;height:76px;flex:none}
+.extraShelf.compact .pickMeta{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0}
+.extraShelf.compact .pickMeta .stats{grid-column:1/-1;margin:0;font-weight:400}
+.extraShelf.compact .extraCard:hover{transform:none;border-color:#cbfff8}
+.extraShelf.compact .extraCard .missBadge{top:auto;bottom:3px;right:auto;font-size:12px;padding:3px}
+.extraShelf.compact .extraCard:has(.missBadge) .stats{visibility:hidden}
 .extraCard[aria-disabled=true]{filter:brightness(.52) saturate(.48);border-color:#506878;box-shadow:none}
 .extraCard:hover{filter:none;transform:translateY(-7px)}
 .extraCard.lifting{opacity:.25}
