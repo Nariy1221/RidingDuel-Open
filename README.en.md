@@ -32,7 +32,9 @@ The base game includes one circuit, 逐光环道, and supports full duels. A mat
 
 Restart with `StartPack.cmd`. Select a track on the pre-race screen and choose a direction where available. To import or export custom routes, open **设置** (settings) before the race.
 
-Track and rider previews come from `Pack/local/lobby/` in compatible asset packs. You can still select tracks and start a duel without these images.
+**Update one track** — Install the matching game and enhanced pack first. Copy the supplied track folder into `Pack/maps/tracks/`, keeping its exact folder name. For example, `wii-mountain-rev` updates only the reverse mountain course. Restart with `StartPack.cmd` and refresh the page. Both players should use the same files for the selected track.
+
+Each folder contains `map.json` and an optional `preview.jpg`. The menu uses the track preview first, then looks in `Pack/local/lobby/` for a fallback. Rider portraits also live there. You can still race without previews.
 
 Still seeing one track? Check that `Pack/maps/` contains matching copies of `routes.json` and `themes.js`. Watch for an extra `Pack` folder inside the first one. [Asset pack guide in Chinese](PACKS.md)
 
@@ -44,7 +46,9 @@ Still seeing one track? Check that `Pack/maps/` contains matching copies of `rou
 
 ## Major updates
 
-### Main branch after 0.6.0 · Pre-race setup and duel controls
+### Main branch after 0.6.0 · Pre-race setup, duel controls and track updates
+
+- **Track updates** — The matching pack supports independent updates for 16 circuits and six reverse layouts. Six Earthbound previews now show distinctive landmarks from the updated tracks. Hummingbird uses its original colors.
 
 - **Before the race** — Choose a rider independently of your deck in solo mode. Check the track direction, Speed World rules and graphics quality before starting.
 - **Hands and selection** — Browse long hands with the mouse wheel or side arrows. Switch long lists between a single row and four columns. Click outside the Extra Deck to close it unless a choice is required.

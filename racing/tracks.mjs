@@ -13,14 +13,15 @@ const CLASSIC_ROUTE=buildClosedRoute({
  theme:'classic',
  targetLength:4800,
  cornerRadius:95,
- points:CLASSIC_LOOP_POINTS
+ points:CLASSIC_LOOP_POINTS,
+ ...data.overlays?.classic
 })
 
 export const hasMaps=data.routes.length>0
 export const BUILTIN_TRACKS=[
- {id:'classic',name:CLASSIC_ROUTE.name,theme:'classic',route:CLASSIC_ROUTE},
+ {id:'classic',name:CLASSIC_ROUTE.name,theme:'classic',meta:data.overlays?.classic?.meta,route:CLASSIC_ROUTE},
  ...wiiTracks,
- ...data.routes.map(spec=>({id:spec.id,name:spec.name,theme:spec.theme,route:buildClosedRoute(spec)}))
+ ...data.routes.map(spec=>({id:spec.id,name:spec.name,theme:spec.theme,meta:spec.meta,route:buildClosedRoute(spec)}))
 ]
 
 let customTrack=null

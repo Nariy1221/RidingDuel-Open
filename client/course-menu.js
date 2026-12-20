@@ -1,6 +1,6 @@
+import {courseCover as cover} from '../racing/wii-ids.mjs'
 import {listTracks} from '../racing/tracks.mjs'
 
-const stages=['stadium','pipeline','city','detention','satellite','mountain','tops']
 const traits={
  classic:'追逐落日，沿城市高架驶向第一道弯',
  'wii-stadium':'在体育场的灯光与看台之间争先',
@@ -16,10 +16,18 @@ const traits={
 const base=id=>id.replace(/-rev$/,'')
 const title=t=>t.name.split(' · ').slice(0,2).at(-1).replace(/\s*\([\d.]+km\)$/,'')
 const group=t=>t.name.split(' · ')[0]
-function cover(id){
- const i=stages.indexOf(base(id).slice(4))
- if(i>=0)return 'Stage0'+(i+1)+(id.endsWith('-rev')?'rev':'')
- return ({'wrgp-circuit':'GrandPrix','earthbound-condor':'Condor'})[id]||id
+function picture(parent,track,image){
+ if(!track.meta?.image)return image(parent,cover(track.id))
+ const img=node('img')
+ img.alt=''
+ img.onerror=()=>{
+  if(img.parentNode!==parent)return
+  img.remove()
+  console.warn('赛道预览图解码失败',track.id)
+  image(parent,cover(track.id))
+ }
+ img.src=track.meta.image
+ parent.append(img)
 }
 function node(tag,text=''){
  const el=document.createElement(tag);el.textContent=text;return el
@@ -79,7 +87,7 @@ export function courseMenu($,image){
    },active,locked)
    const pic=node('div')
    pic.append(outline(t))
-   image(pic,cover(active?current.id:t.id))
+   picture(pic,active?all.find(x=>x.id===current.id):t,image)
    b.append(pic,node('b',title(t)))
    grid.append(b)
   }
@@ -113,12 +121,12 @@ export function courseMenu($,image){
    const label=title(tr)
    $('courseTitle').textContent=label
    $('courseGroup').textContent=group(tr)
-   $('courseFeature').textContent=traits[id]||'沿'+label+'的轮廓展开骑乘决斗'
+   $('courseFeature').textContent=all.find(item=>item.id===t.id)?.meta?.description||traits[id]||'沿'+label+'的轮廓展开骑乘决斗'
    const {gateMeters,turnDir}=t.sprint
    $('courseStats').replaceChildren(node('span','单圈 '+(t.route.length/1000).toFixed(2)+' km'),node('span','先攻判定 '+gateMeters+' m'),node('b',turnDir<0?'↰　左弯争先':turnDir>0?'↱　右弯争先':'↑　直道冲刺'))
    $('courseRoute').replaceChildren(outline(t))
    const hero=$('courseCover')
-   hero.replaceChildren();image(hero,cover(t.id))
+   hero.replaceChildren();picture(hero,all.find(x=>x.id===t.id),image)
    const dirs=$('directions')
    dirs.replaceChildren()
    if(all.some(x=>x.id===id+'-rev'))for(const [key,text] of [[id,'正向'],[id+'-rev','反向']]){

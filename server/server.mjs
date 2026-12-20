@@ -23,9 +23,7 @@ import {resolveTrackSpec,wireTrackSpec} from '../racing/track-physics.mjs'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const read=f=>readFileSync(f,'utf8')
 const prints=cardFiles(catalog,pack.files)
-const lobbyMedia=Object.fromEntries([...pack.files.keys()]
- .filter(key=>key.startsWith('lobby/')||/^speed-art\/51160037[34]\.webp$/.test(key))
- .map(key=>[key.split('/')[1].split('.')[0],'/'+key]))
+const {lobbyMedia}=pack
 const bundle=(await build({plugins:[pack.plugin],absWorkingDir:process.cwd(),define:{LOBBY_MEDIA:JSON.stringify(lobbyMedia),BUILD_INFO:JSON.stringify({rules:rulesVersion.slice(0,12),version:JSON.parse(read('../package.json')).version,started:Date.now(),packFiles:pack.files.size,skipped:pack.skipped,models:pack.embeddedCount}),PACK_NAMES:JSON.stringify(pack.names),PACK_VOICE:JSON.stringify(pack.voices.client),PACK_SOUNDS:JSON.stringify(pack.sounds),CARD_SOURCES:JSON.stringify(prints.sources)},entryPoints:['../client/client.js'],bundle:true,write:false,minify:true})).outputFiles[0].contents
 const assets=new Set(readdirSync('../assets/media').filter(n=>/^[a-zA-Z0-9]+[.](json|png|wav)$/.test(n)).map(n=>'/assets/'+n))
 for(const name of pack.files.keys())if(name.startsWith('assets/'))assets.add('/'+name)
@@ -262,7 +260,7 @@ function join(ws){
     if(!ready[p]){
      // Only classic clients that never sent a track confirmation may omit the hash.
      if('trackHash' in m)legacy=false
-     if(m.trackHash!==trackSpec.hash&&!(legacy&&trackSpec.id==='classic')){
+     if(m.trackHash!==trackSpec.hash&&!(legacy&&trackSpec.id==='classic'&&trackSpec.revision==null)){
       legacy=false;invalidateTrack(p)
       send(p,{type:'trackMismatch',roomTrack:wireTrackSpec(trackSpec),localHash:m.trackHash,message:'本地赛道与房间锁定赛道「'+trackSpec.name+'」不一致，请确认同步后再准备'})
       return

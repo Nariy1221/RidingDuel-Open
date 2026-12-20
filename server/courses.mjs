@@ -2,19 +2,52 @@ import {readFileSync,statSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {dirname,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import allTracks from './course-v3.mjs'
+import update from './course-update.mjs'
 import manifest from './course-files.mjs'
 
+// Accept reviewed renderers only as a coherent set. Mixing district
+// generations would silently drop clearance or scene-specific props.
+const earlier={
+ "racing/road.js": [
+  21439,
+  "4abd8933e1ea27f72c81d67af38ec859cff0950a2d232ba9ca3357a2a878339c"
+ ],
+ "racing/duel-district.js": [
+  2652,
+  "2bae5967cd01902408d81630d4f1473971eeb4e2e5734cfb86e5638180e45b41"
+ ],
+ "racing/earth-art.js": [
+  24779,
+  "793681c9b4e269e8df86a7fc822286b9bf5fc5947e382d3c4b0c5cfd3a841c6a"
+ ],
+ "racing/condor-sky.js": [
+  4103,
+  "8f259e03f3f8bff54c3e6b39c5672a477fcabf55d75296dcf357ef6a99487442"
+ ]
+}
+const previousClassic=[21889, "1d51c6b4c1339cf8dc8bd4f996fe176b2a5d7f2617b0a01afab6400cdd9427ca"]
 const base=fileURLToPath(new URL('../',import.meta.url))
 // Only exact reviewed browser modules, never resolve imports relative to the pack.
 export function loadCourses(get,skipped){
  try{
   if(!get('maps/enhanced'))return
   const scenes=new Map(),modules=new Map(),data={}
-  for(const [file,[length,hash]] of Object.entries(manifest)){
+  // Keep only generations whose entire prefix matches. Shared files
+  // can belong to several generations, but mixed updates cannot pass.
+  let candidates=[manifest,{...manifest,...earlier},{...manifest,...earlier,'racing/road.js':previousClassic}]
+  if(Object.keys(update).length)candidates.push({...manifest,...update})
+  if(Object.keys(allTracks).length)candidates.push({...manifest,...allTracks})
+  for(const file of Object.keys(manifest)){
    const path=get('maps/enhanced/'+file)
-   if(!path||statSync(path).size!==length)throw Error(file)
+   if(!path)throw Error(file)
+   const stat=statSync(path)
+   candidates=candidates.filter(g=>g[file][0]===stat.size)
+   if(!stat.isFile()||!candidates.length)throw Error(file)
    const bytes=readFileSync(path)
-   if(createHash('sha256').update(bytes).digest('hex')!==hash)throw Error(file)
+   const digest=createHash('sha256').update(bytes).digest('hex')
+   candidates=candidates.filter(g=>g[file][0]===bytes.length&&g[file][1]===digest)
+   if(!candidates.length)throw Error(file)
    if(file.endsWith('.glb'))scenes.set('/wii/'+file.replace('-','/'),bytes)
    else if(file.endsWith('.json'))data[file.slice(4,-5)]=JSON.parse(bytes.toString('utf8'))
    else modules.set(resolve(base,file),bytes)
