@@ -8,7 +8,7 @@ Race for the first turn, then duel while you ride. Play against the computer or 
 
 | Windows version | Which one should I choose? |
 | --- | --- |
-| [0.8.1 source code](https://github.com/Nariy1221/RidingDuel-Open/archive/refs/tags/v0.8.1.zip) | Choose this for extra tracks. The first launch needs an internet connection to set up the game automatically. |
+| [0.9.0 source code](https://github.com/Nariy1221/RidingDuel-Open/archive/refs/tags/v0.9.0.zip) | Choose this for the latest duel controls and monster animations. The first launch needs an internet connection to set up the game automatically. |
 | [0.4.18 player bundle](https://github.com/Nariy1221/RidingDuel-Open/releases/tag/v0.4.18) | Choose this for offline setup. Download the file with `Play` in its name. Pick `x64` for most PCs or `arm64` for Windows on ARM. This version lacks track expansion support. |
 
 [Alternate download on Lanzou](https://wwarn.lanzouw.com/b0waabwta) · Access code `1234`
@@ -23,7 +23,7 @@ Race for the first turn, then duel while you ride. Play against the computer or 
 
 ## Asset packs and tracks
 
-The base game includes one circuit, 逐光环道, and supports full duels. A matching expansion for 0.8.1 adds **eight tracks for a total of nine**. The optional enhanced pack adds seven circuits and six reverse layouts, bringing the total to **22 choices**. It requires a build that supports `maps/enhanced`. Asset packs are separate from the source download.
+The base game includes one circuit, 逐光环道, and supports full duels. A matching expansion for 0.9.0 adds **eight tracks for a total of nine**. The optional enhanced pack adds seven circuits and six reverse layouts, bringing the total to **22 choices**. It requires a build that supports `maps/enhanced`. Asset packs are separate from the source download.
 
 | What you have | How to install it |
 | --- | --- |
@@ -46,10 +46,12 @@ Still seeing one track? Check that `Pack/maps/` contains matching copies of `rou
 
 ## Major updates
 
-### 0.9.0-rc.1 · Monster presentation
+### 0.9.0 · Monster formations, combat and Synchro selection
 
-- Updated summon, revival and battle animations. Negated monsters now show one status icon. Improved formations and visibility in crowded scenes.
-- Optional local packs can configure monster scale, materials and combat animations by card ID. The base game keeps its built-in visuals.
+- **Formation and visibility** — Monsters spread around the bike at different heights. Crowded fields and low ceilings now trigger adjustments to spacing, camera position and nameplates. Pose and lighting updates take less work when the field is full.
+- **Battle animations** — Destruction, banishment and changes of control have distinct transitions. Cancelling an attack during a replay or interrupting the Battle Phase clears the attacking copy.
+- **Summons** — Raised summon rings above the road. Revived monsters use the monster animation and display a single icon when their effects are negated.
+- **Synchro selection** — When the rules allow cards in hand as Synchro Materials, you can now select them in the preview.
 
 ### 0.8.1 · Chain prompts and draws
 
@@ -59,12 +61,12 @@ Still seeing one track? Check that `Pack/maps/` contains matching copies of `rou
 
 - **Decks** — Choose from 2,563 additional Normal, Quick-Play, Continuous, Equip and Ritual Spells. Speed World reserves the Field Zone. All six presets are unchanged.
 - **Damage** — Activating a non-Speed Spell Card deals 2,000 damage to you under either Speed World. Setting it or using the effect of an already face-up card does not trigger this damage.
-- **Card art** — A matching pack provides WebP images for 148 Speed Spells and both Speed Worlds. Hover over the world selector or the current world during a duel to see the card.
+- **Field card details** — Hover over a Speed World before the race or its name during a duel to inspect the field card.
 - **Duel controls** — Search by name or ID when declaring a card. The field summary shows cards revealed by ongoing effects. Keep the original game version for old replays.
 
 ### 0.7.0 · Pre-race setup, duel controls and track updates
 
-- **Track updates** — The matching pack supports independent updates for 16 circuits and six reverse layouts. Six Earthbound previews now show distinctive landmarks from the updated tracks. Hummingbird uses its original colors.
+- **Track loading** — The game loads track data separately, so routes, directions and previews can be updated independently for each circuit.
 - **Before the race** — Choose a rider independently of your deck in solo mode. Check the track direction, Speed World rules and graphics quality before starting.
 - **Hands and selection** — Browse long hands with the mouse wheel or side arrows. Switch long lists between a single row and four columns. Click outside the Extra Deck to close it unless a choice is required.
 - **Card zones** — Open the Extra Deck, Graveyard or banished cards beside your hand. Select a highlighted card to activate its effect. Triggered effects have separate prompts. When reviving a monster, check whether the prompt asks for a card from your hand or a revival target.
@@ -72,12 +74,12 @@ Still seeing one track? Check that `Pack/maps/` contains matching copies of `rou
 
 **Older replays** — Replay data now includes banished cards. Keep the version you used to record older matches and use it for playback to avoid a version mismatch.
 
-**0.6.0 · Field controls, enhanced tracks and audio**
+**0.6.0 · Field controls, driving controls and audio**
 
 - **Playing and attacking** — Drag a card from your hand onto an action and release to confirm. Normal Summons allow face-up Attack or Defense Position. Click an attack target directly on the field.
 - **Synchro Summons and chains** — Pick a monster from the Extra Deck. Quick mode confirms a single valid material combination automatically and lets you choose when several are available. Effect prompts, chain displays and recovery after cancelling a selection have been improved.
-- **Tracks** — The matching enhanced pack adds seven tracks and six reverse layouts for 22 choices in total. Held driving controls carry over when you cross the first-turn line.
-- **Audio** — Compatible packs support rider-specific voice cues and riding, collision and duel sounds. Drawing through an effect no longer interrupts the voice line explaining it. Background music transitions more smoothly through the countdown.
+- **Driving controls** — Held driving controls carry over when you cross the first-turn line.
+- **Audio** — Drawing through an effect no longer interrupts the voice line explaining it. Background music transitions more smoothly through the countdown.
 
 **0.5.0** adds track selection, custom routes and a distance indicator for the first-turn line. The game now tries to reconnect automatically. Rider transitions are smoother and draw animations better match voice cues.
 
