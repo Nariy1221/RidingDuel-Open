@@ -56,10 +56,24 @@ function support(b){
   }
  })
 }
+// Blend from the losing rider's km/h into the stunt's m/s before the fall.
+// Integrate the same velocity correction for the road, wheels and particles.
+const blend=.6
+let entryDelta=0
+function enter(f,motion){
+ // Both road renderers ask for distance and speed before the first render().
+ f.entrySpeed??=f.p?motion?.otherV:motion?.v
+ entryDelta=f.entrySpeed==null?0:f.entrySpeed/3.6-v0
+}
 function travel(t){
  const u=Math.min(t,zero+impact),slide=Math.max(0,u-zero-fall)
  const after=clamp(t-zero-impact,0,settle)
- return v0*u-.5*drag*slide*slide+4.8*after*(1-.5*after/settle)
+ const lead=Math.min(u,blend)
+ return entryDelta*lead*(1-.5*lead/blend)+v0*u-.5*drag*slide*slide+4.8*after*(1-.5*after/settle)
+}
+function speed(a){
+ if(a>=impact)return 4.8*(1-clamp((a-impact)/settle,0,1))
+ return v0+entryDelta*Math.max(0,1-a/blend)-drag*Math.max(0,a-fall)
 }
 function pose(b,t){
  const a=t-zero,post=Math.max(0,a-impact),u=Math.min(a,impact),bank=S(fall,scrape,u),touch=u-scrape
@@ -204,10 +218,10 @@ function render(f){
 }
 function clear(){
  if(!active)return
- active=null;paint(cam,()=>{});cards.visible=true
+ active=null;entryDelta=0;paint(cam,()=>{});cards.visible=true
  shadow.visible=false
  for(const o of smoke)o.visible=false
  for(const b of bikes){b.visible=true;b.shadow.visible=true;b.rotation.order='XYZ';b.position.y=0}
 }
-return {hurt,render(f){shadow.visible=true;render(f)},clear,travel,speed:a=>a>=impact?4.8*(1-clamp((a-impact)/settle,0,1)):v0-drag*Math.max(0,a-fall)}
+return {hurt,render(f){shadow.visible=true;render(f)},clear,enter,travel,speed}
 }

@@ -1033,10 +1033,10 @@ function tick(now){
  if(s.action>=0)s.attackTime=Math.max(s.attackTime,s.strike?.began!=null?(now-s.strike.began)/1000:s.attackTime+dt)
  s.steer=Number(keys.has('KeyD'))-Number(keys.has('KeyA'))
  if(s.bounce&&(s.bounce.age+=dt)>.85)delete s.bounce
- if(game||s.phase==='race')sampleMotion(now)
+ const moving=game?(game.winner==null||busy):s.phase==='race'
+ if(moving&&!s.fall)sampleMotion(now)
  if(audio){
   mix.init(audio)
-  const moving=game?(game.winner==null||busy):s.phase==='race'
   const m=s.motion
   const r=moving&&m?{...m.own,enemySpeed:m.otherV,enemyMeters:m.other.meters,foeX:m.other.x}:moving||msg?.stage==='count'?{...s.race,foeX:s.foeX}:null
   mix.ride(enabled,r,keys.has('KeyW')||!!(s.countdown!=null&&s.rev>.3),keys.has('KeyS'),!!game,manual,s.fall)

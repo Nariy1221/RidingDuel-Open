@@ -67,6 +67,7 @@ export function loadCourses(get,skipped){
     const road=bytes.toString('utf8')
     if(!road.includes(line))throw Error(file)
     const adapted=road.replace(line,'state.trackMeters=dist;state.duelMix=focusMix(state,dt)')
+     .replace('if(f.base==null){','if(f.base==null){crash.enter(f,state.motion);')
      .replace('tmp.multiplyMatrices(s.matrix,m)','roadInstance(state,s,m,tmp)')
      .replace('crash.render(f)','crash.render(f);cards.fallFrame(state,me,foe,t,dt)')
      .replace('ride(me,foe,t,state,dt)','crash.hurt(state.hits);ride(me,foe,t,state,dt,{xAt:curve,yawAt,turn:T.MathUtils.clamp(la.leanBend/.0019,-1,1),course:wii.enabled?wii:null})')

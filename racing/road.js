@@ -227,6 +227,7 @@ export function road(dt,state){
  if(f){
   if(f.base==null){
    f.base=dist
+   crash.enter(f,state.motion)
    f.x=f.p?foeLane:offset
    if(sun.visible){
     const bike=f.p?foe:me

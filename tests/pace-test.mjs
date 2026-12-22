@@ -96,3 +96,31 @@ advance(rebound,[{manual:true},{manual:true}],.4)
 assert(rebound[1].x-rebound[0].x>5)
 assert(rebound[0].speed>speedAfter)
 console.log('PASS rebound',rebound.map(b=>[b.x.toFixed(2),b.change]))
+
+// A lethal state reuses the last tick. The CPU path may still emit one pace
+// after it. Both screens must ride up to the skid cue without another hit.
+const packet={stamp:0,race:[{x:-2,meters:100,speed:144},{x:2,meters:90,speed:108}]}
+for(const winner of [0,1]){
+ const game={winner,sides:[0,1].map(p=>({lp:p===winner?4000:0})),
+  events:[{kind:'damage',p:1-winner,n:2500,hit:'direct'}]}
+ const feeds=[timeline(0),timeline(1)]
+ for(const stream of feeds){
+  stream.add(packet,0)
+  stream.add({...packet,stage:'end',game},0)
+  stream.add({...packet,stamp:50},50)
+ }
+ for(const ms of [320,1000,3200,6480]){
+  const [a,b]=feeds.map(stream=>stream.read(ms))
+  assert(Math.abs(a.meters-(100+(ms-70)*40/1000))<1e-7)
+  assert(Math.abs(b.meters-(90+(ms-70)*30/1000))<1e-7)
+  assert.deepEqual(a.own,b.other)
+  assert.deepEqual(a.other,b.own)
+ }
+ const next=timeline(winner)
+ next.add(packet,0)
+ assert.equal(next.read(320).meters,next.read(6480).meters)
+ next.add({...packet,stage:'end',game},6480)
+ assert.equal(next.read(6480).meters,winner?97.5:110)
+ assert.equal(next.read(7480).meters,winner?127.5:150)
+}
+console.log('PASS knockout coast, duplicate stamp, CPU trailing tick, both seats and disconnect cap')
