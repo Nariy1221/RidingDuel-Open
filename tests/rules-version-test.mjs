@@ -12,8 +12,8 @@ assert.equal(mixed.version,rulesVersion)
 
 // Independent golden vectors from actual 400c879 recordings. No play data.
 const fixture=JSON.parse(read('tests/replay-013-fixture.json'))
-export const oldVersions=[fixture.archive,fixture.windows]
-export const compatible=rulesVersion===fixture.fixed
+export const oldVersions=[fixture.archive,fixture.windows,fixture.fixed]
+export const compatible=rulesVersion===fixture.semantic
 for(const fingerprint of [current,windows,mixed]){
  for(const id of oldVersions)assert.equal(fingerprint.matches(id),compatible)
  for(const id of [null,{},rulesVersion.slice(0,12),'0.13.0','0'.repeat(64)])assert.ok(!fingerprint.matches(id))

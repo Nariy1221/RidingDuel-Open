@@ -7,6 +7,10 @@ const speed=new Map(read('pool/speed-cn.txt').trim().split(/\r?\n/).map(line=>{
  return [+key,{desc:cost+desc+'。',name}]
 }))
 const clean=s=>String(s).replaceAll('<','＜').replaceAll('>','＞').replaceAll('&','＆')
+// Schema 1 hashed visible labels. Retain only names actually replaced by
+// optional translations, without mutating the live catalog during verification.
+const originals=new WeakMap()
+export const builtinName=card=>originals.get(card)??card?.name
 export function localize(catalog){
  let cards={}
  try{cards=JSON.parse(read('cache/cn.json')).cards||{}}catch{}
@@ -35,6 +39,7 @@ export function localize(catalog){
   if(!row||!Array.isArray(row[0])||!row[0][0]||!row[1])continue
   const [names,desc]=row
   c.aliases=[...new Set([...(c.aliases||[]),c.name,...names].map(clean))]
+  originals.set(c,c.name)
   c.name=clean(names[0]);c.desc=clean(desc);c.source='百鸽'
  }
 }

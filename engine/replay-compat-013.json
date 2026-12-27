@@ -1,15 +1,10 @@
 {
   "revision": "400c879835afdcd041ffb1ec53eac406d51ca21d",
-  "binding": "c2b52fb8e45ad5dc02047fdcf2c4fd07c86cda16a8dfefc7285cb07196c2a7df",
-  "restore": [
-    [
-      "import {rulesVersion} from './rules-version.mjs'",
-      "import {readFileSync} from 'node:fs'"
-    ],
-    [
-      "export {rulesVersion}",
-      "export const rulesVersion=hash(['engine.mjs','attack-history.mjs','material-sum.mjs','printed-rules.mjs','card-data.mjs','../package-lock.json'].map(f=>hash(readFileSync(new URL(f,import.meta.url)))).join())"
-    ]
+  "normalizedRevision": "1f531fac41acc0c9c896e60aee5d8d3cdc54ef5b",
+  "binding": "29e0c540e789efc3f141c2c7c8bcd5002b59e6d4f3cd2b1c5c3bfccf155a9bb3",
+  "engines": [
+    "92a191ae2ecd87aaf4873333f560c0e7ccebe71982430f409b04165b975c4089",
+    "498abe03e320fd0e7676f77c5c16ce920131b2440386a824216e76c3e1b7a45f"
   ],
   "endings": {
     "engine/attack-history.mjs": "1111111111111111111111111111111111111111111111111111111111111111111111111111111",

@@ -4,13 +4,32 @@ import {departureKind,battleRisk,signal} from './visual-moves.mjs'
 import {levels,validSum,sumChoice} from './material-sum.mjs'
 import {read,declarationPool} from './card-data.mjs'
 import {openScripts} from '../tools/scripts.mjs'
+import {builtinName} from './chinese.mjs'
 import {rulesVersion} from './rules-version.mjs'
 import {createHash,randomBytes} from 'node:crypto'
 import createCore,{OcgQueryFlags as Q,OcgDuelMode as D,OcgMessageType as M,OcgProcessResult as P,OcgResponseType as R,SelectIdleCMDAction as A,SelectBattleCMDAction as B} from 'ocgcore-wasm'
 import {deck,catalog,shuffled} from './decks.mjs'
 const hash=value=>createHash('sha256').update(value).digest('hex')
 export {rulesVersion}
-export const stateHash=d=>hash(JSON.stringify([d.view(0),d.view(1)]))
+// UI rows hide core commands and may contain localized names. Include the
+// ordered unredacted question and all response payloads in the private digest.
+// Never expose these (including hidden card identities) in view() or the file.
+const questions=new WeakMap()
+export function stateHash(d,choice=null){
+ const views=[d.view(0),d.view(1)]
+ for(const view of views){
+  if(!view.prompt)continue
+  const {title,rows,...prompt}=view.prompt
+  view.prompt={...prompt,rows:rows.map(({label,effect,...row})=>row)}
+ }
+ const commands=d.prompt?.rows.map(r=>r.data)
+ return hash(JSON.stringify([views,questions.get(d.prompt),commands,choice],(key,v)=>{
+  if(typeof v==='bigint')return {bigint:String(v)}
+  // The cause and target codes remain in the chain; this suffix is translated.
+  if(key==='stopTune'&&typeof v==='string')return true
+  return v
+ }))
+}
 const source=openScripts()
 const cache=new Map()
 function lua(name){
@@ -110,7 +129,7 @@ function lua(name){
 }
 const lib=await createCore({sync:true})
 const team={drawCountPerTurn:1,startingDrawCount:5,startingLP:4000}
-const name=id=>catalog[id]?.name||'盖卡'
+const cardName=(id,bare)=>bare?builtinName(catalog[id]):catalog[id]?.name
 const index=c=>c.sequence+(c.location===8?5:0)
 // aux.Stringid packs a card number above a 20-bit string index.
 export function effectText(v){
@@ -138,7 +157,8 @@ export function effectText(v){
   62991792:['检索四星以下恶魔族怪兽']
  })[id]?.[slot]
 }
-function menu(m){
+function menu(m,bare){
+ const name=id=>cardName(id,bare)||'盖卡'
  const rows=[],type=R[M[m.type]]
  let title='选择操作',multi
  const add=(label,data,c)=>rows.push({label,effect:effectText(c?.description),place:data.places?.[0]?.sequence,zone:c?.location,enemy:c?c.controller!==m.player:undefined,slot:c?.sequence,data:{type,...data},code:c?.code,hand:c?.location===2&&c.controller===m.player?c.sequence:undefined})
@@ -195,7 +215,7 @@ function menu(m){
   break
  case M.ANNOUNCE_CARD:
   title='宣言卡名'
-  for(const {id,name} of declarationPool(m.opcodes))add((catalog[id]?.name||name)+' · '+id,{card:id})
+  for(const {id,name} of declarationPool(m.opcodes))add((cardName(id,bare)||name)+' · '+id,{card:id})
   break
  case M.ANNOUNCE_RACE:case M.ANNOUNCE_ATTRIB:{
   const race=m.type===M.ANNOUNCE_RACE
@@ -254,7 +274,8 @@ export class Duel{
   const training=process.env.RD_DEV==='1'?options.setup?.training:null
   const config=p=>training?{...team,startingLP:training[p^first].lp,startingDrawCount:0}:team
   if(options.preview)this.trace={seed:seed.map(String),decks:[],steps:[],...(training?{training}:{})}
-  if(options.record)this.recording={schema:1,rulesVersion,first,world,cpu:options.cpu??-1,seed:seed.map(String),decks:[],steps:[],winner:null}
+  this.bareNames=options.bareNames===true
+  if(options.record)this.recording={schema:2,rulesVersion,first,world,cpu:options.cpu??-1,seed:seed.map(String),decks:[],steps:[],winner:null}
   const h=this.h=lib.createDuel({flags:D.MODE_MR1&~D.ONE_FACEUP_FIELD,seed,team1:config(0),team2:config(1),cardReader:read,scriptReader:lua,errorHandler:(t,s)=>this.errors.push(s)})
   for(const f of ['constant.lua','utility.lua'])if(!lib.loadScript(h,f,lua(f)))throw Error(f)
   for(const p of [0,1]){
@@ -315,7 +336,7 @@ export class Duel{
   if(!['SELECT_UNSELECT_CARD','SELECT_CARD','SELECT_PLACE','SELECT_POSITION'].includes(this.prompt?.kind))this.summoning=false
   if(this.trace)this.trace.steps.push([seat,structuredClone(i)])
   if(this.recording){
-   this.recording.steps.push({seat,index:structuredClone(i),state:stateHash(this)})
+   this.recording.steps.push({seat,index:structuredClone(i),state:stateHash(this,[seat,i])})
    this.recording.winner=this.winner??null
   }
   return true
@@ -501,7 +522,7 @@ export class Duel{
         if(l.code===50091196&&this.active!==l.p&&!l.tuning&&!l.negated){
          const cause=this.links.slice(l.link).flatMap(x=>x.targets).find(t=>t.zone===4&&t.gone&&t.p===l.p&&t.publicCode)
          if(l.left||cause){
-          l.stopTune=l.left?'方程式同调士已离场，无法同调':name(cause.publicCode)+'已离场，没有合法同调组合'
+          l.stopTune=l.left?'方程式同调士已离场，无法同调':(cardName(cause.publicCode,this.bareNames)||'盖卡')+'已离场，没有合法同调组合'
           const event=this.events.findLast(e=>e.kind==='solving'&&e.link===l.link)
           if(event)event.stopTune=l.stopTune
          }
@@ -663,7 +684,8 @@ export class Duel{
    if(![M.SELECT_CARD,M.SELECT_TRIBUTE,M.SELECT_PLACE,M.SELECT_YESNO,M.SELECT_UNSELECT_CARD,M.SELECT_OPTION].includes(last.type))this.normalChoice=null
    if(last.type===M.SELECT_CHAIN&&!last.selects.length){lib.duelSetResponse(h,{type:R.SELECT_CHAIN,index:null});continue}
    if([M.SORT_CARD,M.SORT_CHAIN].includes(last.type)){lib.duelSetResponse(h,{type:R.SORT_CARD,order:null});continue}
-   this.actor=last.player^this.first;this.prompt=menu(last)
+   this.actor=last.player^this.first;this.prompt=menu(last,this.bareNames)
+   questions.set(this.prompt,last)
    const q=this.prompt
    if(last.type===M.SELECT_IDLECMD||last.type===M.SELECT_BATTLECMD){this.summon=null;this.attack=null;this.retargeting=false}
    if(last.type===M.SELECT_YESNO&&Number(last.description)===31&&(this.aim||this.repick)){

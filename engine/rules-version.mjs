@@ -11,19 +11,20 @@ const digest=sources=>hash(sources.map(hash).join(','))
 function legacyVersions(sources){
  const versions=new Set()
  if(JSON.parse(sources.at(-1)).version!=='0.13.0')return versions
- const {binding,restore,endings}=JSON.parse(readFileSync(new URL('./replay-compat-013.json',import.meta.url),'utf8'))
+ const {binding,engines,endings}=JSON.parse(readFileSync(new URL('./replay-compat-013.json',import.meta.url),'utf8'))
  if(hash(JSON.stringify(sources))!==binding)return versions
- const archive=sources.slice()
- // The old engine fingerprinted its own import and export declarations.
- for(const [current,old] of restore)archive[0]=archive[0].replace(current,old)
- const windows=archive.map((source,i)=>{
+ // Only the engine module changed. Recompute the other five components
+ // from the bound sources, including the original Windows line endings.
+ const windows=sources.map((source,i)=>{
   const bits=endings[files[i]]
   if(!bits)return source
   let n=0
   return source.replaceAll('\n',()=>bits[n++]==='1'?'\r\n':'\n')
  })
- versions.add(digest(archive))
- versions.add(digest(windows))
+ const combine=(engine,rest)=>hash([engine,...rest.slice(1).map(hash)].join(','))
+ versions.add(combine(engines[0],sources))
+ versions.add(combine(engines[0],windows))
+ versions.add(combine(engines[1],sources))
  return versions
 }
 
