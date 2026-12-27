@@ -291,12 +291,17 @@
 @media(prefers-reduced-motion:reduce){.fieldPick,.duelMat{animation:none}.fieldPick.leaving{display:none}}
 
 #battleGuide{position:absolute;inset:0;z-index:3;pointer-events:none}
-#battleGuide svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 2px 4px #391b03) drop-shadow(0 0 9px #f9a547)}
+#battleGuide svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+/* Reuse the exact curve and circles for a crisp edge and warm outer halo. */
+.attackGlow{--attack-ink:#f9a547;--attack-ring:19;--attack-line:22;opacity:.24}
+.attackEdge{--attack-ink:#391b03;--attack-ring:10;--attack-line:13;opacity:.72}
 #battleGuide:not([data-stage=declare]) svg,#battleGuide strong:empty{display:none}
-.attackStart,.attackEnd,.attackPath{fill:none;stroke-width:5;stroke:#ffda65}
-.attackStart{stroke:#8ff8ec}
+.attackStart,.attackEnd,.attackPath{fill:none;stroke-width:var(--attack-ring,5);stroke:var(--attack-ink,#ffda65)}
+.attackStart{stroke:var(--attack-ink,#8ff8ec)}
 .attackEnd{stroke-dasharray:55 15}
-.attackPath{stroke-width:8}
+.attackPath{stroke-width:var(--attack-line,8)}
+use.attackEdge,use.attackGlow{--attack-tip:none}
+.attackPath{marker-end:var(--attack-tip,url(#attackTip))}
 #battleGuide strong,.attackReady span{position:absolute;background:#101a29ee;color:#ffde91;border:1px solid #ffdb805e;box-shadow:0 4px 22px #0006}
 #battleGuide strong{left:50%;transform:translateX(-50%);top:223px;padding:11px 24px;font-size:25px;white-space:nowrap}
 .attackReady span{left:-41px;top:-15px;font-size:16px;line-height:30px;width:82px;text-align:center;font-weight:bold}
@@ -322,7 +327,8 @@
 #app .attackPanel .cancelAttack small{margin-left:10px;color:#ffce9c}
 .attackSource:before{display:none}
 .attackRow button.opponentCard:is(:hover,:focus-visible):after{content:"↑";position:absolute;bottom:-28px;left:50%;transform:translateX(-50%);color:#ffda76;font:700 24px/1 Arial}
-#battleGuide[data-stage=declare] svg{animation:aimEnter .16s ease-out both}
+@keyframes guideIn{from{opacity:0}to{opacity:1}}
+#battleGuide[data-stage=declare] svg{animation:guideIn .16s ease-out both}
 
 .riderTarget .helmet{width:148px;height:170px;display:grid;place-items:center}
 .helmet svg{width:100%;filter:drop-shadow(0 4px 10px #060a16)}

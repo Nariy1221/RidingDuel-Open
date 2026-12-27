@@ -1,3 +1,4 @@
+import {poseBounds} from './pose-bounds.js'
 import {rig983} from './rig983.js'
 import {spec983} from './spec983.js'
 import {doppel930,fist930} from './pair930.js'
@@ -245,6 +246,7 @@ export function animatedActor(data,env={}){
   const geometry=new T.BufferGeometry(),pos=new T.BufferAttribute(new Float32Array(uv.length/2*3),3)
   pos.setUsage(T.DynamicDrawUsage)
   geometry.setAttribute('position',pos)
+  poseBounds(geometry)
   geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geometry.setIndex(index)
   geometry.setAttribute('occlusion',new T.Float32BufferAttribute(ao??new Float32Array(uv.length/2).fill(1),1))
   geometry.setAttribute('zoneAttr',new T.Float32BufferAttribute(zone??new Float32Array(uv.length/2),1))

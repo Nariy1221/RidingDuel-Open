@@ -21,6 +21,7 @@ export function makeFlow(body,track,flow){
   const geo=new T.BufferGeometry()
   for(const [name,a] of Object.entries(g.attributes))geo.setAttribute(name,a)
   geo.setIndex(indices)
+  geo.computeBoundingSphere=g.computeBoundingSphere
   return geo
  }
  const solid=subset(base),layer=subset(fx)

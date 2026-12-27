@@ -2,7 +2,7 @@
 export function battleGuide({fieldAnchor,riderAnchor,seat,name}){
  const layer=document.createElement('div')
  layer.id='battleGuide'
- layer.innerHTML='<svg viewBox="0 0 1600 900"><defs><marker id="attackTip" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto"><path d="M0 0 L5 3 L0 6 L1.6 3Z" fill="#ffde72"/></marker></defs><circle class="attackStart" r="40"/><path class="attackPath" marker-end="url(#attackTip)"/><circle class="attackEnd" r="45"/></svg><strong></strong><div class="attackReady"></div>'
+ layer.innerHTML='<svg viewBox="0 0 1600 900"><defs><marker id="attackTip" markerWidth="6" markerHeight="6" refX="4.5" refY="3" orient="auto"><path d="M0 0 L5 3 L0 6 L1.6 3Z" fill="#ffde72"/></marker></defs><use href="#attackInk" class="attackGlow"/><use href="#attackInk" class="attackEdge" y="2"/><g id="attackInk"><circle class="attackStart" r="40"/><path class="attackPath" marker-end="url(#attackTip)"/><circle class="attackEnd" r="45"/></g></svg><strong></strong><div class="attackReady"></div>'
  document.getElementById('app').append(layer)
  const find=s=>layer.querySelector(s),ready=find('.attackReady'),label=find('strong')
  const svg=find('svg'),path=find('.attackPath'),start=find('.attackStart'),end=find('.attackEnd')
