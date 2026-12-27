@@ -1,6 +1,7 @@
 import {refreshNormals} from './deform.js'
 import {env,atmosphere,specular,bodyLight,fabricLight} from './track-light.js'
 import * as T from 'three'
+export const bayState={value:new T.Vector3()}
 export {upgraded}
 export const mode={value:3},sun={value:new T.Vector3()},sky={value:new T.Color()},key={value:new T.Color()},fog={value:new T.Color()},strength={value:1}
 const hd=new WeakMap(),hooks=[],seen=new WeakSet(),worlds=new WeakSet()
@@ -61,7 +62,7 @@ export function grade(m,role,refresh=false){
   old.call(this,sh,r)
   const marker='#include <colorspace_fragment>'
   if(sh.fragmentShader.includes("uniform vec3 artSun")||!sh.fragmentShader.includes(marker))return
-  Object.assign(sh.uniforms,env,fx,{upgrade858:upgraded,artMode:mode,artSun:sun,artSky:sky,artKey:key,artFog:fog,artPower:strength})
+  Object.assign(sh.uniforms,env,fx,{bay39:bayState,upgrade858:upgraded,artMode:mode,artSun:sun,artSky:sky,artKey:key,artFog:fog,artPower:strength})
   if(m.userData.pilot){
    sh.vertexShader='attribute vec4 pilotTint; varying vec4 vTint;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvTint=pilotTint;')
    sh.fragmentShader='varying vec4 vTint;\n'+sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nif(upgrade858>.5&&artMode>.5){if(vTint.w>1.5) diffuseColor=vec4(vTint.rgb,1.); else if(vTint.w<.5 && vTint.r>.1) diffuseColor.rgb*=vTint.rgb;}')
@@ -81,7 +82,7 @@ export function grade(m,role,refresh=false){
    if(!sh.vertexShader.includes('#include <project_vertex>'))return
    sh.vertexShader='varying vec3 artPos;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nartPos=mvPosition.xyz;')
   }
-  sh.fragmentShader=atmosphere+specular+declarations+(custom?'':'varying vec3 artPos;\n')+'uniform vec3 artSun,artSky,artKey,artFog; uniform float upgrade858,artMode,artPower;\n'+sh.fragmentShader.replace(marker,`
+  sh.fragmentShader=atmosphere+specular+declarations+(custom?'':'varying vec3 artPos;\n')+'uniform vec3 bay39;uniform vec3 artSun,artSky,artKey,artFog; uniform float upgrade858,artMode,artPower;\n'+sh.fragmentShader.replace(marker,`
   #ifdef ACTOR944
   if(raw944){}else if(edit944&&artMode>.5){
    vec3 ac=gl_FragColor.rgb;
@@ -212,6 +213,71 @@ export function grade(m,role,refresh=false){
    }
    `}
    gl_FragColor.rgb=max(ac,vec3(0.));
+   ${m.userData.pilot&&(m.userData.paint862===1||role===2||m.userData.lens)?`
+   if(bay39.z>.5 && artMode>2.5){
+   ${m.userData.paint862===1?'#define BODY39':role===2?'#define SUIT39':'#define LENS39'}
+float vis39=smoothstep(120.,180.,abs(bay39.y+70.))+smoothstep(12.,42.,abs(bay39.x));
+vis39=mix(.24,1.,min(1.,vis39));
+vec3 old39=max(ac,vec3(0.))*mix(vec3(.68,.76,.88),vec3(1.),vis39);
+gl_FragColor.rgb=old39;
+if(artMode>2.5){
+ vec3 local39=cameraPosition+ap*mat3(viewMatrix);vec3 wp=vec3(bay39.x+local39.x,bay39.y-local39.z,local39.y);
+ float roof=(1.-smoothstep(125.,177.,abs(wp.y+70.)))*(1.-smoothstep(17.,44.,abs(wp.x)));
+ float wash=.5+.5*cos(.314159*(wp.y-1.));
+ float h39=smoothstep(.12,1.25,wp.z-0.);
+ vec3 src=diffuseColor.rgb;
+ vec3 N39=normalize(smooth864+vec3(1.e-7));
+ vec3 eye39=normalize(-ap);
+ N39*=dot(N39,eye39)<0.?-1.:1.;
+ vec3 nw=N39*mat3(viewMatrix);
+ float key39=dot(nw,artSun);
+ float fill39=clamp(.48+.5*nw.y,0.,1.);
+ float tone39=smoothstep(-.19,.035,key39)*.57+.43*smoothstep(-.72,.93,key39);
+ float edge39=pow(1.-clamp(dot(N39,eye39),0.,1.),3.);
+ vec3 env39=reflect(-eye39,N39)*mat3(viewMatrix);
+ float ribbon39=1.-smoothstep(.022,.098,abs(env39.y-.31));
+ float rim39=smoothstep(.80,.91,env39.y)*(1.-smoothstep(.94,1.,env39.y));
+ float lamp39=roof*(.36+.64*wash);
+ float red39=smoothstep(.025,.145,src.r-max(src.g,src.b))*smoothstep(.028,.2,src.r);
+ red39*=1.-smoothstep(.18,.43,src.g/max(.001,src.r));
+ float shade39=max(1.-vis39,roof*.65);
+ vec3 settled39=mix(vec3(.72,.80,.96),vec3(1.,.987,.975),vis39);
+ vec3 c39=max(ac,vec3(0.))*settled39;
+ #ifdef BODY39
+ vec3 pigment39=mix(src,texture2D(paint862,vMapUv).rgb,.33);
+ float ivory39=smoothstep(.26,.68,min(pigment39.r,pigment39.g))*(1.-red39);
+ vec3 vermilion39=pigment39*vec3(1.22,.79,.81);
+ vermilion39*=.65+.31*tone39+.115*fill39-.085*shade39;
+ vermilion39+=vec3(.039,.002,.005)*h39*(.66+lamp39);
+ vermilion39+=vec3(.050,.017,.022)*tone39*vis39;
+ vermilion39+=vec3(.038,.015,.023)*edge39;
+ vermilion39*=.8+.2*smoothstep(.08,.65,wp.z-0.);
+ c39=mix(old39,vermilion39,red39*(.54+.34*shade39));
+ c39=mix(c39,min(pigment39*settled39*(.73+.19*tone39),vec3(.86)),ivory39*.68);
+ if(artMode>2.5){
+  float streak=(ribbon39*.059+rim39*.044)*(.38+.62*fill39);
+  c39+=red39*vec3(.91,.72,.85)*(streak*(1.+lamp39)+(.032+.036*lamp39)*edge39);
+  c39+=red39*roof*vec3(.031,.007,.016)*wash*h39;
+  c39+=ivory39*roof*vec3(.008,.045,.068)*h39;
+ }
+ gl_FragColor.rgb=c39;
+ #else
+ if(artMode>2.5){
+  #ifdef SUIT39
+  float cloth=smoothstep(.017,.155,max(src.b,src.r));
+  c39=mix(c39,src*(vec3(.69,.78,.98)+vec3(.36,.25,.09)*tone39),.52);
+  c39+=cloth*vec3(.013,.03,.06)*fill39*(.5+lamp39);
+  c39+=cloth*edge39*vec3(.05,.09,.14);
+  c39+=red39*vec3(.08,.009,.003);
+  #else
+  c39+=vec3(.03,.084,.119)*(ribbon39+edge39)*(.4+lamp39);
+  #endif
+  gl_FragColor.rgb=c39;
+ }
+ #endif
+}
+
+   }`:''}
   }
   ${marker}`)
  }

@@ -1,0 +1,10 @@
+export default {
+  "anchors.bin": "b4f51f81e31bad01a0dd07547811eaddf30bd4c9115d6cce0a29ebea0d589db2",
+  "cover.jpg": "a133a9195e2c13dfe000b20de3252a2688bb134d612aa365264b925d3adc2580",
+  "facades.bin": "0a28fca679406d8d35cc11ee2922e9f993513a4a1e254b5718a6f0e80bef255d",
+  "geometry.bin": "8dea8fe28b57f5bb9582e6ed554bdd90edaa81e61ae011b24a174f7eaf01842c",
+  "road.js": "b15e2a5e5e3b361947d9b8bd870b58ff2e0ecafb63892fa54d11bff7281ba2db",
+  "route.json": "f98b0fa0aa98def66cc1b91acc2bf5c04daf66fe14c6119edf5109ea5c904e9c",
+  "sky.png": "002c1d23729211e98052df37f4658647b8128dfe24244a8b54ab80978db3360d",
+  "world.json": "68316bfd33845d35673961f50f7fb7094bc571551157dc9f09a4ac28ca58b32d"
+}

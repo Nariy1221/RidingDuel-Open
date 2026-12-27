@@ -1,3 +1,4 @@
+import {readAnime} from './anime.mjs'
 import {supportsArt} from './art.mjs'
 import {readFileSync,statSync} from 'node:fs'
 import {createHash} from 'node:crypto'
@@ -81,15 +82,18 @@ export function loadCourses(get,skipped,art=new Map()){
    }
    else if(file!=='effects/formation.js')modules.set(resolve(base,file),bytes)
   }
+  let anime
   if(supportsArt(get,art)){
+   if(art.has("duel-district.js"))anime=readAnime(get,skipped)
    for(const [name,bytes] of art)if(name.endsWith('.js'))modules.set(resolve(base,'racing',name),bytes)
   }
   // Both verified variants must expose the same tunnel and visibility hooks.
   const roadKey=resolve(base,'racing/road.js'),sceneKey=resolve(base,'racing/wii-scene.js')
-  if(modules.has(roadKey))modules.set(roadKey,modules.get(roadKey).toString().replace('if(farBehind)for(const o of cards.children)if(o.userData.p===1)o.visible=false','if(farBehind)for(const o of cards.children)if(o.userData.p===1&&(!state.staged58||rearGap>25||o.position.z>10+(o.dimensions?.z||0)*o.scale.z))o.visible=false'))
+  if(anime)modules.set(roadKey,anime.road)
+  else if(modules.has(roadKey))modules.set(roadKey,modules.get(roadKey).toString().replace('if(farBehind)for(const o of cards.children)if(o.userData.p===1)o.visible=false','if(farBehind)for(const o of cards.children)if(o.userData.p===1&&(!state.staged58||rearGap>25||o.position.z>10+(o.dimensions?.z||0)*o.scale.z))o.visible=false'))
   if(modules.has(sceneKey))modules.set(sceneKey,modules.get(sceneKey).toString().replace(
    'place,surface,heightAt:z','place,surface,get model70(){return active?.model},get courseNumber(){return active?.path.number},heightAt:z'))
-  return {scenes,data,install(build){
+  return {scenes,data,anime,install(build){
    build.onResolve({filter:/[.]m?js$/},args=>{
     if(!args.path.startsWith('.'))return
     const path=resolve(args.resolveDir,args.path)

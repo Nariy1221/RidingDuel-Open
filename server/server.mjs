@@ -7,6 +7,7 @@ import {journal} from './journal.mjs'
 import {createServer} from 'node:http'
 import {once} from 'node:events'
 import {WebSocketServer} from 'ws'
+import {serveAnime} from './anime.mjs'
 import {currentPack as pack} from './pack.mjs'
 import {build} from 'esbuild'
 import {join as pathJoin,isAbsolute} from 'node:path'
@@ -126,6 +127,7 @@ import {musicHandler} from './music.mjs'
 const music=musicHandler()
 const http=createServer((req,res)=>{
  const url=req.url.split('?')[0]
+ if(pack.anime?.has(url))return serveAnime(pack.anime.get(url),req,res)
  if(scar940.has(url))return res.writeHead(200,{'Content-Type':'application/json','Content-Encoding':'gzip'}).end(readFileSync(scar940.get(url)))
  if(speed938.has(url))return res.writeHead(200,{'Content-Type':'application/json','Content-Encoding':'gzip'}).end(readFileSync(speed938.get(url)))
  if(sync936.has(url))return res.writeHead(200,{'Content-Type':'application/json','Content-Encoding':'gzip'}).end(readFileSync(sync936.get(url)))
