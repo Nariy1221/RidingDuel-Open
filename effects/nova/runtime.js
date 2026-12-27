@@ -128,7 +128,7 @@ export function attach(o,asset){
  show(pose,true)
  o.nova.stage=pose.stage
  }
- o.nova={meshes,reset,update,incoming(from){side=from.position.x<o.position.x?-1:1},start(k,t=performance.now()/1000){
+ o.nova={labPalms:()=>palms.map(h=>mount.localToWorld(h.p.clone())),meshes,reset,update,incoming(from){side=from.position.x<o.position.x?-1:1},start(k,t=performance.now()/1000){
   ages[k]=t
   if(k==='death'){ages.hit??=t;if(t-ages.hit>.55)ages.hit=t;ages.death=ages.hit}
   if(k==='death'||k==='away'){ages.back=ages.summon=null}

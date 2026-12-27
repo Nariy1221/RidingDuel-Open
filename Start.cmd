@@ -34,6 +34,12 @@ if not exist "node_modules\.package-lock.json" (
  call :deps
  if errorlevel 1 goto failed
 )
+if "%RD_DEV%"=="1" (
+ node setup.mjs
+ if errorlevel 1 goto failed
+ node tools/dev-host.mjs
+ exit /b
+)
 call npm start
 if not errorlevel 1 exit /b 0
 goto failed
@@ -43,6 +49,10 @@ set "RD_CN=0"
 set "RD_OFFLINE=1"
 "%LOCAL_NODE%" setup.mjs
 if errorlevel 1 goto failed
+if "%RD_DEV%"=="1" (
+ "%LOCAL_NODE%" tools/dev-host.mjs
+ exit /b
+)
 "%LOCAL_NODE%" --no-warnings server/server.mjs
 if not errorlevel 1 exit /b 0
 :failed

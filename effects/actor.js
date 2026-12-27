@@ -288,6 +288,7 @@ export function animatedActor(data,env={}){
  if(data.nova919)root.redFlight=wings919(data.period)
  if(data.red918)root.redFlight=redFlight(data.period)
  const rig=data.junk923||data.refined||data.red918||data.nova919?skin909(tracks,data.skin,data.junk923?360:data.nova919?468:data.red918?492:undefined):null
+ if(rig&&typeof RD_LAB!=='undefined'&&RD_LAB)root.labJoints=rig.world
  const flow=data.flow?makeFlow(body,tracks[0],data.flow):null
  if(data.embers)root.palmFire=palmFire(root,tracks[0],data.embers)
  const cfg=profile(data.code)

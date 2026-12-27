@@ -1,3 +1,4 @@
+import {toolbox} from './lab-tools.js'
 import {listTracks} from '../racing/tracks.mjs'
 import {beats} from '../racing/beats.mjs'
 import {exchange} from '../effects/combat.js'
@@ -69,7 +70,8 @@ export function lab({initial,draw,codes,models,actors,db,actorIds,available,ensu
  state.phase='battle';state.focusDuel=true
  const codeAt=i=>Math.abs(slots[i]),idx=i=>i%5+(i>=5?10:0)
  const label=i=>`${i<5?'我':'敌'}${i%5+1} ${db[codeAt(i)]?.name??'空'}${slots[i]<0?' · 守':''}`
- const snapshot=()=>({version:1,track:track.id,meters:Math.round(m),speed:v,slots:[...slots],slot,rate:+$('rate').value,target:+$('target').value})
+ let tools
+ const snapshot=()=>({version:1,tools:tools?.settings(),track:track.id,meters:Math.round(m),speed:v,slots:[...slots],slot,rate:+$('rate').value,target:+$('target').value})
  function select(i){
   slot=i
   $('grid').replaceChildren()
@@ -96,7 +98,7 @@ export function lab({initial,draw,codes,models,actors,db,actorIds,available,ensu
    const ids=[...new Set(next.map(Math.abs).filter(Boolean))]
    note('载入模型…')
    await Promise.all([loadCards(ids),...ids.map(ensureModel)])
-   cancel()
+   tools?.stop();cancel()
    if(!next.some(Boolean)){
     state.phase='ready';slots=zero();redraw();state.phase='battle'
    }
@@ -125,11 +127,12 @@ export function lab({initial,draw,codes,models,actors,db,actorIds,available,ensu
  }
  $('labTrack').onchange=e=>route(e.target.value)
 
- const play=on=>{paused=!on;dirty=true;$('pause').textContent=paused?'继续':'暂停'}
+ const play=on=>{paused=!on;if(paused)tools?.paused();else tools?.resume();dirty=true;$('pause').textContent=paused?'继续':'暂停'}
  $('pause').onclick=()=>play(paused);$('step').onclick=()=>{play(false);advance=true}
  $('toggle').onclick=()=>{const a=root.querySelector('aside');a.hidden=!a.hidden;fit();$('toggle').textContent=a.hidden?'展开面板':'收起面板'}
+ const navLocked=()=>root.querySelector('footer').inert
  window.addEventListener('keydown',e=>{
-  if(e.repeat||/INPUT|SELECT/.test(e.target.tagName))return
+  if(e.repeat||root.inert||navLocked()||/INPUT|SELECT/.test(e.target.tagName))return
   if(e.code==='Space'){e.preventDefault();$('pause').click()}
   if(e.code==='KeyH')$('toggle').click()
  })
@@ -155,7 +158,7 @@ export function lab({initial,draw,codes,models,actors,db,actorIds,available,ensu
  for(const [id,k] of [['attack','攻击'],['entry','登场'],['exit','破坏']])$(id).onclick=()=>run(k)
  async function restore(x){
   if(x?.version!==1||!tracks.some(t=>t.id===x.track)||!Number.isFinite(x.meters)||!Number.isFinite(x.speed)||![.25,.5,1,2].includes(x.rate)||!Number.isInteger(x.slot)||x.slot<0||x.slot>9||!Array.isArray(x.slots)||x.slots.length!==10||!x.slots.every(c=>Number.isInteger(c)&&(!c||db[Math.abs(c)]?.type&1)))throw Error()
-  play(false);route(x.track);setSpeed(x.speed);jump(x.meters);$('rate').value=x.rate
+  play(false);tools?.apply(x.tools);route(x.track);setSpeed(x.speed);jump(x.meters);$('rate').value=x.rate
   await place(x.slots,x.slot)
   if([...$('target').options].some(o=>+o.value===x.target))$('target').value=x.target
   note(slots.some(c=>c&&!pool.includes(Math.abs(c)))?'已恢复 · 缺少专属模型的卡使用基础外观':'场景已恢复 · 点继续播放')
@@ -173,13 +176,31 @@ export function lab({initial,draw,codes,models,actors,db,actorIds,available,ensu
   e.target.value=''
  }
  $('dump').onclick=()=>{diag.scene(snapshot());diag.download()}
+ tools=toolbox({root,$,note,options,db,snapshot,restore,place,play,state,dirty:()=>dirty=true,now,select,run,redraw,getSlots:()=>slots,getSlot:()=>slot,setSlots:v=>slots=v,jump,diag,simulate})
  route(track.id);select(0);redraw()
+ const resume=sessionStorage.getItem('rd.resume')
+ if(resume){
+  sessionStorage.removeItem('rd.resume')
+  try{restore(JSON.parse(resume)).catch(()=>note('重载完成，原场景无法恢复'))}catch{}
+ }
  const info=window.__rdStats().renderer
  function frame(){
+  if(tools.seeking)return
   const real=now(),elapsed=real-last;last=real
   if(!paused||advance||dirty){
    const dt=advance?1/60:paused?0:Math.min(.08,elapsed/1000)*+$('rate').value
-   advance=dirty=false;clock+=dt*1000
+   advance=dirty=false;simulate(dt)
+   if(document.activeElement!==$('meter'))$('meter').value=Math.floor(m)
+   $('pos').value=Math.floor(m)
+   diag.frame(real)
+   if(real-lastStats>400||paused)diag.scene(snapshot())
+   if(!paused&&elapsed>0)samples.push(elapsed)
+   report(real)
+  }
+ }
+ function simulate(dt){
+   clock+=dt*1000
+   tools.step(dt,paused)
    m=(m+dt*v/3.6)%track.route.length
    state.motion={v,otherV:v,meters:m,gap:0,x:-2.4,otherX:2.4,own:{},other:{}}
    state.race.speed=state.race.enemySpeed=v
@@ -191,18 +212,15 @@ export function lab({initial,draw,codes,models,actors,db,actorIds,available,ensu
    info.autoReset=false;info.reset()
    try{
     virtual(()=>road(dt,state))
-   }finally{info.autoReset=true}
-   if(document.activeElement!==$('meter'))$('meter').value=Math.floor(m)
-   $('pos').value=Math.floor(m)
-   diag.frame(real);diag.scene(snapshot())
-   if(!paused&&elapsed>0)samples.push(elapsed)
+   }finally{info.autoReset=true;tools.overlay()}
+ }
+ function report(real){
    if(real-lastStats>400||paused){
     const fps=samples.length?Math.round(1000*samples.length/samples.reduce((a,b)=>a+b)):0
     $('stats').textContent=(paused?'暂停':fps+' FPS')+' · 绘制 '+info.render.calls+' · '+(info.render.triangles/10000).toFixed(1)+' 万三角 · 纹理 '+info.memory.textures
     diag.record('lab-stats',fps,info.render.calls,info.render.triangles,info.memory.textures,Math.floor(m))
     samples=[];lastStats=real
    }
-  }
  }
  function tick(){
   try{frame()}catch(e){play(false);dirty=false;note('绘制异常，请导出诊断包或清场');diag.failure(e);console.error(e)}

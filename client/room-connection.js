@@ -18,7 +18,11 @@ export function roomConnection({seat,solo,track,state,receive,offline,occupied,s
   ws.onopen=()=>{
    if(socket!==ws)return
    record('join',seat,Number(solo))
-   send('join',{seat,token,...(solo||seat===0?{track:track()}:{})})
+   let training
+   if(typeof RD_LAB!=='undefined'&&RD_LAB&&solo&&new URLSearchParams(env.location.search).has('training')){
+    training=JSON.parse(env.sessionStorage.getItem('rd.training')||'null')
+   }
+   send('join',{seat,token,...(training?{training}:{}),...(solo||seat===0?{track:track()}:{})})
   }
   ws.onmessage=e=>{
    if(socket!==ws||blocked)return

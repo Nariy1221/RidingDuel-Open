@@ -251,9 +251,11 @@ export class Duel{
   for(const d of choices)if(d&&[...d.main,...d.extra,...(d.side??[])].some(id=>read(id)?.type&0x80000))
    throw Error('高速世界占用场地区，不能携带场地卡')
   const seed=options.setup?options.setup.seed.map(BigInt):Array.from({length:4},()=>randomBytes(8).readBigUInt64LE())
-  if(options.preview)this.trace={seed:seed.map(String),decks:[],steps:[]}
+  const training=process.env.RD_DEV==='1'?options.setup?.training:null
+  const config=p=>training?{...team,startingLP:training[p^first].lp,startingDrawCount:0}:team
+  if(options.preview)this.trace={seed:seed.map(String),decks:[],steps:[],...(training?{training}:{})}
   if(options.record)this.recording={schema:1,rulesVersion,first,world,cpu:options.cpu??-1,seed:seed.map(String),decks:[],steps:[],winner:null}
-  const h=this.h=lib.createDuel({flags:D.MODE_MR1&~D.ONE_FACEUP_FIELD,seed,team1:team,team2:team,cardReader:read,scriptReader:lua,errorHandler:(t,s)=>this.errors.push(s)})
+  const h=this.h=lib.createDuel({flags:D.MODE_MR1&~D.ONE_FACEUP_FIELD,seed,team1:config(0),team2:config(1),cardReader:read,scriptReader:lua,errorHandler:(t,s)=>this.errors.push(s)})
   for(const f of ['constant.lua','utility.lua'])if(!lib.loadScript(h,f,lua(f)))throw Error(f)
   for(const p of [0,1]){
    function add(code,location=1,sequence=0,position=8){lib.duelNewCard(h,{team:p,duelist:0,controller:p,code,location,sequence,position})}
@@ -263,6 +265,14 @@ export class Duel{
    if(this.trace)this.trace.decks[p^first]={main:[...d.main],extra:[...d.extra]}
    if(this.recording)this.recording.decks[p^first]={main:[...d.main],extra:[...d.extra]}
    d.main.forEach(id=>add(id));d.extra.forEach(id=>add(id,64))
+   if(training){
+    const side=training[p^first]
+    side.field.forEach((id,i)=>{if(id)add(Math.abs(id),4,i,id<0?4:1)})
+    side.back.forEach((id,i)=>add(id,8,i,8))
+    side.hand.forEach(id=>add(id,2))
+    side.grave.forEach(id=>add(id,16,0,1))
+    side.removed.forEach(id=>add(id,32,0,1))
+   }
   }
   lib.startDuel(h);this.step()
   if(this.recording)this.recording.initial=stateHash(this)
@@ -589,7 +599,7 @@ export class Duel{
        if(m.reason&1&&cause?.code===53582587&&l.zone===4)l.destroyedBy=cause.link
        if(!l.done&&l.zone===8&&[97077563,27551].includes(l.code))l.lostSource=true
       }
-      
+
       if([4,8].includes(m.to.location)&&m.to.sequence<5&&m.to.location!==m.from.location)
        {
        if(m.from.location===32&&m.to.location===4)this.visualMoves.set(this.events.length,{returned:true})

@@ -97,6 +97,7 @@ export function formation(scene){
  const clash=combat(scene)
  const followEntry=entryCamera(scene)
  const cards=new T.Group();scene.add(cards)
+ if(typeof RD_LAB!=='undefined'&&RD_LAB&&location.pathname==='/dev')window.__labView={scene,cards}
  const cache=new Map()
  const faces=new Map()
  let disposedObjects=0
@@ -366,6 +367,7 @@ export function formation(scene){
   if(watch&&cam.isPerspectiveCamera)watchField(cam,watch.o,watch.player)
  }
  function ride(me,foe,t,s,dt,road={xAt:()=>0,yawAt:()=>0,turn:0}){
+  if(typeof RD_LAB!=='undefined'&&RD_LAB&&window.__labView)window.__labView.bikes=[me,foe]
   watch=null
 
   s.dustFocus=null

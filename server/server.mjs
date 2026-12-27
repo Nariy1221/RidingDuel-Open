@@ -127,6 +127,13 @@ import {musicHandler} from './music.mjs'
 const music=musicHandler()
 const http=createServer((req,res)=>{
  const url=req.url.split('?')[0]
+ if(dev&&url==='/dev/reload'&&process.send){
+  if(req.method!=='POST'||req.headers['x-local-lab']!=='refresh'||!['127.0.0.1','localhost'].some(h=>req.headers.host===h+':'+port&&req.headers.origin==='http://'+req.headers.host))return res.writeHead(403).end()
+  if(wss.clients.size)return res.writeHead(204).end()
+  http.close()
+  res.writeHead(202,{'Connection':'close'}).end('ok',()=>process.send({restart:true,port},()=>process.exit(0)))
+  return
+ }
  if(scar940.has(url))return res.writeHead(200,{'Content-Type':'application/json','Content-Encoding':'gzip'}).end(readFileSync(scar940.get(url)))
  if(speed938.has(url))return res.writeHead(200,{'Content-Type':'application/json','Content-Encoding':'gzip'}).end(readFileSync(speed938.get(url)))
  if(sync936.has(url))return res.writeHead(200,{'Content-Type':'application/json','Content-Encoding':'gzip'}).end(readFileSync(sync936.get(url)))
@@ -224,7 +231,9 @@ if(replayDir&&!isAbsolute(replayDir))throw Error('复盘目录须为绝对路径
 import {watchTiming,cancelTiming} from './timing.mjs'
 import {visibleEvents} from '../engine/visual-moves.mjs'
 import {accelPreview,tuningOptions,commitTuning,prepareReplay,attackMenu,answerAttack,aimOptions} from './rollbacks.mjs'
+import {practice} from './practice.mjs'
 function room(cpu=-1){
+let trial=null
 const choices=[]
 const players=[null,null],tokens=[null,null],keys=[{},{}]
 
@@ -308,6 +317,12 @@ function sync(replay=false,reply=null){
 function attempt(fn){
  try{fn()}catch(e){console.error(e);stage='error';notice='内核异常，请双方重开 · '+e.message.slice(0,70);cancelTiming(duel);duel?.destroy();duel=null;sync()}
 }
+function startTrial(){
+ leader=trial.first
+ for(const r of race){r.meters=r.enemyMeters=trial.meters;r.speed=r.enemySpeed=155}
+ duel=new Duel(leader,world,false,[],{setup:trial.setup,preview:true,cpu})
+ stage='duel';stamp=tickAt=performance.now();seq++;sync(true)
+}
 function start(){
  if(stage==='wait'&&ready.every(Boolean)&&trackAck.every(hash=>hash===trackSpec.hash)&&players.every(Boolean)){
   // Warm the selected decks and world before the countdown clock starts.
@@ -339,7 +354,13 @@ function join(ws){
      }
     }catch(e){legacy=false;invalidateTrack(p);send(p,{type:'trackError',error:e.message})}
    }
-   send(p,{type:'welcome',token:tokens[p]});sync();return
+   if(dev&&cpu>=0&&m.training){
+    try{trial=practice(m.training);trackSpec=trial.track;clearReady()}
+    catch{send(p,{type:'deckError',error:'练习配置无效，请返回调试台检查卡号、区域或地图'});ws.close();return}
+   }
+   send(p,{type:'welcome',token:tokens[p]});sync()
+   if(trial)startTrial()
+   return
   }
   if(m.type==='keys'){
    keys[p]={manual:!!m.manual,gas:!!m.gas,brake:!!m.brake,steer:[1,-1].includes(m.steer)?m.steer:0};return
@@ -349,7 +370,7 @@ function join(ws){
    if(cpu>=0||reset.every(Boolean)||!players[1-p]){
     init();if(!players[1-p])tokens[1-p]=null
    }
-   sync();return
+   sync();if(trial&&stage==='wait')startTrial();return
   }
   if(stage==='wait'){
    if(m.type==='trackAck'){

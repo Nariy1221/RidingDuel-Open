@@ -124,5 +124,9 @@ export function diagnostics(build,zip,bytes,dev){
   document.getElementById('diagnostics').parentElement.after(note)
  }
  record('startup')
- return {record,frame,state,failure,download,clear:clear.onclick,scene:v=>{scene=v;track=v.track}}
+ return {record,frame,state,failure,download,clear:clear.onclick,scene:v=>{
+  // Do not copy private trial hands or text inputs into diagnostic archives.
+  const {tools,...publicScene}=v
+  scene=publicScene;track=v.track
+ }}
 }
