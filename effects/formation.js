@@ -75,6 +75,7 @@ function card(draw,texture){
  const frame=new T.Mesh(border858,new T.MeshBasicMaterial({color:0x91c3d9,transparent:true,opacity:.7,depthWrite:false,side:T.DoubleSide}))
  const base=new T.Mesh(shade858,new T.MeshBasicMaterial({color:0x071222,transparent:true,opacity:.48,depthWrite:false,side:T.DoubleSide}))
  frame.position.z=-.008;base.position.set(.018,-.034,-.022);b.add(base,frame)
+ b.shadow858=base
  const turn=b.turn;b.turn=(...args)=>{turn(...args);frame.visible=base.visible=active858()&&args[0]<=0}
  frame.visible=base.visible=false
  let disposed=false
@@ -315,7 +316,6 @@ export function formation(scene,renderer){
     const old=[...previous].find(x=>10*x.userData.p+x.userData.i===source)
     if(old)o.transfer={origin:old.position.clone(),age:0}
    }
-   if(i>=5&&!previous.has(o))o.placed70=null
    if(!previous.has(o)){o.motion?.reset(p*5+i);o.perform983?.reset();o.lane915=null;o.dust?.reset()}
    o.userData={p,i,id,def}
    if(i<5){
@@ -690,22 +690,19 @@ export function formation(scene,renderer){
     }
     const age=turning?s.flip.age:face!=null?1.6:0
     const home=rack(me,foe,s,p,i)
-    if(s.escort70){
-     o.turn(age,home.x,home.y,home.z,0,rackScale70,-Math.PI/2)
-     const now=performance.now()
-     if(turning||face!=null||s.cast?.spell&&s.cast.p===p&&s.cast.i===i)o.placed70=null
-     else{
-      o.placed70??=now
-      const alpha=s.hoverSlot===10*p+i?1:1-.62*T.MathUtils.smoothstep(now-o.placed70,2500,3100)
-      for(let j=0;j<2;j++){
-       const mat=o.children[j].material
-       mat.opacity=alpha;mat.depthWrite=alpha===1
-      }
-     }
-    }
+    if(s.escort70)o.turn(age,home.x,home.y,home.z,0,rackScale70,-Math.PI/2)
     else o.turn(age,home.x,home.y+h*.42,home.z,b.rotation.z*.18,.91)
-    const playable=p===0&&!!(s.readyBack70&(1<<(i-5)))&&!turning&&face==null&&!(s.cast?.spell&&s.cast.p===p&&s.cast.i===i)
-    backlight(o,playable,s.hoverSlot===10*p+i)
+    const covered=!turning&&face==null&&!(s.cast?.spell&&s.cast.p===p&&s.cast.i===i)
+    const playable=covered&&p===0&&!!(s.readyBack70&(1<<(i-5)))
+    const hovered=s.hoverSlot===10*p+i
+    const faded=covered&&!playable&&!hovered
+    if(faded)o.shadow858.visible=false
+    for(let j=0;j<2;j++){
+     const mat=o.children[j].material
+     mat.opacity=faded?.8:1
+     mat.depthWrite=!faded
+    }
+    backlight(o,playable,hovered)
     if(s.cast?.spell&&s.cast.p===p&&s.cast.i===i){
      const air=T.MathUtils.clamp((s.cast.age-castRelease)/.37,0,1)
      o.visible=air>0

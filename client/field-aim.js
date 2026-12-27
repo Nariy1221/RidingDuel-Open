@@ -159,8 +159,8 @@ export function fieldAim({get,send,answer,points,pick,highlight,anchor,inspect,c
   highlight(marks,now)
  }
  function readyBacks(){
-  const {q,live,enabled}=get()
-  return enabled&&!aim&&!live?availableBacks(q):0
+  const {q,live,canRespond}=get()
+  return canRespond&&!live?availableBacks(q):0
  }
  return {draw,receive,cancel,readyBacks,get hoverSlot(){return hover?hover.p*10+hover.i:-1},get active(){return !!aim}}
 }

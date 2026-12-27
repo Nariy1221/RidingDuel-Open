@@ -620,7 +620,7 @@ for(const [id,world] of [['w1',1],['w2',2],['round',null]]){
  }
 }
 const picks=selectionUI({seat,forecastChoice,choose,answer,info,name,card:preview,lookup:id=>db[id],multi,refresh:render,valid:()=>validSum(game.prompt.multi,[...multi])})
-const aim=fieldAim({get:()=>({live:picks.live,g:game,q:game?.prompt,seq,enabled:!!game&&!busy&&!fold&&!connection.pending&&msg?.stage==='duel'&&msg.online.every(Boolean)&&(!$('controls').dataset.pick||!!picks.live)&&!grave.visible()&&$('modal').hidden&&$('log').hidden&&!$('settings').open}),
+const aim=fieldAim({get:()=>({live:picks.live,g:game,q:game?.prompt,seq,canRespond:!busy&&!connection.pending&&msg?.stage==='duel'&&msg.online.every(Boolean),enabled:!!game&&!busy&&!fold&&!connection.pending&&msg?.stage==='duel'&&msg.online.every(Boolean)&&(!$('controls').dataset.pick||!!picks.live)&&!grave.visible()&&$('modal').hidden&&$('log').hidden&&!$('settings').open}),
  send,answer,seat,points:aimPoints,pick:pickField,highlight:highlightField,anchor:fieldAnchor,
  inspect:ui.fieldClick,close:ui.hideMenu,info,name})
 function answer(index,automatic=false){
