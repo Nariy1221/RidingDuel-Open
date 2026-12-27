@@ -1,7 +1,9 @@
 import {grade} from '../../racing/art-style.js'
 import * as T from 'three'
 import db from './monsters.json'
-import {surface} from '../surface.js'
+import {baseCodes,modelCards} from '../../engine/model-cards.mjs'
+import {family,nativeFinish} from '../material947.js'
+import {finish944,surface} from '../surface.js'
 const SHARED_OCTA=new T.OctahedronGeometry()
 const SHARED_HALO=new T.RingGeometry(.91,.97,48)
 const SHARED_SHIELD=new T.IcosahedronGeometry(1.28,1)
@@ -118,7 +120,7 @@ function idlePose(track,frame,center){
  return p
 }
 export function monster(id,env){
- const guardAmount={value:0}
+ const guardAmount={value:0},hold947={value:0}
  const body=new T.Group(),root=new T.Group();root.add(body)
  const ownedGeos=[]
  if(!db[id])root.pose=generic(body,id)
@@ -189,12 +191,17 @@ export function monster(id,env){
                 :new T.Box3().setFromObject(body,true).getSize(new T.Vector3())
  root.span=size.x**.32*size.y**.68
  root.height=size.y
- for(const part of body.children)if(part.material)grade(part.material,4)
+ const code=id<5?baseCodes[id]:modelCards[id-10]
+ for(const part of body.children)if(part.material){
+  grade(part.material,4)
+  if(part.material.isMeshBasicMaterial)nativeFinish(part.material,family(code),env,finish944,hold947)
+ }
  const halo=new T.Mesh(SHARED_HALO,new T.MeshBasicMaterial({side:T.DoubleSide,transparent:true,opacity:.78,depthWrite:false}))
  halo.rotation.x=-Math.PI/2;root.add(halo)
  const shield=new T.Mesh(SHARED_SHIELD,new T.MeshBasicMaterial({color:0x58bcff,wireframe:true,transparent:true,opacity:.24,depthWrite:false}))
  shield.position.y=.92;root.add(shield)
  root.fade=(amount,light=0)=>{
+  hold947.value=guardAmount.value||light
   for(const part of body.children){
    const m=part.material
    const holo=m.isShaderMaterial&&env.style.value===5
@@ -207,7 +214,7 @@ export function monster(id,env){
  }
  const materials=body.children.map(m=>[m.material,m.material.color.clone()])
  root.status=(p,def,guard=def?1:0)=>{
-  guardAmount.value=guard
+  hold947.value=guardAmount.value=guard
   shield.visible=def
   halo.material.color.setHex(def?0x3ca8ff:p?0xff845e:0x5dffea)
   for(const [m,c] of materials){

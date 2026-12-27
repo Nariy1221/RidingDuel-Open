@@ -1,3 +1,5 @@
+import {novaFinish} from '../material947.js'
+import {finish944} from '../surface.js'
 import {socket} from '../socket.js'
 import {layers} from './layers901.js'
 import {arsenal} from './arsenal901.js'
@@ -35,6 +37,8 @@ export function attach(o,asset){
  })
  const effects=arsenal(mount,palms),show=layers(mount,meshes,bones)
 
+ const hold947={value:0}
+ novaFinish(meshes,o.materialEnv947,finish944,hold947)
  const dispose=o.dispose
  o.dispose=()=>{
   mount.traverse(m=>{if(m.isMesh||m.isPoints||m.isLine){m.material.dispose();if(!meshes.includes(m))m.geometry.dispose();m.skeleton?.dispose();if(m.isInstancedMesh)m.dispose()}})
@@ -84,6 +88,7 @@ export function attach(o,asset){
  }
  if(times.back>2.5)times.back=-100
  const pose=perform(flightPose,{...times,side,gun},aim)
+ hold947.value=+(exit||o.guard>0||times.hit>=0&&times.hit<.42||times.death>=0||times.away>=0)
  rig.visible=pose.visible
  meshes.forEach((m,j)=>m.material.color.copy(colors[j]).multiplyScalar(1-(o.nova.dim||0)*.78))
  if(exit)o.tag.visible=false
@@ -123,7 +128,7 @@ export function attach(o,asset){
  show(pose,true)
  o.nova.stage=pose.stage
  }
- o.nova={reset,update,incoming(from){side=from.position.x<o.position.x?-1:1},start(k,t=performance.now()/1000){
+ o.nova={meshes,reset,update,incoming(from){side=from.position.x<o.position.x?-1:1},start(k,t=performance.now()/1000){
   ages[k]=t
   if(k==='death'){ages.hit??=t;if(t-ages.hit>.55)ages.hit=t;ages.death=ages.hit}
   if(k==='death'||k==='away'){ages.back=ages.summon=null}

@@ -82,6 +82,19 @@ export function grade(m,role,refresh=false){
    sh.vertexShader='varying vec3 artPos;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nartPos=mvPosition.xyz;')
   }
   sh.fragmentShader=atmosphere+specular+declarations+(custom?'':'varying vec3 artPos;\n')+'uniform vec3 artSun,artSky,artKey,artFog; uniform float upgrade858,artMode,artPower;\n'+sh.fragmentShader.replace(marker,`
+  #ifdef ACTOR944
+  if(raw944){}else if(edit944&&artMode>.5){
+   vec3 ac=gl_FragColor.rgb;
+   float dist944=smoothstep(13.,110.,eye.z);
+   ac*=mix(vec3(1.),vec3(1.055,.962,.944),dusk861);
+   ac*=1.-.13*(1.-smoothstep(.01,.94,local.y));
+   if(on861>.5){
+    vec3 delta944=local-hit861;
+    ac+=min(flash861,vec3(1.4))*(.046+.18*nv)/(1.+.12*dot(delta944,delta944));
+   }
+   gl_FragColor.rgb=mix(ac,artFog,.14*dist944);
+  }else
+  #endif
   if(artMode>.5){
    vec3 ac=gl_FragColor.rgb;
    vec3 ap=${custom?'-eye':'artPos'};

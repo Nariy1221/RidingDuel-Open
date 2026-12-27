@@ -1,6 +1,8 @@
+import {family,shade947} from './material947.js'
 import {grade} from '../racing/art-style.js'
 import * as T from 'three'
 import {materialFor,profile} from './profiles.js'
+export const finish944={value:3}
 const custom={
 5:`
  float hot=smoothstep(.05,.30,t.r-max(t.g,t.b)*1.35);
@@ -52,7 +54,15 @@ const custom={
  col=mix(col,brass*(.47+.72*key+.53*stripe+.9*pin+.3*f)*ao,gold);
 `
 }
-export function surface(map,id,env,guard,contact=null){
+export function surface(map,id,env,guard,contact=null,image=-1){
+ const group=family(id,Math.abs(image)-1,image>0)
+ const target=group>0
+ const sample=contact&&image>0&&[80666118,44508094,60800381,24696097].includes(+id)
+ // Atlas groups: scar hide/trim, warrior paint/metal, turquoise, pearl, pale panels.
+ image=Math.abs(image)-1
+ const part=!sample?group:+id===80666118?(image===0?1:2):
+  +id===60800381?([1,2,8,9].includes(image)?4:3):
+  +id===24696097?(image===0?5:6):(image===2?7:6)
  const code=materialFor(id)
  const glossy=[1,162,189,4,9,159,170,0,111,171].includes(code)
  const recipe=custom[code]||''
@@ -63,7 +73,7 @@ export function surface(map,id,env,guard,contact=null){
  return col;
  }`:''
 
- const material=new T.ShaderMaterial({side:T.DoubleSide,clipping:true,uniforms:{...env,...contact,edge59:{value:new T.Color(0)},shade59:{value:1},modelTint:{value:new T.Color(profile(id)?.tint??0xffffff)},exit34:{value:-1},grave34:{value:0},silence:{value:0},cut:{value:0},albedo:{value:map},guard,paint:{value:new T.Color()},alpha:{value:1}},vertexShader:`
+ const material=new T.ShaderMaterial({side:T.DoubleSide,clipping:true,uniforms:{...env,guard15:guard,hit15:{value:0},fade15:{value:0},...contact,finish944,part944:{value:part},edge59:{value:new T.Color(0)},shade59:{value:1},modelTint:{value:new T.Color(profile(id)?.tint??0xffffff)},exit34:{value:-1},grave34:{value:0},silence:{value:0},cut:{value:0},albedo:{value:map},guard,paint:{value:new T.Color()},alpha:{value:1}},vertexShader:`
  ${recipe?"attribute float occlusion,zoneAttr;varying float ao,zone;":""}
  #include <common>
  #include <skinning_pars_vertex>
@@ -84,6 +94,9 @@ export function surface(map,id,env,guard,contact=null){
  varying vec3 norm,eye,local,vLocal15;varying vec2 st;
  ${recipe?"varying float ao,zone;":""}
  #include <clipping_planes_pars_fragment>
+ ${target?'#define ACTOR944 1':''}
+ uniform float finish944,part944;
+ ${target?shade947:""}
  uniform float guard15,hit15,fade15;
  uniform float exit34,grave34,silence,cut,special,guard,alpha,environment,travel;
  uniform vec3 edge59;uniform float shade59;
@@ -105,6 +118,13 @@ export function surface(map,id,env,guard,contact=null){
  vec3 r=normalize(mat3(viewMatrix)*vec3(.8,.55,-.85));
  float nl=dot(n,l),edge=.70*pow(1.-nv,2.2),rim=pow(sat(dot(n,r)),3.);
  float key=smoothstep(-.48,.91,nl),spec=pow(sat(dot(n,normalize(l+v))),24.)*.72;
+ vec3 c=t.rgb;float a=1.;
+ #ifdef ACTOR944
+ bool raw944=finish944<.5&&guard15==0.&&hit15==0.&&fade15==0.&&exit34<0.&&silence==0.&&style<5.;
+ bool edit944=finish944>1.5&&(part944<8.||alpha>=.999)&&guard15==0.&&hit15==0.&&fade15==0.&&exit34<0.&&style==3.&&artMode>2.5&&special>.5;
+ bool old944=!raw944&&(!edit944||finish944<2.5);
+ if(old944){
+ #endif
  vec3 base=t.rgb;float brightness=dot(base,vec3(.22,.67,.11));
  base=mix(vec3(brightness),base,1.09);base+=sqrt(max(base,vec3(.0)))*.115*(1.-smoothstep(.025,.30,brightness));
  vec3 cool=vec3(.29,.42,.69),warm=mix(vec3(1.12,.94,.81),vec3(.62,.84,1.14),night);
@@ -113,7 +133,7 @@ export function surface(map,id,env,guard,contact=null){
  vec3 film=.51+.46*cos(vec3(1.5,.05,-.72)+vec3(3.1,4.2,2.3)*(1.-nv)+.9*reflected.x);
  film.b=max(.82,film.b);
  vec3 pearl=base*(.34+.94*key)*mix(vec3(1.),film,.44)+film*(.73*edge+.48*strip+.38*spec+.61*rim)*smoothstep(.0,.09,brightness)+film*(.17*edge+.09*rim);
- vec3 c=clean;float a=1.;
+ c=clean;
  if(style==2.)c=pearl;
  if(style==3.)c=mix(clean,pearl,.26+.30*edge);
  if(style==4.){
@@ -180,6 +200,43 @@ export function surface(map,id,env,guard,contact=null){
   c=mix(c,limited,${[145,171].includes(code)?"max(.96,protect)":"protect"});
  }
  `:''}
+ #ifdef ACTOR944
+ }
+
+ if(edit944){
+  // Preserve pigment in the shadows. Keep the normal unit length at grazing angles.
+  vec3 normal944=norm*inversesqrt(max(dot(norm,norm),1.e-8))*(signedNV<0.?-1.:1.);
+  vec3 light944=environment>.5?mat3(viewMatrix)*sunDir:l;
+  float d944=dot(normal944,light944);
+  float level944=.65+.31*smoothstep(-.23,.04,d944)+.16*smoothstep(.51,.71,d944);
+  float band944=smoothstep(.91,.985,dot(normal944,normalize(light944+v)));
+  float edge944=smoothstep(.76,.97,1.-nv)*smoothstep(.06,.46,d944);
+  vec3 pigment=t.rgb;
+  float shine944=.025;
+  if(finish944>2.5){
+   if(part944>=8.){
+    c=toon947(t.rgb,part944,d944,dot(normal944,normalize(light944+v)),edge944);
+   }else{
+   if(part944==1.){
+    float red944=smoothstep(.004,.07,t.r-max(t.g,t.b))*(1.-smoothstep(.45,.86,t.g));
+    pigment*=mix(vec3(1.),vec3(1.32,.72,.84),red944);
+    shine944=.036;
+   }else if(part944==2.){
+    pigment*=vec3(1.08,.98,.91);shine944=.13;
+   }else if(part944==3.||part944==4.){
+    float metal944=max(float(part944==4.),smoothstep(.15,.55,t.g));
+    shine944=mix(.025,.16,metal944);
+    pigment*=mix(vec3(1.02,.99,1.06),vec3(1.),metal944);
+   }else{
+    shine944=part944==5.?.024:part944==7.?.04:.098;
+    level944=mix(level944,.92+.16*abs(d944),part944==5.?.74:.24);
+   }
+   float energy944=smoothstep(.005,.29,max(pigment.r,max(pigment.g,pigment.b)));
+   c=pigment*level944+mix(pigment,vec3(1.),.28)*shine944*energy944*(band944+.55*edge944);
+   }
+  }else c=mix(t.rgb*(.77+.34*key),c,.22);
+ }
+ #endif
  if(guard>0.){
   vec3 lum=vec3(.23,.65,.12);
   float y=dot(max(mix(c,t.rgb,.42),vec3(0.)),lum);
@@ -198,8 +255,16 @@ export function surface(map,id,env,guard,contact=null){
    float run=.56+.44*cos(.54*(travel-local.z)+rw.z*7.);
    vec3 tint32=.51+.63*env+.47*sun*facing32;
    float gloss=${glossy?'1.0':'.52'};
+   #ifdef ACTOR944
+   if(edit944){
+    c*=mix(vec3(1.),tint32,.29);
+    if(finish944<2.5)c+=.07*gloss*(sky*(.08+.26*fres)*smoothstep(.05,.95,rw.y)+rail*lane*(.12+.39*run));
+   }else
+   #endif
+   {
    c=c*tint32 + sun*(.26*fres+.16)*facing32;
    c+=gloss*(sky*(.08+.26*fres)*smoothstep(.05,.95,rw.y)+rail*lane*(.12+.39*run)+sun*pow(max(0.,dot(rw,sunDir)),15.)*.53);
+   }
    vec3 delta32=pulseAt-local;
    c+=pulse*(.13+.87*max(0.,dot(nw,normalize(delta32+vec3(.001)))))*(.42+min(t.rgb,vec3(.65)))/(1.+dot(delta32,delta32)*.086);
  }
@@ -235,6 +300,9 @@ export function surface(map,id,env,guard,contact=null){
     float edge=pow(1.-clamp(nv,0.,1.),2.);
     gl_FragColor.rgb=mix(gl_FragColor.rgb,pink,.78*smoothstep(.02,.41,e))+smoothstep(.01,.23,e)*(edge*.94+smoothstep(.24,.58,e)*.58)*vec3(1.,.69,.92);
    }
+ #ifdef ACTOR944
+ if(raw944)gl_FragColor=vec4(t.rgb,t.a);
+ #endif
  #include <colorspace_fragment>
  }`})
 
