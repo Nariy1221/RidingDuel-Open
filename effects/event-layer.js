@@ -13,7 +13,18 @@ function enqueue(s,kind,key,code,extra={}){
  cues.push({kind,key,code,age:0,len:(kind==='on'?.8:1.05)*pace.chain,...extra})
  if(cues.length>36)cues.shift()
 }
-export function cueEvent(s,e,seat,previous){
+export function cueEvent(s,e,seat,previous,current){
+ // Payment, zone selection and the successful summon can be three separate states.
+ if(e.kind==='leave'&&e.why==='material'&&previous?.sides[e.p].field[e.i]?.code===13708425)
+  s.ember20={owner:e.p,turn:current?.turn}
+ if(s.ember20&&['phase','negate','chain','declare','arrival','draw'].includes(e.kind)){
+  const src=s.ember20
+  s.ember20=null
+  if(e.kind==='arrival'&&e.extra&&src.owner===e.p&&current?.turn===src.turn){
+   const dest=current?.sides[e.p].field[e.i]
+   if(dest&&!dest.disabled)enqueue(s,'ember20',10*(e.p^seat)+e.i,dest.code)
+  }
+ }
  for(const mark of e.visual?.chainCall??[]){
   const key=10*(mark.p^seat)+mark.i
   if(s.layers?.[mark.link]?.code===13764881)enqueue(s,'chainCall',key,13764881,{target:10*(e.p^seat)+e.i,len:1.16*tempo(s.tempo).ring})
@@ -40,9 +51,10 @@ export function cueEvent(s,e,seat,previous){
   const handBarrier=e.code===89127526&&e.zone===2
   if(handBarrier)enqueue(s,'barrierCost',24+(e.p^seat),e.code,{target:20+2*(e.p^seat),len:.74*tempo(s.tempo).chain})
   const tuner=[9742784,37799519].includes(e.code)
-  const source=tuner&&e.zone===16?20+2*(e.p^seat):tuner&&e.zone===2?24+(e.p^seat):handBarrier?20+2*(e.p^seat):ash?21+2*(e.p^seat):[4,8].includes(e.zone)&&e.i>=0&&e.i<10?key:(e.p^seat)*10+9
+  const source=e.code===19299793&&e.zone===16?20+2*(e.p^seat):e.code===19299793&&e.zone===2?24+(e.p^seat):tuner&&e.zone===16?20+2*(e.p^seat):tuner&&e.zone===2?24+(e.p^seat):handBarrier?20+2*(e.p^seat):ash?21+2*(e.p^seat):[4,8].includes(e.zone)&&e.i>=0&&e.i<10?key:(e.p^seat)*10+9
   const type=e.monster?'on':e.trap?'trap':'spell'
   const layer=s.layers[e.link]={key:source,code:e.code,type}
+  if([36857073,67809530,19299793,3294539].includes(e.code))layer.slot98=e.descriptionSlot
   if(e.code===80666118&&e.zone===4){
    layer.scar={start:performance.now()/1000}
    ;(s.scarCues??=new Map()).set(key,layer.scar)
@@ -60,7 +72,8 @@ export function cueEvent(s,e,seat,previous){
    layer.rise={start:performance.now()/1000}
    ;(s.riseCues??=new Map()).set(source,layer.rise)
   }
-  enqueue(s,type,source,e.code,{link:e.link})
+  const stance67=e.zone===4&&[7391448,9365703,52687916,50321796,70780151,74860293,14943837,36643046,56838842,74644400,83445539,36857073,67809530,19299793,3294539,3429238,26593852,97792247,8487449,42810973,37993923,59771339,80321197].includes(e.code)?layer:null
+  enqueue(s,type,source,e.code,stance67?{link:e.link,stance67}:{link:e.link})
  }
  for(const mark of e.visual?.speedWave??[]){
   const l=s.layers?.[mark.link],key=10*(mark.p^seat)+mark.i
@@ -69,7 +82,34 @@ export function cueEvent(s,e,seat,previous){
    enqueue(s,'wave938',key,77075360,{target:10*(e.p^seat)+e.i,len:1.16*tempo(s.tempo).ring})
   }
  }
+ if(e.kind==='leave'&&e.i<5){
+  const line=s.layers?.[s.resolving]
+  if(line?.code===3294539&&line.slot98===1&&!line.denied&&e.why==='destroy')enqueue(s,'cross98',key,line.code,{from:line.key})
+  if(line?.code===26593852&&!line.denied&&e.why==='destroy')enqueue(s,'cut84',key,line.code,{from:line.key})
+  if(line?.code===8487449&&!line.denied&&e.visual?.kind==='return')(line.home76??=new Set()).add(key)
+  if(line&&!line.denied&&(line.code===42810973&&e.visual?.kind==='banish'||line.code===59771339&&e.why==='destroy'))enqueue(s,'seal67',key,line.code,{from:line.key})
+ }
+ if(e.kind==='leave'&&e.visual?.kind==='grave'){
+  const dark=s.layers?.[s.resolving]
+  if(dark?.code===88643579&&!dark.denied)enqueue(s,'bond60',key,dark.code,{target:dark.key})
+ }
  if(e.kind==='arrival'){
+  const link=s.layers?.[s.resolving]
+  if(link&&!link.denied){
+   if([14943837,36643046].includes(link.code)&&e.revived)enqueue(s,'call98',key,link.code,{from:link.key})
+   if(link.code===11747708&&e.revived)enqueue(s,'seed13',key,link.code)
+   if(link.code===15341821&&e.special)enqueue(s,'seed13',key,link.code)
+   if(link.code===36857073&&(link.slot98===0?e.revived:e.special))enqueue(s,'call98',key,link.code,{from:link.key})
+   if(link.code===67809530&&link.slot98===1&&e.extra)enqueue(s,'inherit98',key,link.code)
+   if(link.code===3294539&&link.slot98===0&&e.special)enqueue(s,'call98',key,link.code,{from:link.key})
+  }
+  if(link?.code===23693634&&!link.denied&&e.revived)enqueue(s,'bond60',link.key,link.code,{target:key})
+  if(link?.code===97792247&&!link.denied)enqueue(s,'bond60',link.key,link.code,{target:key})
+  if(link?.code===291414&&!link.denied){
+   if(link.willKey!=null)enqueue(s,'bond60',link.willKey,link.code,{target:key})
+   else link.willKey=key
+  }
+  if(link?.code===87451661&&!link.denied)link.redKey=key
   const l=s.layers?.[s.resolving]
   if(l&&!l.denied&&[9742784,37799519].includes(l.code)&&l.key>=20&&e.visual?.self936)
    enqueue(s,'self936',l.key,l.code,{target:key,len:1.23*tempo(s.tempo).ring})
@@ -84,6 +124,7 @@ export function cueEvent(s,e,seat,previous){
  if(e.kind==='target'&&[4,8,16,32].includes(e.dest?.zone)){
   const {zone,slot}=e.dest,owner=e.dest.p^seat
   const dst=zone>=16?20+owner*2+(zone===32?1:0):owner*10+slot+(zone===8?5:0)
+  if(s.layers?.[e.link])s.layers[e.link].steelTarget=dst
   enqueue(s,'target',dst,0,{from:s.layers?.[e.link]?.key,zone})
  }
  if(e.kind==='negate'){
@@ -135,7 +176,12 @@ export function cueEvent(s,e,seat,previous){
   if(l?.tuner){l.tuner.end=performance.now()/1000;if(!l.denied&&!e.lostSource)l.tuner.fire=l.tuner.end;else l.tuner.denied=true}
   if(l?.rise)l.rise.end??=performance.now()/1000
   if(l&&!l.denied&&!e.lostSource){
+   if(l.code===40583194&&l.steelTarget!=null&&!e.missing?.length)enqueue(s,'arc20',l.steelTarget,l.code,{from:l.key})
+   if(e.code===8487449&&l.home76?.size===2)for(const seat of l.home76)enqueue(s,'smoke76',seat,e.code)
+   if(e.code===80321197)enqueue(s,'seal67',l.key<10?19:9,e.code)
+   if(e.code===37993923&&l.steelTarget!=null)enqueue(s,'seal67',l.steelTarget,e.code)
    if(e.code===44508094&&l.protect)enqueue(s,'protect',l.key,e.code,{len:2.53*tempo(s.tempo).chain})
+   if(e.code===77336644&&l.clear)enqueue(s,'crimson1052',l.key,e.code,{len:.94*tempo(s.tempo).chain})
    if(e.code===73580471&&l.clear)enqueue(s,'rose',l.key,e.code,{len:2.27*tempo(s.tempo).chain})
    if(e.code===52687916&&e.visual?.zones?.length)enqueue(s,'ice',l.key,e.code,{zones:e.visual.zones})
    if(e.code===24696097&&l.revealed>1)enqueue(s,'copies',l.key,e.code,{count:l.revealed})
@@ -150,10 +196,14 @@ export function cueEvent(s,e,seat,previous){
   }
  }
  if(e.kind==='leave'&&e.why==='destroy'){
+  const red=s.layers?.[s.resolving]
+  if(red?.code===87451661&&!red.denied&&red.redKey!=null&&!red.flash){
+   red.flash=true;enqueue(s,'crimson1052',red.redKey,red.code)
+  }
   // A protected source can survive its own wipe. Only the resolving
   // link can claim cards destroyed during this resolution.
   const layer=s.layers?.[s.resolving]
-  if(layer?.code===73580471&&!layer.denied)layer.clear=true
+  if((layer?.code===73580471||layer?.code===77336644)&&!layer.denied)layer.clear=true
  }
  if(e.kind==='leave'&&e.visual?.kind?.startsWith('stop'))enqueue(s,e.visual.kind==='stopSync'?'columnOff':'gateOff',key)
  if(e.kind==='leave'&&e.visual?.kind==='tribute'){
@@ -162,6 +212,11 @@ export function cueEvent(s,e,seat,previous){
   if(cost&&source&&cost!==source)enqueue(s,'cost',key,44508094,{target:source.key})
  }
  if(e.kind==='protect')enqueue(s,'safe',key,e.code)
+ const active98=s.layers?.[s.resolving]
+ if(active98&&!active98.denied){
+  if(e.kind==='reveal'&&e.codes?.length&&[67809530,3294539].includes(active98.code)&&active98.slot98===0)enqueue(s,'call98',24+(active98.key>=10?1:0),active98.code,{from:active98.key})
+  if(e.kind==='damage'&&e.hit==='effect'&&e.n>0&&active98.code===19299793&&active98.slot98===1)enqueue(s,'surge98',(e.p^seat)*10+9,active98.code,{from:active98.key})
+ }
  if(e.kind==='damage'&&e.n>0&&e.hit==='effect')enqueue(s,'hurt',(e.p^seat)*10+9,0,{from:s.layers?.[s.resolving]?.key})
  if(e.kind==='leave'&&e.i<5&&e.visual&&['return','banish','control','destroy'].includes(e.visual.kind))enqueue(s,e.visual.kind,key,0,{target:e.visual.kind==='control'?(e.visual.p^seat)*10+e.visual.i:null})
 }
@@ -293,6 +348,83 @@ export function effectLayer(scene){
       star(tip,.21,h,a)
      }
     }
+   if(type==='cross98'){
+    for(const dir of [-1,1]){
+     const q=S(dir<0?.02:.14,.42,age)
+     curve(x=>polar(p,R*(x*q-.5)*2,dir*.81),15,.05,dir<0?0xc8f6ff:0xff513b,a)
+    }
+   }
+   if(type==='inherit98'){
+    for(let j=0;j<3;j++)ring(p,R*(.24+.34*j+age),j===1?0xff510b:0xffb834,a,.29,age*5,.94,.054)
+   }
+   if(type==='ember20'||type==='arc20'){
+    const fire=type==='ember20'
+    for(let j=0;j<18;j++){
+     const q=S(.013*j,.67+.013*j,age),v=polar(p,R*(fire?.21+.24*q:.35-.17*q),j*2.4+q*4)
+     v.y+=R*(fire?1.22*q-.45:.28*Math.sin(j+q*7))
+     star(v,(fire?.22:.14)*Math.sin(Math.PI*q),fire?0xff6d13:0xffeb42,a)
+    }
+   }
+   if(type==='seed13'){
+    const fluff=e.code===15341821
+    for(let j=0;j<18;j++){
+     const q=S(.01*j,.77+.01*j,age),v=polar(p,R*(.13+.35*q),j*2.4+q*2.5)
+     v.y+=R*(fluff?.7*q:-.42+.86*q)
+     star(v,(fluff?.11:.16)*Math.sin(Math.PI*q),fluff?0xfffcd8:0xa0eaff,a)
+    }
+   }
+   if(type==='surge98'||type==='call98'){
+    const start=point(e.from),fire=type==='surge98'
+    for(let j=0;j<(fire?20:11);j++){
+     const q=S(j*.014,.56+j*.014,age),v=start.clone().lerp(p,q)
+     v.y+=Math.sin(q*Math.PI)*(fire?1.1:2.4)
+     star(polar(v,Math.sin(q*Math.PI)*R*.22,j*2.4+q*7),fire?.27:.14,fire?0xff610c:e.code===36857073?0xc579ff:0xffad36,a)
+    }
+   }
+   if(type==='cut84'){
+    const src=cards.children.find(o=>10*o.userData.p+o.userData.i===e.from&&o.actor?.code===26593852)
+    if(src?.perform983){
+     const eye=src.localToWorld(src.perform983.point('Eye'))
+     star(eye,.24,0x9cffb3,a)
+     for(let j=0;j<11;j++){
+      const q=S(j*.019,.31+j*.019,age)
+      star(eye.clone().lerp(p,q),.086,0x62ffc7,a)
+     }
+    }
+    if(age>.24)for(const z of [-1,1])curve(t=>polar(p,R*(t-.5)*1.41,z*.86),12,.04,0xabff98,a)
+   }
+   if(type==='smoke76'){
+    for(let j=0;j<13;j++){
+     const at=polar(p,R*(.24+.86*age)*(1+j%3*.18),j*2.4)
+     at.y+=R*(age+.22*Math.cos(7*j))
+     star(at,R*(.18+.21*age),j%3?0xc28fff:0xfffaff,a*.73)
+    }
+   }
+   if(type==='seal67'){
+    const bow=e.code===42810973,blade=e.code===80321197,guard=e.code===37993923
+    const color=bow?0x41dcff:guard?0x63ffaf:blade?0xffba44:0xff5523
+    const at=bow&&e.from!=null?point(e.from).lerp(p,S(0,.29,age)):p
+    if(bow)star(at,.21,color,a)
+    const q=S(bow?.26:0,.91,age)
+    if(q>0){
+     ring(p,R*(bow?1-q:.2+q),color,a,.24,guard?Math.PI*q:0,.9,.064)
+     if(blade)for(const z of [-1,1])curve(t=>polar(p,R*.6*(2*t-1),z*.78),9,.04,color,a)
+    }
+   }
+   if(type==='bond60'){
+    const dest=point(e.target),tone=e.code===23693634?0x53aeff:e.code===97792247?0x9bf9ff:e.code===291414?0xffdb60:0x994fff
+    for(let j=0;j<8;j++){
+     const q=S(j*.035,.75+j*.035,f)
+     star(polar(p.clone().lerp(dest,q),R*.34*Math.sin(Math.PI*q),q*tau+j,.22),R*.085,tone,a)
+    }
+   }
+   if(type==='crimson1052'){
+    for(let j=0;j<3;j++){
+     const q=S(.067*j,.86,age),r=R*(.25+2.8*q)
+     ring(p,r,j===1?0xffdf63:0xff461d,(1-q)*a,.28,age*6,.96,.09)
+     for(let i=0;i<9;i++)star(polar(p,r,i*tau/9+j*.26+q,.35),R*.083,0xff702e,(1-q)*a)
+    }
+   }
    if(type==='resolve'||type==='target'){
     ring(p,.55+.83*f,c,a,.85,age*tau,.86,.043)
     if(type==='resolve')star(p,(1-f)*1.4,c,a)

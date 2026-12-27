@@ -267,7 +267,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
     }
    }
    meteorEvent(s,e,seat,old)
-   cueEvent(s,e,seat,old)
+   cueEvent(s,e,seat,old,g)
    for(const move of e.visual?.swaps??[]){
     const owner=move.p^seat
     ;(s.transfers??=new Map()).set((1-owner)*10+move.to,owner*10+move.i)
@@ -566,7 +566,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
      }
      if(i>=5||!(c.position&5))sets.push(i)
      s.cast={p,i,age:0,id:i>=5?8:codes.indexOf(c.code),sync}
-     if(i<5&&(c.position&5))s.arrivals.set(10*p+i,{sync,plan,quasarSpawn:arrival?.visual?.quasarSpawn,novaBack919:arrival?.visual?.novaBack919,meteorBack:arrival?.visual?.meteorBack,starBack:arrival?.visual?.starBack,returned:arrival?.visual?.returned,counts:sync?s.syncCounts:null})
+     if(i<5&&(c.position&5))s.arrivals.set(10*p+i,{sync,plan,revived:arrival?.revived,quasarSpawn:arrival?.visual?.quasarSpawn,novaBack919:arrival?.visual?.novaBack919,meteorBack:arrival?.visual?.meteorBack,starBack:arrival?.visual?.starBack,returned:arrival?.visual?.returned,counts:sync?s.syncCounts:null})
      // The next slot is an immediate decision, even when other squad members are entering.
      duration=Math.max(duration,squad?(waveDone?Math.min(shadow?460:950,plan.duration):0):shadow?460:i>=5?1150:fast&&!sync?summonTime:plan.duration)
      say(names[p^seat]+(i>=5?' 盖放卡片':sync?' 同调召唤 '+name(c.code):arrival?.revived&&c.position&5?' 复活 '+name(c.code):c.position&5?(arrival?.special?' 特殊召唤 ':c.position===4?' 守备召唤 ':' 召唤 ')+name(c.code):' 未公开怪兽'))

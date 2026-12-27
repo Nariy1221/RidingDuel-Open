@@ -168,6 +168,10 @@ export function formation(scene){
     events.push({o,p,i,id,type,age:-delay,len:state.tempo==='fast'?1.24:2.18,start:0,back919:true,fx:vortex919(scene),started:performance.now()+delay*1000})
     return
    }
+   if(type==='in'&&((arrival?.returned&&[3429238,40939228].includes(o?.actor?.code))||(arrival?.revived&&[23693634,61257789].includes(o?.actor?.code)))&&o.perform983?.spec.majestic){
+    events.push({o,p,i,id,type,age:-delay,len:1.6,start:0,back1028:true,started:performance.now()+delay*1000})
+    return
+   }
    if(arrival?.meteorBack&&o?.comet){
     events.push({o,p,i,id,type,age:-delay,len:2.12,start:0,back913:true,started:performance.now()+delay*1000})
     return
@@ -187,7 +191,7 @@ export function formation(scene){
    const tail=!meta?16/30:rise?meta.tail*tailScale:Math.max(.62,meta.tail*tailScale,Math.min(1.6,meta.floor*.19))
    const playback=o.actor?.junk930?(state.tempo==='fast'?2.15:state.tempo==='full'?1:1.62):1
    if(portal&&o.actor){
-    len=start+(o.actor.clips.enter.length/30+tail)/playback+(def?(state.tempo==='full'?.67:state.tempo==='fast'?.34:.53):0)
+    len=start+((o.perform983?.spec.majestic?o.perform983.spec.intro:o.actor.clips.enter.length/30)+tail)/playback+(def?(state.tempo==='full'?.67:state.tempo==='fast'?.34:.53):0)
     state.entryEnds??=new Map()
     if(!arrival?.ticket)state.entryEnds.set(p*10+i,performance.now()+(delay+len)*1000)
    }
@@ -585,7 +589,11 @@ export function formation(scene){
      }else cruise(o,speed,dt,!active&&!entering,air)
      if(o.perform983){
       const signal=Object.values(s.layers??{}).find(l=>l?.key===10*p+i&&l.code===o.actor.code&&!l.denied)
-      o.perform983.step(dt,flightInput(s,p,road,dynamics[p],o),signal)
+      // A forced effect can open and resolve in one update. Retain only
+      // the same activation identity while its presentation cue is alive.
+      const short=o.perform983.spec.fighter&&!signal?s.cues?.findLast(q=>q.stance67&&!q.stance67.denied&&q.key===10*p+i&&q.code===o.actor.code)?.stance67:null
+      const clockGuard=[77087109,97021916,36472900].includes(o.actor.code)?s.cues?.findLast(q=>q.kind==='safe'&&q.key===10*p+i):null
+      o.perform983.step(dt,flightInput(s,p,road,dynamics[p],o),signal??short??clockGuard)
      }
 
 
@@ -726,6 +734,10 @@ export function formation(scene){
     o.fade(T.MathUtils.smoothstep(u,.17,.54),1-r)
     e.fx.run(o,u,true)
     if(!e.sounded&&u>.38){e.sounded=true;s.onRing?.(p,i)}
+   }else if(e.back1028){
+    const u=T.MathUtils.clamp(a/len,0,1)
+    o.visible=true;o.tag.visible=u>.68;o.pose(t,u,'Back')
+    o.fade(T.MathUtils.smoothstep(u,0,.3),.46*(1-u));o.clearRoad(.055)
    }else if(e.back913){
     const u=T.MathUtils.clamp(a/len,0,1),f=1-T.MathUtils.smoothstep(u,.04,.86)
     o.visible=true;o.tag.visible=u>.74
@@ -799,7 +811,7 @@ export function formation(scene){
      o.position.y+=Math.sin(Math.PI*k)*1.5
      o.scale.multiplyScalar(Math.exp(-dt*3))
     }
-    if(e.reason==='banish'){
+    if(e.reason==='banish'&&!o.perform983?.spec.majestic){
      o.rotation.y+=dt*8
      o.scale.x*=Math.exp(-dt*4);o.scale.z*=Math.exp(-dt*4)
     }
@@ -811,7 +823,7 @@ export function formation(scene){
     else o.fade(1-ease((k-.44)/.56),k*.88)
     if(o.perform983&&!dissolve){
      o.perform983.step(dt,flightInput(s,p,road,dynamics[p],o),null)
-     o.pose(t,k,absorb?'Material':'Away')
+     o.perform983.reason=e.reason;o.pose(t,k,absorb?'Material':'Away')
     }
     if(absorb&&o.rise){
      o.rise.step(dt,flightInput(s,p,road,dynamics[p],o))
