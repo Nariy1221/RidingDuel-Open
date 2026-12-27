@@ -1,3 +1,4 @@
+import {decodeBuffer} from './decode-buffer.mjs'
 import * as T from 'three'
 import {skin909} from './skin909.js'
 import {rhythm} from './rhythm928.js'
@@ -7,7 +8,7 @@ export async function load928(code){
  const r=await fetch('/res928-'+code+'.json',{signal:AbortSignal.timeout(6000)})
  if(!r.ok)throw Error('resonator')
  const d=await r.json(),loader=new T.TextureLoader()
- d.skin=new Float32Array(Uint8Array.from(atob(d.skin),c=>c.charCodeAt(0)).buffer)
+ d.skin=new Float32Array(decodeBuffer(d.skin))
  d.images=await Promise.all(d.images.map(async src=>{
   const m=await loader.loadAsync(src);m.flipY=false;m.colorSpace=T.SRGBColorSpace
   m.wrapS=m.wrapT=T.RepeatWrapping

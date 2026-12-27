@@ -161,6 +161,23 @@ function ensureModel(code){
  }
  return Promise.all([legacy,pendingActors.get(code)])
 }
+// Only the local, already selected deck. No access to draw order or opposing cards.
+// Share the normal loader and caches. Visible summons always bypass this queue.
+let warmGeneration=0
+const nextIdle=()=>new Promise(resolve=>requestAnimationFrame(()=>{
+ if(window.requestIdleCallback)window.requestIdleCallback(resolve,{timeout:100})
+ else setTimeout(resolve,0)
+}))
+async function warmModels(cards,opening=false){
+ const generation=++warmGeneration
+ const candidates=[...new Set(cards.map(Number))].filter(id=>actorIds.has(id)||available[id]!=null)
+ candidates.sort((a,b)=>Number(actorIds.has(b))-Number(actorIds.has(a)))
+ for(const id of candidates.slice(0,opening?20:cards.length)){
+  await nextIdle()
+  if(generation!==warmGeneration||(opening&&msg?.stage!=='count'))return
+  try{await ensureModel(id)}catch{/* An optional preload must never block play. */}
+ }
+}
 function ensureLegacy(code){
  const n=available[code]
  if(n==null||baseCodes.includes(+code))return
@@ -231,6 +248,7 @@ function receive(a){
  if(!tracks.room&&(a.type==='pace'||a.type==='race'))return
  if(a.type==='pace'){stream.add(a,performance.now());if(a.pass&&!busy)voice(a.pass,true);return}
  if(a.stage)window.parent?.ridingMusic?.countdown?.(a.stage==='count'||(a.stage==='wait'&&!!a.ready?.some(Boolean)))
+ if(a.stage==='count'&&msg?.stage!=='count')warmModels(kits.ownMain(),true)
  if(a.type==='race'){
   if(a.stage==='count'&&settings.open)settings.close()
   msg.stage=a.stage;track(a);if(a.stage==='race')stream.add(a,performance.now());s.phase=a.stage==='race'?'race':'ready'
@@ -251,6 +269,7 @@ function receive(a){
  connection.sync(a,change)
  msg=a;seq=a.seq
  if(a.stage==='wait'){
+  warmGeneration++
   timing.reset();guide.reset()
   handFaces.length=0;selected=-1;multi.clear()
   $('hand').replaceChildren();$('ops').replaceChildren();$('info').replaceChildren()
@@ -407,7 +426,7 @@ function board(g){
 const guide=battleGuide({fieldAnchor,riderAnchor,seat,name})
 const presentation=createPresentation({
  seat,names,current:(g,version)=>seq===version&&game===g,
- assets:{loadCards,ensureModel,name,codes,draw,synchro:code=>!!(db[code]?.type&8192),tuner:code=>!!(db[code]?.type&4096),level:code=>db[code]?.level,
+ assets:{loadCards,ensureModel,warmModels,name,codes,draw,synchro:code=>!!(db[code]?.type&8192),tuner:code=>!!(db[code]?.type&4096),level:code=>db[code]?.level,
   strike:(id,blocked)=>strike(models[id],blocked)},
  sound:{
   voice,tone,stopWave,cue:mix.supported?(...args)=>enabled&&mix.cue(...args):null,

@@ -1,3 +1,4 @@
+import {decodeBuffer} from './decode-buffer.mjs'
 import {meet} from './punch942.js'
 import * as T from 'three'
 import {skin909} from './skin909.js'
@@ -8,7 +9,7 @@ export async function load932(){
  const r=await fetch('/rising932.json',{signal:AbortSignal.timeout(6000)})
  if(!r.ok)throw Error('rising')
  const d=await r.json(),loader=new T.TextureLoader()
- for(const k of ["skin","slow","fast","liftPose"])d[k]=new Float32Array(Uint8Array.from(atob(d[k]),c=>c.charCodeAt(0)).buffer)
+ for(const k of ["skin","slow","fast","liftPose"])d[k]=new Float32Array(decodeBuffer(d[k]))
  d.images=await Promise.all(d.images.map(async src=>{
   const m=await loader.loadAsync(src);m.flipY=false;m.colorSpace=T.SRGBColorSpace
   m.wrapS=m.wrapT=T.RepeatWrapping

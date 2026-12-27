@@ -1,7 +1,8 @@
+import {decodeBuffer} from './decode-buffer.mjs'
 import {makeFX} from './weapon.js'
 import * as T from 'three'
 const V=(...a)=>new T.Vector3(...a),Q=()=>new T.Quaternion(),M=T.MathUtils,S=(a,b,x)=>M.smoothstep(x,a,b)
-const typed=(s,C=Float32Array)=>new C(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer)
+const typed=(s,C=Float32Array)=>new C(decodeBuffer(s))
 export async function shooting913(){
  const res=await fetch('/shooting913.json',{signal:AbortSignal.timeout(8000)})
  if(!res.ok)throw Error('913')

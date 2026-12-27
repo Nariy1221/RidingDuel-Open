@@ -448,6 +448,10 @@ function join(ws){
  })
 }
 let tickAt=performance.now()
+function sendRaceFrame(){
+ const bikes=riderFrame()
+ for(const p of [0,1])send(p,{type:'race',stamp,race:bikes,stage,left,sprint:trackSpec.sprint})
+}
 const clock=setInterval(()=>attempt(()=>{
  const now=performance.now(),dt=Math.min(.15,(now-tickAt)/1000)
  tickAt=now
@@ -483,16 +487,16 @@ const clock=setInterval(()=>attempt(()=>{
   const times=race.map((r,p)=>r.meters>=gate?(gate-before[p])/(r.meters-before[p]):Infinity)
   if(Math.min(...times)<Infinity){
    const first=times[0]===times[1]?randomInt(2):Number(times[1]<times[0])
+   // Publish the actual crossing sample before the synchronous core starts.
+   // Neither the result nor the shuffled decks are sent in this motion packet.
+   sendRaceFrame()
    leader=first;stage='duel';duel=new Duel(first,world,false,choices,{record:!!replayDir,preview:true,cpu})
    const after=performance.now(),extra=Math.min(.15,(after-now)/1000)
    if(extra>.002)advance(race,keys,extra,trackSpec.route)
    stamp=tickAt=after;seq++;sync(true);return
   }
  }
- if(stage==='count'||stage==='race'){
-  const bikes=riderFrame()
-  for(const p of [0,1])send(p,{type:'race',stamp,race:bikes,stage,left,sprint:trackSpec.sprint})
- }
+ if(stage==='count'||stage==='race')sendRaceFrame()
 }),50)
 return {join,dispose(){clearInterval(clock);cancelTiming(duel);duel?.destroy()}}
 }
