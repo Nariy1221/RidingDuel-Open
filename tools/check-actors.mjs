@@ -2,6 +2,7 @@
 import {readFileSync,readdirSync,existsSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {gunzipSync} from 'node:zlib'
+import {verifyProfiles} from './profile-audit.mjs'
 import {actorFiles,readProfiles} from '../server/actor-files.mjs'
 import {installProfiles,profile,fieldActors} from '../effects/profiles.js'
 import {decodeActor} from '../effects/actor.js'
@@ -24,7 +25,14 @@ for(const dir of dirs){
  }
 }
 const ids=new Set(actors.keys())
-installProfiles(ids,Object.assign({},...dirs.map(dir=>readProfiles(dir,ids,warn))))
+const profiles=Object.assign({},...dirs.map(dir=>readProfiles(dir,ids,warn)))
+// Verify the effective, whole-card replacement, never the union of profile fields.
+const registry=dirs.map(dir=>resolve(dir,'local/size69')).reverse().find(d=>existsSync(d))
+if(registry||process.env.RD_SIZE_LEDGER||dirs.some(d=>existsSync(resolve(d,'pack.json')))){
+ verifyProfiles(profiles,ids)
+ console.log('演出配置基准一致',Object.keys(profiles).length)
+}else console.log('仅检查散装模型，未验证完整发布包')
+installProfiles(ids,profiles)
 for(const [code,file] of actors){
  try{
   const data=JSON.parse(gunzipSync(readFileSync(file),{maxOutputLength:256*1024*1024}))
@@ -41,7 +49,6 @@ for(const deck of presets){
 }
 
 // Development delivery gate. Legacy packs can still be opened by the game.
-const registry=dirs.map(dir=>resolve(dir,'local/size69')).reverse().find(d=>existsSync(d))
 if(registry||process.env.RD_SIZE_LEDGER){
  const {verify}=await import('./size-gate.mjs')
  await verify(dirs,registry||process.env.RD_SIZE_LEDGER)

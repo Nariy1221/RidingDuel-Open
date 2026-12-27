@@ -25,3 +25,4 @@ for(const [name,version] of Object.entries(meta.dependencies)){
 }
 await build({plugins:[openPack().plugin],format:'esm',entryPoints:['client/client.js','editor/editor.js'],bundle:true,write:false,outdir:'out',logLevel:'silent'})
 console.log('PASS syntax, dependency pins and entry imports',checked)
+await import('../tests/profile-audit-test.mjs')
