@@ -1,3 +1,4 @@
+import {projectBody} from './body-anchor.js'
 import {groupView} from '../racing/rider-view.js'
 import {relay921} from './quasar921.js'
 import {vortex919} from './nova919.js'
@@ -386,6 +387,8 @@ export function formation(scene,renderer){
   afterField?.call(this,renderer,world,cam,...args)
  }
  const beforeField=scene.onBeforeRender
+ let fieldCamera
+ const declarationAnchor=slot=>projectBody(cards,fieldCamera,slot)
  scene.onBeforeRender=function(renderer,world,cam,...args){
   beforeField?.call(this,renderer,world,cam,...args)
   if(cam===theatre.insertCamera){
@@ -393,12 +396,14 @@ export function formation(scene,renderer){
     hiddenForShot.push(o);o.visible=false
    }
   }
+  if(cam.isPerspectiveCamera&&cam!==theatre.insertCamera)fieldCamera=cam
   if(cam.isPerspectiveCamera)groupView(cam,cards,theatre.ownsCamera)
   if(cam.isPerspectiveCamera&&packed.slots?.size)labelLayout(cards,cam)
   if(watch&&cam.isPerspectiveCamera)watchField(cam,watch.o,watch.player)
  }
  function ride(me,foe,t,s,dt,road={xAt:()=>0,yawAt:()=>0,turn:0}){
   if(typeof RD_LAB!=='undefined'&&RD_LAB&&window.__labView)window.__labView.bikes=[me,foe]
+  s.declarationAnchor=declarationAnchor
   watch=null
 
   s.dustFocus=null

@@ -13,7 +13,7 @@ function generic(body,id){
   mesh.position.set(x,y,z);mesh.scale.set(a,b,c);mesh.rotation.z=angle;body.add(mesh);return mesh
  }
  const wing=[3,4,6].includes(id),main=[0x46ceff,0xfca721,0xc87fff,0x36dcff,0xff512d,0x38c5ac,0xe5a34b][id%7]
- piece(0,1,0,.58,.72,.5,0x242951)
+ piece(0,1,0,.58,.72,.5,0x242951).bodyCore=true
  piece(0,1.55,0,.33,.39,.29,0xe6edff)
  piece(0,1.55,.2,.26,.09,.16,main)
  piece(0,1,.35,.32,.47,.24,main)

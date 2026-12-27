@@ -467,7 +467,7 @@ function board(g){
  }
  showCards(s,draw)
 }
-const guide=battleGuide({fieldAnchor,riderAnchor,seat,name})
+const guide=battleGuide({fieldAnchor,declarationAnchor:slot=>s.declarationAnchor?.(slot),riderAnchor,seat,name})
 const presentation=createPresentation({
  ...(clock?{now:clock.now,wait:clock.wait,later:clock.later}:{}),
  seat,names,current:(g,version)=>seq===version&&game===g,
