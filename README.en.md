@@ -4,7 +4,7 @@
 
 Race for the first turn, then duel while you ride. Play against the computer or share a screen with a friend. Choose from six starter decks or build your own.
 
-This source tree is **0.11.0**. The download table lists published versions.
+This source tree is **0.12.0**. The download table lists published versions.
 
 ## Download
 
@@ -47,6 +47,12 @@ Still seeing one track? Check that `Pack/maps/` contains matching copies of `rou
 - **Build decks** by opening `/decks` on the local multiplayer address. Import or export YDK files there. Export your decks before switching browsers or ports.
 
 ## Major updates
+
+### 0.12.0 · Animations for 52 monsters and a wider camera view
+
+- **Attacks**　52 monsters now have individual animations and effect cues. Trishula fires three beams at once. Drill Warrior uses its wrist drill in close combat and launches it for direct attacks.
+- **Formation and revival**　Grounded, hovering and large flying monsters take positions based on their size. Fixed an issue where Speed Warrior and its DEF could move out of view after Junk Synchron revived it.
+- **Monster overview**　With monsters on the field, select 怪兽全景 to frame the formation, including monsters overhead and on the flanks. Select 返回追车 to return to the chase camera.
 
 ### 0.11.0 · Individual animations for 28 monsters
 
