@@ -1,0 +1,168 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>赛局录像 · 骑乘决斗</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 10% 0,#102640,transparent 58%),#060b16;color:#e8f3ff;font:15px "Microsoft YaHei",sans-serif;min-height:100vh;--mint:#80f5e1;--line:#293c54}
+button,select,a{color:inherit;border:1px solid #36516b;border-radius:7px;background:#112238;padding:9px 14px;font:inherit;cursor:pointer;text-decoration:none;white-space:nowrap}
+button:hover,a:hover,select:hover{border-color:var(--mint)}button:disabled{opacity:.5;cursor:wait}.primary{color:#062325;background:var(--mint);font-weight:bold;border-color:transparent}.muted,small{color:#9db3cc}.danger{color:#ff9b96} [hidden]{display:none!important}
+main{width:min(1020px,94vw);margin:auto;padding:7vh 0}header,article,footer,nav,.row{display:flex;align-items:center;gap:12px}header{justify-content:space-between;margin-bottom:34px}h1{font-size:32px;margin:8px 0 0}header small{letter-spacing:3px;color:var(--mint)}p{line-height:1.8}
+article{background:linear-gradient(116deg,#142841,#0b182a);border:1px solid var(--line);border-radius:14px;padding:22px 24px;margin:14px 0;flex-wrap:wrap}h2{font-size:21px;margin:7px 0}.tag{color:var(--mint);font-size:12px}article i{font-style:normal;color:#ffba81}.grow{flex:1}#empty{text-align:center;padding:12vh 12px;border:1px dashed #35516e;border-radius:14px}dialog{background:#111f34;color:white;border:1px solid #455d76;border-radius:14px;max-width:380px;padding:25px}dialog::backdrop{background:#030914c9}
+#viewer{display:grid;height:100dvh;grid-template-rows:auto minmax(0,1fr) auto;background:#040913}nav,footer{background:#0b1526;padding:10px 1.4vw;font-size:14px;border-bottom:1px solid var(--line)}nav b{color:var(--mint)}#stage{position:relative}iframe{border:none;width:100%;height:100%;display:block}#status{position:absolute;inset:0;display:grid;place-items:center;background:#070f1e;color:var(--mint);padding:24px}footer{border-top:1px solid var(--line);flex-direction:column;gap:8px}footer .row{width:100%}input{min-width:80px;accent-color:var(--mint);cursor:pointer}#progress{font:14px Consolas,monospace;color:var(--mint)}#event{color:#ffbf84}#play{min-width:92px}
+@media(max-width:930px){nav,.row{flex-wrap:wrap;gap:5px}button,select,a{padding:7px;font-size:13px}nav .muted{display:none}#event{font-size:12px}article{padding:14px}}
+</style>
+<main id="library"><header><div><small>骑乘决斗　/　本机存档</small><h1>赛局录像</h1></div><div class="row"><button id="refresh">刷新</button><a href="/play?seat=0&solo">单人游玩</a><a href="/">双人对战</a></div></header>
+<p id="summary"></p><section id="list"></section><p class="muted">正式决斗结束后自动保存，从先攻确定后开始播放。练习局、中途退出且未完赛的对局不保存。<br>录像保存在本机，包含双方当时可见的手牌。请勿直接分享录像文件。</p></main>
+<dialog id="confirm"><h2>删除这场录像？</h2><p id="confirmText"></p><p class="muted">删除后无法恢复。</p><form method="dialog" class="row"><button value="cancel" autofocus>取消</button><button value="delete" class="danger">确认删除</button></form></dialog>
+<section id="viewer" hidden>
+<nav><a href="/replays">‹ 录像库</a><b id="title" class="grow"></b><span class="muted" id="track"></span><select id="seat" aria-label="视角"></select><!--dev-link--><button id="copy">复制定位链接</button><button id="dump">诊断包</button></nav>
+<div id="stage"><div id="status">正在载入录像…</div></div>
+<footer><div class="row"><span id="progress"></span><input class="grow" id="seek" aria-label="步骤" type="range" min="0" step="1" value="0"><span id="event"></span></div>
+<div class="row"><button id="prev">上一步</button><button class="primary" id="play">▶ 播放</button><button id="next">下一步</button>
+<select id="rate" aria-label="倍速"><option value=".5">0.5 ×</option><option selected value="1">1 ×</option><option value="1.5">1.5 ×</option><option value="2">2 ×</option></select>
+<select id="turn" aria-label="跳转回合"></select><select id="jump" aria-label="关键动作"></select><span class="grow muted" id="hint"></span><button id="audio">声音关</button></div></footer></section>
+<script type="module">
+const $=id=>document.getElementById(id),q=new URLSearchParams(location.search),id=q.get('id')
+const api=async(path='',method='GET')=>{
+ const r=await fetch('/api/replays'+path,{method,headers:{'X-Local-Replay':'1'}})
+ const a=await r.json()
+ if(!r.ok)throw Error(a.error)
+ return a
+}
+const time=t=>new Date(t).toLocaleString('zh-CN',{hour12:false})
+const vs=m=>m.names.map((n,i)=>n+(m.cpu===i?' · 电脑':'')).join('   VS   ')
+function tag(el,k,text,cl=''){
+ const n=document.createElement(k);n.textContent=text;n.className=cl;el.append(n);return n
+}
+async function library(){
+ $('list').replaceChildren()
+ try{
+  const {list,warning,saving}=await api()
+  $('summary').textContent='共 '+list.length+' 场　'+(saving?'正在保存…':warning||'')
+  if(saving)setTimeout(library,900)
+  if(!list.length)tag($('list'),'div','还没有录像。完成一场决斗后，就能在这里回看。').id='empty'
+  for(const m of list){
+   const item=tag($('list'),'article',''),info=tag(item,'div','','grow')
+   if(m.broken)tag(info,'b','无法读取此录像','danger')
+   else{
+    tag(info,'span',time(m.ended)+'　 /　高速世界 '+(m.world===1?'Ⅰ':'Ⅱ'),'tag')
+    tag(info,'h2',vs(m))
+    tag(info,'small',m.track+'　·　'+m.turns+' 回合　·　'+m.steps+' 步　·　v'+m.version)
+    tag(item,'i',m.winner===2?'平局':m.names[m.winner]+' 获胜')
+    tag(item,'a','▶ 观看','primary').href='/replays?id='+m.id
+   }
+   tag(item,'button','删除','danger').onclick=()=>{
+    $('confirmText').textContent=m.broken?'无法读取的本地录像':time(m.ended)+'　'+vs(m)
+    const d=$('confirm');d.returnValue=''
+    d.onclose=async()=>{if(d.returnValue==='delete')try{await api('/'+m.id,'DELETE');await library()}catch(e){$('summary').textContent=e.message}}
+    d.showModal()
+   }
+  }
+ }catch(e){$('summary').textContent=e.message}
+}
+$('refresh').onclick=library
+const labels={strike:'攻击命中',damage:'伤害',arrival:'怪兽登场',chain:'发动连锁',solving:'连锁结算',draw:'抽牌',leave:'离场',declare:'攻击宣言',negate:'无效',phase:'阶段变化',block:'攻击受阻'}
+function label(f){return [...new Set(f.events.map(e=>labels[e.kind]).filter(Boolean))].join(' · ')||'决斗操作'}
+let offset=0,data,seat=Number(q.get('seat')==='1'),index=0,paused=true,ended=false,sound=false,player,frame,serial=0,timer
+const origins=new Map()
+if(q.has('ride')&&q.get('ride').length<=160&&/^[-0-9.,]+$/.test(q.get('ride')))origins.set(Number(q.get('step')||0),q.get('ride'))
+function locate(){
+ const row=data.frames[index]
+ $('seek').value=index
+ $('progress').textContent=(index+1)+' / '+data.frames.length
+ $('turn').value=row.game.turn
+ $('event').textContent=label(row)
+ $('jump').value=row.events.length?index:''
+ $('prev').disabled=!player||index===0
+ $('next').disabled=!player||index===data.frames.length-1
+ if($('devLink'))$('devLink').href='/dev?scene=movie&id='+id+'&seat='+seat+'&step='+index
+ history.replaceState(null,'','/replays?id='+id+'&seat='+seat+'&step='+index+(origins.has(index)?'&ride='+origins.get(index):''))
+}
+function controls(){
+ if(offset)return
+ $('play').textContent=ended?'↻ 重播':paused?'▶ 播放':'Ⅱ 暂停'
+ $('audio').textContent=sound?'声音开':'声音关'
+ $('hint').textContent=ended?(data.meta.winner===2?'平局':data.meta.names[data.meta.winner]+' 获胜'):paused?'已暂停':'播放中'
+ player?.control(paused,+$('rate').value,sound)
+}
+function fail(msg){
+ offset=0;paused=true;player?.control(true,1,false)
+ clearTimeout(timer);$('status').hidden=false;$('status').textContent=msg
+}
+window.movieError=(w,msg)=>{if(w===frame?.contentWindow)fail(msg)}
+window.openMovie=w=>{
+ if(w!==frame?.contentWindow)return
+ const current=()=>w===frame?.contentWindow
+ return {...data,index,offset,ride:origins.get(index),located(){
+  if(!current())return
+  clearTimeout(timer);offset=0;paused=true;controls();$('status').hidden=true
+  $('play').disabled=$('dump').disabled=false
+ },ready(api){
+  if(!current())return
+  clearTimeout(timer);player=api
+  if(offset){$('status').textContent='正在还原动作位置…';timer=setTimeout(()=>fail('还原超时，请选择其他步骤'),45000);return}
+  $('status').hidden=true
+  $('play').disabled=$('dump').disabled=false
+  locate();controls()
+ },progress(i,ride){if(current()){origins.set(i,ride);index=i;locate()}},end(){if(current()){ended=paused=true;controls()}},fail(msg){if(current())fail(msg)}}
+}
+function seek(i,stop=paused,ms=0){
+ offset=ms
+ if(!Number.isInteger(i)||!data||i<0||i>=data.frames.length)return fail('定位步骤不存在')
+ clearTimeout(timer)
+ player=null;ended=false;paused=stop;index=i;locate()
+ $('play').disabled=$('dump').disabled=true
+ $('status').hidden=false;$('status').textContent='正在定位第 '+(i+1)+' 步…'
+ frame?.remove()
+ frame=document.createElement('iframe');frame.title='赛局回放'
+ frame.src='/watch?seat='+seat
+ $('stage').prepend(frame)
+ timer=setTimeout(()=>fail('载入超时，请刷新或检查素材包'),45000)
+}
+async function load(i,ms=0){
+ clearTimeout(timer);frame?.remove();frame=null;player=null
+ $('status').hidden=false;$('status').textContent='正在载入录像…'
+ $('play').disabled=$('dump').disabled=$('seek').disabled=$('jump').disabled=$('turn').disabled=$('prev').disabled=$('next').disabled=true
+ const n=++serial
+ try{
+  const result=await api('/'+id+'/'+seat)
+  if(n!==serial)return
+  data=result
+  $('seek').disabled=$('jump').disabled=$('turn').disabled=false
+  const {meta,frames}=data
+  $('title').textContent=vs(meta)
+  $('track').textContent=meta.track
+  $('seat').replaceChildren(...meta.names.map((name,p)=>new Option(name+'视角',p)))
+  $('seat').value=seat
+  $('seek').max=frames.length-1
+  $('turn').replaceChildren();$('jump').replaceChildren(new Option('关键动作',''))
+  frames.forEach((f,j)=>{
+   if(!j||frames[j-1].game.turn!==f.game.turn){
+    const opt=new Option('第 '+f.game.turn+' 回合',f.game.turn);opt.dataset.i=j;$('turn').add(opt)
+   }
+   if(f.events.length)$('jump').add(new Option((j+1)+' · '+label(f),j))
+  })
+  seek(i,true,ms)
+ }catch(e){if(n===serial)fail(e.message)}
+}
+$('seat').onchange=()=>{const ms=ended?0:(player?.now()||0);seat=+$('seat').value;paused=true;controls();load(index,ms)}
+$('prev').onclick=()=>seek(index-1,true)
+$('next').onclick=()=>seek(index+1,true)
+$('turn').onchange=()=>seek(+$('turn').selectedOptions[0].dataset.i,true)
+$('jump').onchange=()=>{if($('jump').value!=='')seek(+$('jump').value,true)}
+$('seek').oninput=()=>{paused=true;controls();$('progress').textContent=(+$('seek').value+1)+' / '+data.frames.length}
+$('seek').onchange=()=>seek(+$('seek').value,true)
+$('rate').onchange=controls
+$('audio').onclick=()=>{sound=!sound;controls()}
+$('play').onclick=()=>{if(ended)return seek(0,false);paused=!paused;controls()}
+$('dump').onclick=()=>player?.update()
+$('copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText(location.href+'&ms='+(player?.now()||0));$('hint').textContent='已复制本机步骤链接'}
+ catch{$('hint').textContent='请复制地址栏链接'}
+}
+document.onkeydown=e=>{if(e.code==='Space'&&e.target===document.body){e.preventDefault();$('play').click()}}
+document.onvisibilitychange=()=>{if(document.hidden&&player){paused=true;controls()}}
+if(!id)library()
+else{
+ $('viewer').hidden=false;$('library').hidden=true
+ if(!/^[a-f0-9-]{36}$/.test(id))fail('无效的录像编号')
+ else load(Number(q.get('step')||0),Math.max(0,Math.min(60000,Number(q.get('ms'))||0)))
+}
+</script></html>

@@ -125,8 +125,15 @@ const library=JSON.stringify({star909,star905:!!weights905,nova902,profiles,pres
 const preferred=Number(process.env.PORT||5210)
 import {musicHandler} from './music.mjs'
 const music=musicHandler()
+import {movies} from './movies.mjs'
+const archive=movies(process.env.RD_MOVIE_DIR)
 const http=createServer((req,res)=>{
  const url=req.url.split('?')[0]
+ if(url.startsWith('/api/replays'))return archive.api(req,res,url,port)
+ if(url==='/replays'||url==='/watch'){
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'SAMEORIGIN'})
+  return res.end(url==='/watch'?page():read('../client/replays.html'))
+ }
  if(dev&&url==='/dev/reload'&&process.send){
   if(req.method!=='POST'||req.headers['x-local-lab']!=='refresh'||!['127.0.0.1','localhost'].some(h=>req.headers.host===h+':'+port&&req.headers.origin==='http://'+req.headers.host))return res.writeHead(403).end()
   if(wss.clients.size)return res.writeHead(204).end()
@@ -233,7 +240,7 @@ import {visibleEvents} from '../engine/visual-moves.mjs'
 import {accelPreview,tuningOptions,commitTuning,prepareReplay,attackMenu,answerAttack,aimOptions} from './rollbacks.mjs'
 import {practice} from './practice.mjs'
 function room(cpu=-1){
-let trial=null
+let trial=null,movie=null
 const choices=[]
 const players=[null,null],tokens=[null,null],keys=[{},{}]
 
@@ -251,6 +258,7 @@ function invalidateTrack(p){
  if(ready[p]){ready[p]=false;sync()}
 }
 function init(){
+ movie=null
  cancelTiming(duel)
  choices.length=0;stamp=0;record=journal();history=[];voices=director(Math.random,pack.sounds,pack.voices);quietAt=0
  duel?.destroy();duel=null;ready=[false,false];reset=[false,false];stage='wait';notice=''
@@ -280,6 +288,7 @@ function sync(replay=false,reply=null){
   const view=duel.view(0)
   lines=voices.plan(view,duel.syncTarget)
   recordPlay(race,view,lines.timing);history=record(view)
+  if(movie)movie.append(duel,seq,stage,riderFrame(),visibleEvents(duel),lines)
   quietAt=performance.now()+8000
  }
  if(cpu>=0&&duel&&replay){
@@ -305,7 +314,7 @@ function sync(replay=false,reply=null){
   if(game?.prompt)attackMenu(duel,game)
 
   if(game){game.events=replay?visibleEvents(duel):[];game.history=history;game.lines=lines}
-  send(p,{type:'state',serverAt:Date.now(),reply:reply?.seat===p?{id:reply.id,status:reply.status}:undefined,cpu,leader,stage,seq,ready,world,track:wireTrackSpec(trackSpec),left,reset,stamp,online:players.map(Boolean),game,notice,race:riderFrame()})
+  send(p,{type:'state',movieId:movie?.id,serverAt:Date.now(),reply:reply?.seat===p?{id:reply.id,status:reply.status}:undefined,cpu,leader,stage,seq,ready,world,track:wireTrackSpec(trackSpec),left,reset,stamp,online:players.map(Boolean),game,notice,race:riderFrame()})
   if(game?.prompt&&stage==='duel'&&players.every(Boolean)){
    const version=seq,origin=duel.prompt
    watchTiming(duel,p,hit=>{
@@ -504,6 +513,7 @@ const clock=setInterval(()=>attempt(()=>{
   if(Math.min(...times)<Infinity){
    const first=times[0]===times[1]?randomInt(2):Number(times[1]<times[0])
    leader=first;stage='duel';duel=new Duel(first,world,false,choices,{record:!!replayDir,preview:true,cpu})
+   movie=archive.begin({world,cpu,first,track:wireTrackSpec(trackSpec),names:pack.names,version:JSON.parse(read('../package.json')).version})
    const after=performance.now(),extra=Math.min(.15,(after-now)/1000)
    if(extra>.002)advance(race,keys,extra,trackSpec.route)
    stamp=tickAt=after;seq++;sync(true);return

@@ -31,12 +31,15 @@ const $=id=>document.getElementById(id),seat=+document.documentElement.dataset.s
 const solo=new URLSearchParams(location.search).has('solo')
 let quick=true
 try{quick=localStorage.ridingQuick!=='off'}catch{}
-const names=PACK_NAMES,split=parent!==window
+import {movieMotion} from './movie-motion.mjs'
+import {movieClock,mountMovie} from './movie.js'
+const watching=location.pathname==='/watch',clock=watching?movieClock():null
+const names=PACK_NAMES,split=!watching&&parent!==window
 const kits=loadout(seat,solo)
 const pics=images.map(src=>{const im=new Image();im.src=src;return im})
 import {baseCodes} from '../engine/model-cards.mjs'
 const codes=[...baseCodes,0,54343893,100100023,14315573,76103675]
-let db={},models={},msg,game,selected=-1,multi=new Set(),busy=false,fold=false,manual=false,enabled=!split||seat===0,audio,seq=-1
+let db={},models={},msg,game,selected=-1,multi=new Set(),busy=false,fold=false,manual=false,enabled=!watching&&(!split||seat===0),audio,seq=-1
 const keys=new Set()
 const name=id=>db[id]?.name||'盖卡'
 const arr=f=>[0,1].map(f)
@@ -199,6 +202,11 @@ const connection=roomConnection({
  }
 })
 const {send,connect}=connection
+if(watching){
+ const css=document.createElement('style')
+ css.textContent='#tools,#ops,#start,#actionNote button,#settings,#manual,#auto{display:none!important}#controls{pointer-events:none}'
+ document.head.append(css)
+}
 function receive(a){
  if(a.type==='timingHint'){
   const q=game?.prompt
@@ -279,14 +287,18 @@ function receive(a){
   else $('actionNote').hidden=true
   if(game.prompt&&!timing.skipping(seq))fold=false
   transmit();if(!old&&game.turn===1)say(names[game.first]+'率先过线，获得先攻')
-  presentation.present(s,old,game,a.seq).catch(()=>showRecovery())
+  if(watching&&a.still){
+   s.phase='plan';visibleBoard=game;board(game);render()
+   return
+  }
+  return presentation.present(s,old,game,a.seq).catch(()=>showRecovery())
  }else render()
 }
 $('speedbox').insertAdjacentHTML('afterbegin','<div id="interval" hidden></div>')
 $('app').insertAdjacentHTML('beforeend','<div id="contact" hidden></div><div id="actionNote" hidden></div>')
 const interval=$('interval'),gapLabel=document.createTextNode(''),otherSpeed=document.createElement('b'),rateLabel=document.createElement('span')
 interval.replaceChildren(otherSpeed,gapLabel,rateLabel)
-let lastContact=0,contactTimer,stream=timeline(seat)
+let lastContact=0,contactTimer,stream=watching?movieMotion(seat):timeline(seat)
 function showContact(r,jack){
  if(!r.contact||lastContact===r.contact)return
  lastContact=r.contact
@@ -410,6 +422,7 @@ function board(g){
 }
 const guide=battleGuide({fieldAnchor,riderAnchor,seat,name})
 const presentation=createPresentation({
+ ...(clock?{now:clock.now,wait:clock.wait,later:clock.later}:{}),
  seat,names,current:(g,version)=>seq===version&&game===g,
  assets:{loadCards,ensureModel,name,codes,draw,synchro:code=>!!(db[code]?.type&8192),tuner:code=>!!(db[code]?.type&4096),level:code=>db[code]?.level,
   strike:(id,blocked)=>strike(models[id],blocked)},
@@ -457,6 +470,7 @@ const presentation=createPresentation({
   },
   failed(error){
    diag.failure?.(error);diag.record('presentation-error',seq)
+   if(watching)parent.movieError?.(window,'本步演出中断，请检查诊断包')
    console.error('演出中断',error)
    say('演出已中断，请核对场面。若无法操作请点重开')
   },
@@ -787,6 +801,12 @@ function render(){
  }
  if(busy||connection.pending)return
  if(!game)return
+ if(watching){
+  if(!fan.isConnected)$('hand').append(fan)
+  syncDrawHand(game.sides[seat].hand)
+  say(game.winner!=null?(game.winner===2?'平局':names[game.winner]+' 获胜'):'录像回放 · '+names[game.active]+'的回合')
+  return
+ }
  if(stage==='end'){say((game.winner===2?'平局':game.winner===seat?'决斗胜利':'决斗落败')+(solo?' · 点击重开再战':' · 双方点击重开再战'));return}
  if(timing.auto(seq))return
  const declare=game.events.find(e=>e.kind==='declare'&&e.p===seat)
@@ -1016,6 +1036,7 @@ $('sound').onclick=()=>{enabled=!enabled;mix.mute(!enabled);if(!enabled){present
 $('auto').onclick=()=>{manual=false;fold=!fold;window.clearDrive();render()}
 const arrows={ArrowUp:'KeyW',ArrowDown:'KeyS',ArrowLeft:'KeyA',ArrowRight:'KeyD'}
 function transmit(){
+ if(watching)return
  const gas=keys.has('KeyW'),brake=keys.has('KeyS'),steer=Number(keys.has('KeyD'))-Number(keys.has('KeyA'))
  manual=!!game&&keys.size>0
  if(game)$('auto').textContent=manual?'手动驾驶 · 松开自动':fold?'展开手牌':'收起手牌 · 驾驶'
@@ -1114,8 +1135,17 @@ say('连接本机房间…');Promise.all([loadCards([511600373,511600374]),fetch
   profiles[id]={attack:'jab',material:'plain',tint:id===53855410?'#a4dcff':'#c0bbff'}
  }
 }installProfiles(data.actors??[],data.profiles);setDB(data.catalog,data.models);for(const id of data.actors??[])actorIds.add(id);for(const code of data.finishes??[])finishIds.add(code);if(testing)return lab({initial,draw,codes,models,actors,db,actorIds,available,ensureModel,loadCards,road,setTrack,showCards,strike,diag})
- kits.init(data);return loadCards(data.presets.flatMap(d=>[...d.main,...d.extra])).then(connect)}).catch(e=>{window.stageCurtain.hide();say('卡池载入失败 · '+e.message)})
-function startFrames(){guardedFrames(tick,(error,count)=>{
+ kits.init(data)
+ if(watching){
+  window.onkeydown=window.onkeyup=null
+  return mountMovie({clock,stream,seat,receive,diag,tracks,loadCards,ensureModel,audioState(stop,sound){
+   enabled=sound
+   if(sound&&!stop){audio??=new AudioContext();audio.resume().catch(()=>{})}
+   else if(audio)audio.suspend().catch(()=>{})
+  }}).catch(e=>{console.error(e);parent.movieError?.(window,e.message)})
+ }
+ return loadCards(data.presets.flatMap(d=>[...d.main,...d.extra])).then(connect)}).catch(e=>{window.stageCurtain.hide();say('卡池载入失败 · '+e.message);if(watching)parent.movieError?.(window,'卡池加载失败')})
+function startFrames(){guardedFrames(clock?real=>clock.frame(real,tick):tick,(error,count)=>{
  diag.failure?.(error);diag.record('render-error',count,seq)
  console.error('绘制中断',error)
  if(count===3){

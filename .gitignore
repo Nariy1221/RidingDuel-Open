@@ -26,3 +26,5 @@ assets/speed-art/
 *.blend
 .DS_Store
 Thumbs.db
+*.rdmovie
+*.rdmovie.part

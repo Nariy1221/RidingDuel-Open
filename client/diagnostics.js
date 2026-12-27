@@ -44,11 +44,12 @@ export function diagnostics(build,zip,bytes,dev){
  for(const type of ['webglcontextlost','webglcontextrestored'])document.addEventListener(type,()=>record(type),true)
  window.addEventListener('error',e=>record('script-error',e.lineno,e.colno))
  window.addEventListener('unhandledrejection',()=>record('promise-error'))
- const key='rd.diag.2.'+(dev?'dev':document.documentElement.dataset.seat)
+ const watching=globalThis.location?.pathname==='/watch'
+ const key='rd.diag.2.'+(watching?'movie':dev?'dev':document.documentElement.dataset.seat)
  const errors=[],server=[],actions=[]
- let review,previous,scene,track,lastSeq,lastStage
+ let movie,review,previous,scene,track,lastSeq,lastStage
  const push=(list,row,max=120)=>{list.push(row);if(list.length>max)list.shift()}
- const report=()=>({schema:2,build,mode:dev?'lab':'play',at:Date.now(),track,events:snapshot(),server,errors,actions,scene})
+ const report=()=>({schema:2,build,movie,mode:watching?'movie':dev?'lab':'play',at:Date.now(),track,events:snapshot(),server,errors,actions,scene})
  try{
   const prev=JSON.parse(localStorage.getItem(key))
   if(prev?.schema===2&&Date.now()-prev.at<7*86400000)previous=prev
@@ -62,7 +63,11 @@ export function diagnostics(build,zip,bytes,dev){
  function state(a,seat){
   if(a.seq===lastSeq&&a.stage===lastStage&&!a.reply)return
   lastSeq=a.seq;lastStage=a.stage
-  track=/^[a-z0-9-]{1,40}$/.test(a.track?.id)?a.track.id:'custom'
+  if(!watching){
+   if(a.movieId&&a.game)movie={id:a.movieId,seat,seq:a.seq,turn:a.game.turn}
+   else if(a.stage==='wait')movie=undefined
+  }
+  track=typeof a.track?.id==='string'&&/^[a-z0-9-]{1,40}$/.test(a.track?.id)?a.track.id:'custom'
   const g=a.game
   // Only visible monster positions, with the reporting seat on the bottom row.
   const board=g?.sides&&[seat,1-seat].flatMap(p=>Array.from({length:5},(_,i)=>{
@@ -91,6 +96,7 @@ export function diagnostics(build,zip,bytes,dev){
    add('previous.json',previous)
    if(previous.scene)add('previous-scene.json',previous.scene)
   }
+  if(movie)add('movie.json',movie)
   if(review)add('review.json',review)
   if(scene)add('scene.json',scene)
   const a=document.createElement('a')
@@ -103,7 +109,7 @@ export function diagnostics(build,zip,bytes,dev){
  const clear=document.createElement('button')
  clear.textContent='清除记录'
  clear.onclick=()=>{
-  review=previous=undefined;server.length=errors.length=actions.length=0;reset()
+  movie=review=previous=undefined;server.length=errors.length=actions.length=0;reset()
   try{localStorage.removeItem(key)}catch{}
   clear.textContent='已清除'
  }
@@ -125,7 +131,7 @@ export function diagnostics(build,zip,bytes,dev){
   document.getElementById('diagnostics').parentElement.after(note)
  }
  record('startup')
- return {review:t=>{review=t},recent:snapshot,errorCount:()=>errors.at(-1)?.at,record,frame,state,failure,download,clear:clear.onclick,scene:v=>{
+ return {movie:t=>{movie=t},review:t=>{review=t},recent:snapshot,errorCount:()=>errors.at(-1)?.at,record,frame,state,failure,download,clear:clear.onclick,scene:v=>{
   // Do not copy private trial hands or text inputs into diagnostic archives.
   const {tools,...publicScene}=v
   scene=publicScene;track=v.track
