@@ -4,9 +4,10 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {loadCourses} from '../server/courses.mjs'
 import manifest from '../server/course-files.mjs'
-import {openPack} from '../server/pack.mjs'
+import {openPack,currentPack} from '../server/pack.mjs'
 
-delete process.env.RD_PACK
+// The pack module is already evaluated before this fixture runs.
+currentPack.catalog=openPack().catalog
 const {listTracks,setCustomTrack}=await import('../racing/tracks.mjs')
 const {resolveTrackSpec}=await import('../racing/track-physics.mjs')
 assert.deepEqual(listTracks().map(t=>t.id),['classic'])

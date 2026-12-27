@@ -1,4 +1,6 @@
 import './map-fixture.mjs'
+import {execFileSync} from 'node:child_process'
+import {fileURLToPath} from 'node:url'
 import assert from 'node:assert/strict'
 import {buildClosedRoute,sampleRoute,zoneAt,parseCustomRoute,integrateLookahead} from '../racing/route.mjs'
 import {BUILTIN_TRACKS,getTrack,listTracks,setCustomTrack,clearCustomTrack} from '../racing/tracks.mjs'
@@ -88,4 +90,5 @@ const classic=integrateLookahead(getTrack('classic').route,1300)
 assert.equal(classic.xAt(-96),0.011575734242796898)
 assert.equal(classic.yawAt(-96),0.0018647469114512205)
 
+execFileSync(process.execPath,[fileURLToPath(new URL('./installed-routes-test.mjs',import.meta.url))],{stdio:'inherit',windowsHide:true})
 console.log('route-test ok')
