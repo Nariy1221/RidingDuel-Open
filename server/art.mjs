@@ -1,4 +1,4 @@
-import {readFileSync} from 'node:fs'
+import {existsSync,readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {createHash} from 'node:crypto'
 const files={
@@ -27,6 +27,32 @@ const circuitFiles={
   "wrgp-art.js": "69c64b07cdabca4e7f81088a4e6c8189c7f366a4d6da2e38fe7d558ba3545893",
   "wrgp-kit.js": "30aacac963fd2595459146386066305558db74d93993252db60b54f89e8af19b"
 }
+// The optional coastline is a single revision of the classic circuit.
+const coastFiles={
+  "aqua-span.js": "e12fd9d5355beba6e541497ec84414dd96b9ca6dbfaf4186d34a9338ac1a22d2",
+  "berth.js": "a44120b7427a35ebfa52088aa959b6d611652eba662399bd5e5cc5942d0188c3",
+  "docks950-data.js": "63ff831079b2073fd472852a31c89c5db2d96b9adff458d5ed5745f426827a4b",
+  "docks950.js": "1c28d1ff538a375c623e26ec1176de6b298db371836053c725afb3228a67c8f3",
+  "quay948-data.js": "09731c345a6b36368bc24b290361a0280462ee1f8ef956078b4cbd4cf885f8f1",
+  "span952-data.js": "d36b42ed0e56570bf64709022ee00487a03d321f9be7428704bb12596537cc6d",
+  "wrgp-art.js": "4d8388e8b7ee1e2d66079de5526e6d1f763ee8a9173d16e68b13cb1cbeeac779"
+}
+function loadCoast(root,assets){
+ const folder=join(root,'coast')
+ if(!existsSync(folder))return
+ const verified=new Map()
+ try{
+  for(const [name,digest] of Object.entries(coastFiles)){
+   const bytes=readFileSync(join(folder,name))
+   if(hash(bytes)!==digest)throw Error(name)
+   verified.set(name,bytes)
+  }
+ }catch{
+  console.warn('海湾增量不完整，沿用原赛道')
+  return
+ }
+ for(const [name,bytes] of verified)assets.set(name,bytes)
+}
 const maps={
   "earth-art.js": "0b26ef4b4c101558b9b0001433758a5aac2556140427179ad5e986998831b181",
   "road.js": "96598b958d286ee4c88caa3da58a730a8e18315d13367bd06010afde88fa14e1",
@@ -47,6 +73,7 @@ export function loadArt(root){
    if(hash(data)!==digest)throw Error(name)
    assets.set(name,data)
   }
+  if(expected===circuitFiles)loadCoast(root,assets)
  }catch{
   console.warn('美术增量不完整，使用基础资源')
   assets.clear()

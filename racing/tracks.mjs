@@ -25,7 +25,8 @@ export const BUILTIN_TRACKS=[
 ]
 
 if(data.anime){
- const {spec,points,step}=data.anime
+ const {points,step}=data.anime
+ const spec={...data.anime.spec,name:'WRGP · 新童实野大奖赛·动画版 (5.70km)'}
  const route=finishRoad(spec,points,step)
  const index=BUILTIN_TRACKS.findIndex(t=>t.id==='wrgp-circuit')
  if(index!==-1)BUILTIN_TRACKS.splice(index+1,0,{...spec,route,meta:{image:'/wrgp-anime/cover.jpg'}})
