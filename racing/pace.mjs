@@ -1,3 +1,4 @@
+import {inkTarget} from './ink-target.mjs'
 import {beats} from './beats.mjs'
 import {cruiseInsideBonus} from './track-physics.mjs'
 const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x))
@@ -92,6 +93,7 @@ function cruise(race,keys,dt,route=null){
  // Each rider keeps their own speed. Drafting only works within the slipstream.
  race.forEach((r,p)=>{
   const target=desired[p]
+  inkTarget.set(r,keys[p].manual&&keys[p].gas&&!keys[p].brake?target:0)
   const before=r.speed
   r.speed+=(target-r.speed)*(1-Math.exp(-dt*1.7))
   r.meters+=(before+r.speed)*dt/7.2

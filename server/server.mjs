@@ -1,3 +1,4 @@
+import {inkTarget} from '../racing/ink-target.mjs'
 import {installProfiles,validateProfile} from '../effects/profiles.js'
 import {actorFiles,readProfiles} from './actor-files.mjs'
 import {serialize} from '../editor/deck-format.mjs'
@@ -253,7 +254,7 @@ init()
 function riderFrame(){
  return (duel?frame(race):race).map((r,p)=>{
   const k=keys[p],manual=stage==='race'||k.manual
-  return {...r,steer:manual?k.steer||0:0,brake:!!(manual&&k.brake)}
+  return {...r,inkGas:!!(manual&&k.gas),inkTop:inkTarget.get(race[p])??0,steer:manual?k.steer||0:0,brake:!!(manual&&k.brake)}
  })
 }
 function send(p,data){if(players[p]?.readyState===1)players[p].send(JSON.stringify(data))}

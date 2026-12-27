@@ -1,3 +1,4 @@
+import {speedBuild} from './speed988.mjs'
 import {courseCover} from '../racing/wii-ids.mjs'
 import {extendCatalog} from './track-folders.mjs'
 import {readVoices} from './voices.mjs'
@@ -117,6 +118,7 @@ export function openPack(path){
  }
  return {art,catalog,lobbyMedia,scenes:courses?.scenes,files,sounds,voices,skipped,embeddedCount,cn:get('local/cache/cn.json'),names:names??['青队','橙队'],plugin:{name:'local-media',setup(build){
   courses?.install(build)
+  build.onLoad({filter:/[\\/]racing[\\/]road\.js$/,namespace:"file"},({path})=>({contents:speedBuild(readFileSync(path,"utf8")),loader:"js"}))
   build.onLoad({filter:/[\\/]racing[\\/]map-data\.mjs$/},()=>({contents:JSON.stringify(clientCatalog()),loader:'json'}))
   if(maps)build.onLoad({filter:/[\\/]racing[\\/]map-themes\.js$/},args=>({
    contents:maps.source,loader:'js',resolveDir:resolve(args.path,'..')

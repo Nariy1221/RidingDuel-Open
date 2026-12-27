@@ -1,3 +1,4 @@
+import {speedBuild} from './speed988.mjs'
 import {supportsArt} from './art.mjs'
 import {readFileSync,statSync} from 'node:fs'
 import {createHash} from 'node:crypto'
@@ -89,6 +90,7 @@ export function loadCourses(get,skipped,art=new Map()){
   if(modules.has(roadKey))modules.set(roadKey,modules.get(roadKey).toString().replace('if(farBehind)for(const o of cards.children)if(o.userData.p===1)o.visible=false','if(farBehind)for(const o of cards.children)if(o.userData.p===1&&(!state.staged58||rearGap>25||o.position.z>10+(o.dimensions?.z||0)*o.scale.z))o.visible=false'))
   if(modules.has(sceneKey))modules.set(sceneKey,modules.get(sceneKey).toString().replace(
    'place,surface,heightAt:z','place,surface,get model70(){return active?.model},get courseNumber(){return active?.path.number},heightAt:z'))
+  if(modules.has(roadKey))modules.set(roadKey,speedBuild(modules.get(roadKey).toString()))
   return {scenes,data,install(build){
    build.onResolve({filter:/[.]m?js$/},args=>{
     if(!args.path.startsWith('.'))return
