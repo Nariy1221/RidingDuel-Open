@@ -129,6 +129,7 @@ export function combat(scene){
     tip.y=Math.max(.025,tip.y)
     o.position.lerp(tip,S(-.22,0,age)*(1-S(.045,.29,age)))
    }
+   if(o.perform983?.spec.unit26&&o.perform983.axis){o.clearRoad(o.actor.code===50321796?.035+1.86*S(0,.63,t)*(1-S(.6,.91,age)):.035);o.perform983.target(o.worldToLocal(goal.clone()))}
    if(o.perform983?.axis)shot983(light,o,goal,age)
    else if(!o.dual&&o.muzzle&&Math.abs(age)<.38)breath(light,o.muzzle(),goal,age,accent(o.actor.code,beams[style]),!d.exchange?.pair,d.exchange?.fromHit)
    if(o.project)o.project(o.worldToLocal(goal.clone()),Math.min(.18,(other?.currentSpan??1)*.13/o.currentSpan),phase)
@@ -153,7 +154,10 @@ function bodyBox(b){
  return box
 }
  function direct(o,goal,own,bike,d,age){
-  const side=o.runner||o.junk||o.formula||o.punch||o.resonator?(d.punchSide??=(own.position.x<=bike.position.x?1:-1)):own.position.x<=bike.position.x?1:-1
+  // Keep the striking arm on the outside of a side-by-side duel. Crossing
+  // ahead of the bikes leaves room for both riders and the weapon follow-through.
+  const flank=o.perform983?.spec.fighter&&o.perform983.melee
+  const side=flank?(d.punchSide??=(own.position.x<=bike.position.x?-1:1)):o.runner||o.junk||o.formula||o.punch||o.resonator?(d.punchSide??=(own.position.x<=bike.position.x?1:-1)):own.position.x<=bike.position.x?1:-1
   const box=bodyBox(bike)
   goal.x=side>0?box.min.x-.035:box.max.x+.035
   goal.y=bike.position.y+1.12
@@ -161,9 +165,33 @@ function bodyBox(b){
    goal.z=bike.position.z
    if(Math.abs(age)<.55){
     const ray=new T.Raycaster(V(goal.x-side*2,goal.y,goal.z),V(side,0,0))
-    const edge=ray.intersectObject(bike,true).find(h=>h.object.isMesh&&h.object.visible)
+    const solid=h=>{
+     if(!h.object.isMesh||!h.object.visible)return false
+     if(!flank)return true
+     for(let n=h.object;n&&n!==bike;n=n.parent)if(!n.visible)return false
+     return h.object!==bike.userData.shadow&&h.object.material?.opacity!==0
+    }
+    let edge=ray.intersectObject(bike,true).find(solid)
+    if(flank&&!edge){
+     for(const dy of [-.12,-.24,.13,-.36]){
+      ray.ray.origin.y=bike.position.y+1.12+dy
+      edge=ray.intersectObject(bike,true).find(solid)
+      if(edge){goal.y+=dy*S(-.55,-.15,age)*(1-S(.13,.55,age));break}
+     }
+    }
     if(edge)goal.x=T.MathUtils.lerp(goal.x,edge.point.x,S(-.55,-.15,age)*(1-S(.13,.55,age)))
    }
+  }
+  if(o.perform983?.flight84){
+   const r=o.perform983,u=r.spec.hit+age/r.spec.secs
+   const base=o.rotation.y,yaw=Math.atan2(goal.x-o.position.x,goal.z-o.position.z)
+   o.rotation.y+=Math.atan2(Math.sin(yaw-base),Math.cos(yaw-base))*S(-1.46,-.71,age)*(1-S(.14,.96,age))
+   if(u>=0&&u<=1){
+    o.pose(d.time,u,'Attack',poseWeight(styles[o.actor.code],u))
+    r.flight84(goal,age,own)
+   }else o.pose(d.time,null)
+   o.updateMatrixWorld(true);d.contact=goal.clone();d.returnTime=1.23
+   return
   }
   const base=o.rotation.y,yaw=o.runner||o.junk||o.formula||o.punch||o.resonator?side*Math.PI/2:Math.atan2(2*side,-.68)
   const turn=S(-1.56,-.38,age)*(1-S(.12,1.42,age))
@@ -198,6 +226,11 @@ function bodyBox(b){
   const dx=side>0?goal.x-box.max.x:goal.x-box.min.x
   const push=o.junk||o.formula||o.punch||o.resonator?0:side*dx<0?dx:dx*S(-.18,0,age)*(1-S(.02,.23,age))
   o.position.x+=push;box.translate(V(push,0,0))
+  if(flank){
+   const sweep=S(-1.74,-.84,age)*(1-S(-.82,-.23,age))+S(.21,.77,age)*(1-S(.8,1.82,age))
+   const offset=-(4.6+o.scale.x*.38)*sweep
+   o.position.z+=offset;box.translate(V(0,0,offset));o.updateMatrixWorld(true)
+  }
   const rider=bodyBox(own)
   const zGap=Math.max(rider.min.z-box.max.z,box.min.z-rider.max.z)
   const xGap=Math.max(rider.min.x-box.max.x,box.min.x-rider.max.x)

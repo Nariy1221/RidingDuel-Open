@@ -37,6 +37,7 @@ const valid=(ok)=>{if(!ok)throw Error('模型增量数据无效')}
 const finite=(v,max=100)=>Number.isFinite(v)&&Math.abs(v)<=max
 
 function validRig(r,count,spec){
+ const stride=spec?.unit32&&r.names?.length===44?6:4
  const {names,parents,center,j,w,anchors}=r
  const n=names.length
  valid(Array.isArray(names)&&n>0&&n<=100&&new Set(names).size===n&&names.every(x=>typeof x==='string'))
@@ -44,8 +45,8 @@ function validRig(r,count,spec){
  const vector=p=>Array.isArray(p)&&p.length===3&&p.every(x=>finite(x,30))
  valid(center.length===n&&center.every(vector)&&j.length===count&&w.length===count)
  for(let i=0;i<count;i++){
-  valid(j[i].length===4&&j[i].every(x=>Number.isInteger(x)&&x>=0&&x<n))
-  valid(w[i].length===4&&w[i].every(x=>Number.isFinite(x)&&x>=0&&x<=1)&&Math.abs(w[i].reduce((a,b)=>a+b,0)-1)<.001)
+  valid(j[i].length===stride&&j[i].every(x=>Number.isInteger(x)&&x>=0&&x<n))
+  valid(w[i].length===stride&&w[i].every(x=>Number.isFinite(x)&&x>=0&&x<=1)&&Math.abs(w[i].reduce((a,b)=>a+b,0)-1)<.001)
  }
  for(const key of [spec.lead,spec.back].filter(Boolean)){
   const ids=anchors.indices[key],mark=anchors.points[key]
@@ -114,7 +115,19 @@ export function decodeActor(data,code){
   validRig(data.rig983,count,spec983[code])
   // Only decode the neutral mesh. Keep the old entry duration for the event scheduler.
   const neutral=clips.idle[0]
-  for(const k of ['idle','guard','attack','hit','enter'])clips[k]=Array.from({length:k==='enter'?3:2},()=>neutral.slice())
+  if(data.rig983.wii60){
+   valid(code===30983281||code===87451661||spec983[code].unit32)
+   const all=data.rig983.wii60
+   for(const key of ['enter','wait','attack','death']){
+    const seq=all[key]
+    valid(Array.isArray(seq)&&seq.length>=2&&seq.length<=(code===7391448&&key==="attack"?279:240)&&seq.every(frame=>Array.isArray(frame)&&frame.length===data.rig983.names.length*12&&frame.every(v=>finite(v,200))))
+   }
+   valid(all.enter.length===Math.round(spec983[code].intro*30)&&all.attack.length>spec983[code].key)
+  }
+  for(const k of ['idle','guard','attack','hit','enter']){
+   if(k==='enter'&&spec983[code].native&&!data.rig983.wii60){valid(clips.enter.length===Math.round(spec983[code].intro*30));continue}
+   clips[k]=Array.from({length:k==='enter'?3:2},()=>neutral.slice())
+  }
  }
  for(const key of fixed?['idle']:['idle','guard','enter','attack','hit',...(data.junk930?['death']:[]),...(clips.guardHit?['guardHit']:[]),...(clips.transition?['transition']:[])]){
   const frames=clips[key]
@@ -305,6 +318,7 @@ export function animatedActor(data,env={}){
  }
  root.status=(p,def,guard=+def)=>{root.guard=guard}
  root.fade=(amount,light=0)=>{
+  root.localLight?.fade(amount)
   root.scar?.fade(amount)
   root.speeder?.fade(amount)
   root.tuner936?.fade(amount)
@@ -491,6 +505,7 @@ export function animatedActor(data,env={}){
   if(floor<margin)root.position.y+=margin-floor
  }
  root.dispose=()=>{
+  root.localLight?.dispose()
   root.scar?.dispose()
   root.speeder?.dispose()
   root.tuner936?.dispose()

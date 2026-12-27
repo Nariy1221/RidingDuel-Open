@@ -175,6 +175,10 @@ function strike(cross,radius70,anchor70,state){
   g.updateMatrixWorld(true)
   g.perform983.target(g.worldToLocal(goal.clone()))
   attackPose(A,u)
+  if(g.perform983.spec.unit26){
+   clearRoad(A)
+   g.perform983.target(g.worldToLocal(goal.clone()))
+  }
  }
  const col=accent(A.code,beams[A.id]??(blocked?0x72eaff:0xffb83a))
  if(g.dual)tracers(g,goal,t,light)

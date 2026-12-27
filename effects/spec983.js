@@ -28,3 +28,6 @@ export const spec983={
  9753964:{"lead":"BladeTip.R","reach":[-0.032,0.42,0.556],"secs":2.16},
  20932152:{"lead":"Muzzle","back":"AxisRear","secs":2.05},
 }
+
+import spec1028 from './spec1028.json' with {type:'json'}
+Object.assign(spec983,spec1028)
