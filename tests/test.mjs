@@ -9,7 +9,8 @@ import {mkdtempSync,readdirSync,readFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join as pathJoin} from 'node:path'
 const replayDir=mkdtempSync(pathJoin(tmpdir(),'rd-replay-'))
-const {port,origin,close}=await testServer({fixture:true,replayDir,pack:process.env.RD_TEST_PACK}).catch(error=>{
+const movieDir=pathJoin(replayDir,'movies')
+const {port,origin,close}=await testServer({fixture:true,replayDir,movieDir,pack:process.env.RD_TEST_PACK}).catch(error=>{
  rmSync(replayDir,{recursive:true,force:true})
  throw error
 })
@@ -101,7 +102,7 @@ try{
  assert.equal(messages[0].game.winner,1)
  let record
  await until(()=>{
-  const files=readdirSync(replayDir)
+  const files=readdirSync(replayDir).filter(f=>f!=='movies')
   if(!files.length)return false
   assert.equal(files.length,1)
   try{record=JSON.parse(readFileSync(pathJoin(replayDir,files[0]),'utf8'))}catch{return false}
@@ -109,6 +110,21 @@ try{
  })
  assert.equal(verifyReplay(record).winner,1)
  console.log('PASS private server recording and offline replay')
+ const id=messages[0].movieId
+ assert.ok(id)
+ await until(()=>readdirSync(replayDir).includes('movies')&&readdirSync(movieDir).includes(id+'.rdmovie'))
+ for(const seat of [0,1]){
+  const res=await fetch(origin+'/api/replays/'+id+'/'+seat,{headers:{'X-Local-Replay':'1'}})
+  assert.equal(res.status,200)
+  const film=await res.json()
+  assert.equal(film.meta.schema,2)
+  assert.equal(film.meta.first,0)
+  assert.ok(film.meta.launch<film.meta.crossing)
+  assert.deepEqual(film.history,messages[seat].game.history)
+  assert.equal(film.frames.at(-1).historyEnd,film.history.length)
+  assert.ok(film.path.length>1&&film.path.every(([t],i)=>!i||t>film.path[i-1][0]))
+ }
+ console.log('PASS both recorded perspectives match the live journal and race timeline')
 
  for(const phase of [8,512])assert(events.some(e=>e.kind==='phase'&&e.phase===phase))
  assert.deepEqual(events.filter(e=>e.kind==='damage').map(e=>e.n),[500,3000,3000])
