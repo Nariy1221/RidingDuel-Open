@@ -1,3 +1,4 @@
+import {decodeBuffer} from './decode-buffer.mjs'
 import * as T from 'three'
 import {gearbox} from './gear925.js'
 const M=T.MathUtils,S=(a,b,u)=>M.smoothstep(u,a,b)
@@ -10,7 +11,7 @@ export async function load925(){
   m.flipY=false;m.colorSpace=T.SRGBColorSpace;m.generateMipmaps=false;m.minFilter=T.LinearFilter
   return m
  }))
- d.rigid=d.parts.map(p=>new Float32Array(Uint8Array.from(atob(p.pop()),c=>c.charCodeAt(0)).buffer))
+ d.rigid=d.parts.map(p=>new Float32Array(decodeBuffer(p.pop())))
  d.clips={idle:[null],enter:{length:11}}
  return d
 }

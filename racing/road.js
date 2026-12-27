@@ -1,4 +1,4 @@
-import {riderView} from './rider-view.js'
+import {riderView,followChase,setChaseTrack} from './rider-view.js'
 import {startArt,lightArt} from './art-style.js'
 import {mapPass} from './visibility.js'
 import {focusMix,roadInstance} from '../effects/escort.js'
@@ -114,6 +114,7 @@ function warmTrack(trackObj){
 }
 export function setTrack(id,sprintSpec=null){
  const track=getTrack(id)
+ setChaseTrack(track.id)
  timing.begin(track.id)
  activeTrack=track
  activeSprint=sprintSpec||computeSprintSpec(track.route)
@@ -146,7 +147,7 @@ for(const b of [me,foe]){
  shadow.rotation.x=-Math.PI/2;shadow.position.y=.052;shadow.scale.set(.73,2.3,1);b.add(shadow);b.shadow=shadow
 }
 const classicArt=batches.map(b=>b.obj)
-const {ride,showCards,cards,stats:formationStats}=formation(scene)
+const {ride,showCards,cards,stats:formationStats}=formation(scene,renderer)
 import {mode as mode861,upgraded as up861} from './art-style.js'
 import {finish861} from './scene-light.js'
 const finishPass=finish861(renderer,scene,mode861,up861,software)
@@ -203,22 +204,8 @@ export function pickField(x,y){
 }
 let dist=0,t=0,offset=0,speed=0,focus=0,side=0,foeLane=2.45,ebBend=0
 const wind=document.querySelector('#wind').getContext('2d')
-const arch=group(scene)
-for(const d of [-1,1]){
- part(arch,d*8,3.4,0,.26,6.8,.3,0x8bfcff,true)
- for(let i=0;i<14;i++)part(arch,d*7.8,.09,-3+i*3,.45,.05,1.8,0xffb550,true)
-}
-for(let i=0;i<32;i++)for(let j=0;j<2;j++)part(arch,-7.75+.5*i,.064,j*.5,.5,.03,.5,(i+j)%2?0xffffff:0x141a34,true)
-part(arch,0,6.6,0,16,.27,.4,0x85f5ff,true)
-// The finish gate is rigid. Upload its parts once, then move only the parent.
-const gateParts=arch.children.slice()
-arch.clear()
-for(const material of new Set(gateParts.map(o=>o.material))){
- const parts=gateParts.filter(o=>o.material===material)
- const instances=new T.InstancedMesh(cube,material,parts.length)
- parts.forEach((o,i)=>{o.updateMatrix();instances.setMatrixAt(i,o.matrix)})
- arch.add(instances)
-}
+import {sprintGate} from './sprint-gate.js'
+const {arch,place:placeGate}=sprintGate(scene,cube,part)
 const step=(x,y,k)=>x+(y-x)*(1-Math.exp(-k))
 export function road(dt,state){
  pass.stats.removed=0
@@ -293,8 +280,7 @@ export function road(dt,state){
   return Math.round(speed)
  }
  const gateMeters=activeSprint?.gateMeters??firstBend
- const z=(dist-gateMeters)*visScale
- arch.visible=z<18;arch.position.set(curve(z),0,z);arch.rotation.y=-yawAt(z)
+ placeGate(dist-gateMeters,visScale,curve)
  lightArt(scenery?.root??classicArt,hemi,light,scene.fog,software)
  const goal=stand?(state.startX??-2.4):state.motion?.x??(race?r.x:state.x)
  side=step(side,T.MathUtils.clamp((offset-goal)*.15-steer*.16,-.38,.38),dt*8)
@@ -306,7 +292,6 @@ export function road(dt,state){
  state.duelMix=focusMix(state,dt)
  const tracking=state.seat!=null
  const freeGap=T.MathUtils.clamp(delta,-150,45)
- const follow=tracking?T.MathUtils.smoothstep(Math.abs(freeGap),4,13)*(1-state.duelMix):0
  // Keep normal riding and every overtake at full scale. Only frame distant
  // combatants together during a card action.
  const shotGap=Math.sign(delta)*(6+1.8*Math.tanh((Math.abs(delta)-6)/1.8))
@@ -392,7 +377,7 @@ export function road(dt,state){
  crash.hurt(state.hits)
  ride(me,foe,t,state,dt,{xAt:curve,yawAt,turn:T.MathUtils.clamp(la.leanBend/.0019,-1,1)})
  focus=step(focus,stand?0:1-formationMix,dt*4)
- const rear=tracking?Math.min(4,Math.max(0,rearGap)):0
+ const rear=tracking?Math.min(4,Math.max(0,rearGap))*state.duelMix:0
  const bias=state.seat===1?-1:1
  const speedNorm=T.MathUtils.smoothstep(speed,105,235)
  const rumble=(sun.visible||stand||state.closeup||state.wide>0.3)?0:speedNorm*0.024
@@ -414,13 +399,6 @@ export function road(dt,state){
   const farBehind=rearGap>8
   foe.visible=!farBehind
   if(farBehind)for(const o of cards.children)if(o.userData.p===1&&(!state.staged58||rearGap>25||o.position.z>10+(o.dimensions?.z||0)*o.scale.z))o.visible=false
-  if(follow>0){
-   _camAim.copy(cam.getWorldDirection(_camLook)).multiplyScalar(14).add(cam.position)
-   _camGoal.set(offset*.84+bias*.95,5.3,10.9+(state.rackMix??0)*2)
-   cam.position.lerp(_camGoal,follow)
-   _camTarget.set(offset*.8,1.6,-4)
-   cam.lookAt(_camAim.lerp(_camTarget,follow))
-  }
  }
  if(state.closeup){
   const jack=state.closeup==='jack'
@@ -428,9 +406,10 @@ export function road(dt,state){
   cam.lookAt(jack?3:-1.85,1.18,jack?-6.32:.48)
   cam.fov=jack?34:35
  }
- cam.updateProjectionMatrix()
  updateResolution(state.frameSeconds??dt,grid)
- riderView(cam,me,state)
+ followChase(cam,state,me,dt,seat)
+ riderView(cam,me,state,null,curve)
+ cam.updateProjectionMatrix()
  finishPass(cam,me,foe,cards,dist,curve,null,state)
  meter.beforeDraw()
  try{

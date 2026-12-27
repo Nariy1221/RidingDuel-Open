@@ -1,7 +1,8 @@
+import {decodeBuffer} from './decode-buffer.mjs'
 import * as T from 'three'
 import {sample,seconds} from './driver915.mjs'
 const M=T.MathUtils,S=(a,b,u)=>M.smoothstep(u,a,b)
-const typed=(s,C=Float32Array)=>new C(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer)
+const typed=(s,C=Float32Array)=>new C(decodeBuffer(s))
 export async function load915(){
  const r=await fetch('/converter915.json',{signal:AbortSignal.timeout(6000)})
  if(!r.ok)throw Error('915')

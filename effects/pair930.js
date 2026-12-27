@@ -1,3 +1,4 @@
+import {decodeBuffer} from './decode-buffer.mjs'
 import * as T from 'three'
 import {styles} from './profiles.js'
 import {skin909} from './skin909.js'
@@ -10,7 +11,7 @@ export async function load930(code,decode){
  const d=await r.json(),loader=new T.TextureLoader()
  if(code===63977008)decode(d,code)
  else{
-  d.skin=new Float32Array(Uint8Array.from(atob(d.skin),c=>c.charCodeAt(0)).buffer)
+  d.skin=new Float32Array(decodeBuffer(d.skin))
   d.clips={idle:[null],enter:{length:3}}
  }
  d.images=await Promise.all(d.images.map(async src=>{

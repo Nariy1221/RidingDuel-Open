@@ -162,7 +162,8 @@ export function createPresentation({seat,names,assets,view,sound,current,
   // Only a revealed monster can delay the entrance. Never fetch hidden opponents.
   const visible=g.sides.flatMap(row=>row.field.slice(0,5).filter(c=>c?.position&5).map(c=>c.code))
   const needed=visible.map(ensureModel).filter(Boolean)
-  for(const code of g.sides[seat].hand)ensureModel(code)
+  if(assets.warmModels)assets.warmModels(g.sides[seat].hand)
+  else for(const code of g.sides[seat].hand)ensureModel(code)
   if(needed.length&&!timed)await Promise.race([Promise.all(needed),wait(1500)])
   if(!valid())return
   // Live play has no future event list. Let independent actions overlap,

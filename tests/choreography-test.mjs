@@ -260,6 +260,17 @@ console.log('PASS interrupted, redirected and resumed meteor attacks from both s
   assert.equal(positions.size,5)
  }
  const {mapPass}=await import('../racing/visibility.js')
+ // Road and actor passes must share the post-attack camera, once per view.
+ const views=[]
+ const world={updateMatrixWorld(){},onBeforeRender(r,s,c){c.fov-=1}}
+ const camera={userData:{},fov:50,updateMatrixWorld(){}}
+ const pass=mapPass({render(s,c){s.onBeforeRender(this,s,c);views.push(c.fov)}},world,()=>[])
+ pass.stats.enabled=false
+ world.userData.prepareRoadView(camera)
+ views.push(camera.fov)
+ pass.draw(world,camera)
+ pass.draw(world,camera)
+ assert.deepEqual(views,[49,49,48])
  const calls=[]
  const {sky}=mapPass({setClearColor:c=>calls.push(c),clear:()=>calls.push('clear')},{},()=>[])
  sky.setClearColor(0x111e30,1);sky.clear();sky.setClearColor(0,0)

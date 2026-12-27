@@ -27,6 +27,10 @@ This source tree is **0.12.0**. The download table lists published versions.
 
 The base game includes one circuit, 逐光环道, and supports full duels. A matching expansion adds **eight tracks for a total of nine**. The optional enhanced pack adds seven circuits and six reverse layouts, bringing the total to **22 choices**. It requires a build that supports `maps/enhanced`. Asset packs are separate from the source download.
 
+**Optional WRGP coast** — The original 9.6 km circuit supports enhanced bridge, waterfront and harbor scenery. Add the matching `art/coast/` directory under `Pack/art/` without replacing the parent files, then restart and refresh. If the add-on is missing or invalid, the original scenery remains available.
+
+**Optional WRGP course** — With compatible enhanced tracks and artwork installed, place the separate course folder at `Pack/maps/wrgp-anime/`, restart and refresh. Choose the 5.70 km waterfront course under WRGP. The original circuit remains available. Press F or use the top-right button to switch between the default high chase view and the closer view. Incomplete or mismatched files leave the existing tracks available.
+
 | What you have | How to install it |
 | --- | --- |
 | Full pack with tracks | Extract it into the game folder. The `Pack` folder should sit beside `StartPack.cmd`. |

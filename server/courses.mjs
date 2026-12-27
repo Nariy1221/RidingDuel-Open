@@ -1,4 +1,5 @@
 import {speedBuild} from './speed988.mjs'
+import {readAnime} from './anime.mjs'
 import {supportsArt} from './art.mjs'
 import {readFileSync,statSync} from 'node:fs'
 import {createHash} from 'node:crypto'
@@ -76,22 +77,48 @@ export function loadCourses(get,skipped,art=new Map()){
      .replace('=formation(scene)','=formation(scene)\nconst pass=mapPass(renderer,scene,()=>scenery?.root??batches)')
      .replaceAll('scenery.renderSky(renderer,cam)','scenery.renderSky(pass.sky,cam)')
      .replaceAll('district.sky(renderer,cam)','district.sky(pass.sky,cam)')
-     .replaceAll('renderer.render(scene,cam)','riderView(cam,me,state);pass.draw(scene,cam)')
+     .replace('const track=getTrack(id)','const track=getTrack(id);setChaseTrack(track.id)')
+     .replace('wii.camera(cam,state)','followChase(cam,state,me,dt,seat);wii.camera(cam,state);riderView(cam,me,state,wii,curve)')
+     .replaceAll('renderer.render(scene,cam)','pass.draw(scene,cam)')
      .replace('export function road(dt,state){','export function road(dt,state){\n pass.stats.removed=0')
-    modules.set(resolve(base,file),"import {riderView} from './rider-view.js'\nimport {startArt} from './art-style.js'\nstartArt()\nimport {focusMix,roadInstance} from '../effects/escort.js'\nimport {mapPass} from './visibility.js'\n"+adapted)
+    modules.set(resolve(base,file),"import {riderView,followChase,setChaseTrack} from './rider-view.js'\nimport {startArt} from './art-style.js'\nstartArt()\nimport {focusMix,roadInstance} from '../effects/escort.js'\nimport {mapPass} from './visibility.js'\n"+adapted)
    }
    else if(file!=='effects/formation.js')modules.set(resolve(base,file),bytes)
   }
+  let anime
   if(supportsArt(get,art)){
+   if(art.has("duel-district.js"))anime=readAnime(get,skipped)
    for(const [name,bytes] of art)if(name.endsWith('.js'))modules.set(resolve(base,'racing',name),bytes)
   }
   // Both verified variants must expose the same tunnel and visibility hooks.
   const roadKey=resolve(base,'racing/road.js'),sceneKey=resolve(base,'racing/wii-scene.js')
-  if(modules.has(roadKey))modules.set(roadKey,modules.get(roadKey).toString().replace('if(farBehind)for(const o of cards.children)if(o.userData.p===1)o.visible=false','if(farBehind)for(const o of cards.children)if(o.userData.p===1&&(!state.staged58||rearGap>25||o.position.z>10+(o.dimensions?.z||0)*o.scale.z))o.visible=false'))
+  // Adapt the existing digest-verified course in memory. No new pack required.
+  if(anime)modules.set(roadKey,anime.road.toString()
+   .replace('riderView(cam,me,state)','riderView(cam,me,state,wii,curve)')
+   // Preserve manual framing when the opponent falls behind.
+   .replace('const follow=tracking&&!anime?T.MathUtils.smoothstep(Math.abs(freeGap),4,13)*(1-state.duelMix):0','const follow=0')
+   .replace('*(anime?state.duelMix:1)','*state.duelMix')
+   .replace('*(anime?Math.max(panelMix,state.duelMix):1)','*Math.max(panelMix,state.duelMix)'))
+  else if(modules.has(roadKey))modules.set(roadKey,modules.get(roadKey).toString().replace('if(farBehind)for(const o of cards.children)if(o.userData.p===1)o.visible=false','if(farBehind)for(const o of cards.children)if(o.userData.p===1&&(!state.staged58||rearGap>25||o.position.z>10+(o.dimensions?.z||0)*o.scale.z))o.visible=false'))
+  // Only transform the two digest-verified road variants, before bundling.
+  if(modules.has(roadKey)){
+   const road=modules.get(roadKey).toString()
+   const start=road.indexOf('const arch=group(scene)')
+   const end=road.indexOf('const step=',start)
+   const update=road.indexOf('const z=(dist-gateMeters)*visScale',end)
+   const gate='if(wii.enabled)wii.gate(arch,z)'
+   const finish=road.indexOf(gate,update)
+   if(start<0||end<0||update<0||finish<0)throw Error('Unknown sprint gate layout')
+   modules.set(roadKey,road.slice(0,start)+
+    "import {sprintGate} from './sprint-gate.js'\nconst {arch,place:placeGate}=sprintGate(scene,cube,part)\n"+
+    road.slice(end,update)+
+    "placeGate(dist-gateMeters,visScale,curve,typeof district!=='undefined'&&district,wii,"+
+    (anime?'anime&&world':'null')+",dist)"+road.slice(finish+gate.length))
+  }
   if(modules.has(sceneKey))modules.set(sceneKey,shareChaseRail(modules.get(sceneKey).toString().replace(
    'place,surface,heightAt:z','place,surface,get model70(){return active?.model},get courseNumber(){return active?.path.number},heightAt:z')))
   if(modules.has(roadKey))modules.set(roadKey,speedBuild(modules.get(roadKey).toString()))
-  return {scenes,data,install(build){
+  return {scenes,data,anime,install(build){
    build.onResolve({filter:/[.]m?js$/},args=>{
     if(!args.path.startsWith('.'))return
     const path=resolve(args.resolveDir,args.path)
@@ -139,8 +166,6 @@ export function partialIndices(src){
  return src
 }
 
-// Reuse the verified renderer's own rail and its track-switch lifecycle.
-// Only the visual point supplied to placement changes. Keep roadX for gameplay.
 export function shareChaseRail(src){
  const start=src.indexOf('  if(stable&&!rail){'),end=src.indexOf('  const rig=stable?',start)
  const place='function place(b,x,z){',pos='const pos=V(b.roadX,b.position.y+.012,0)'

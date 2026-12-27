@@ -1,3 +1,4 @@
+import {decodeBuffer} from './decode-buffer.mjs'
 import {meet} from './punch942.js'
 import * as T from 'three'
 import {skin909} from './skin909.js'
@@ -9,13 +10,13 @@ export async function load940(code){
  const r=await fetch('/scar940-'+code+'.json',{signal:AbortSignal.timeout(6000)})
  if(!r.ok)throw Error('scar')
  const d=await r.json(),loader=new T.TextureLoader()
- d.skin=new Float32Array(Uint8Array.from(atob(d.skin),c=>c.charCodeAt(0)).buffer)
+ d.skin=new Float32Array(decodeBuffer(d.skin))
  d.images=await Promise.all(d.images.map(async src=>{
   const m=await loader.loadAsync(src);m.flipY=false;m.colorSpace=T.SRGBColorSpace
   m.wrapS=m.wrapT=T.RepeatWrapping
   return m
  }))
- for(const k of Object.keys(d.motions))d.motions[k]=new Float32Array(Uint8Array.from(atob(d.motions[k]),x=>x.charCodeAt(0)).buffer)
+ for(const k of Object.keys(d.motions))d.motions[k]=new Float32Array(decodeBuffer(d.motions[k]))
  d.clips={idle:[null],enter:{length:3}}
  return d
 }

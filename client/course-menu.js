@@ -2,6 +2,7 @@ import {courseCover as cover} from '../racing/wii-ids.mjs'
 import {listTracks} from '../racing/tracks.mjs'
 
 const traits={
+ 'wrgp-anime':'水上主场 · 蓝金环 · 城市高架 · 跨海大桥',
  classic:'追逐落日，沿城市高架驶向第一道弯',
  'wii-stadium':'在体育场的灯光与看台之间争先',
  'wii-pipeline':'穿过封闭的输送管道，在长直道上加速',

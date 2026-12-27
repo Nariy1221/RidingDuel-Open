@@ -120,8 +120,11 @@ export function lighting(scene){
     }
    }
   }
+  // The stadium feed and the chase pass both need the riding program.
+  // Keep the same material through countdown without starting trails or hits.
+  const bikeLit=b||(s.theme==='anime'&&s.phase==='ready'&&environment>0)
   for(const bike of [me,foe]){
-   bike.traverse(o=>{if(o.isMesh&&o.material.isMeshBasicMaterial){const pair=patch(o);if(pair[0].userData.art)pair[1].map=pair[0].map;o.material=pair[+b]}})
+   bike.traverse(o=>{if(o.isMesh&&o.material.isMeshBasicMaterial){const pair=patch(o);if(pair[0].userData.art)pair[1].map=pair[0].map;o.material=pair[+bikeLit]}})
    if(s.fall||!b||!bike.visible)continue
    const q=bike.position
    cast(q,2.3,.08,false,0)

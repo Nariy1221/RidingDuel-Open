@@ -88,7 +88,8 @@ export function openPack(path){
  const art=loadArt(root&&(process.env.RD_ART||get('art')))
  const courses=maps&&loadCourses(get,skipped,art)
  const legacy=courses?{...maps.catalog,courses:courses.data}:maps?.catalog??baseCatalog
- const catalog=extendCatalog(root,legacy,skipped)
+ const extended=extendCatalog(root,legacy,skipped)
+ const catalog=courses?.anime?{...extended,anime:courses.anime.route}:extended
  if(root&&!catalog.overlays?.classic&&!catalog.routes.length&&!files.size&&!json.size&&!get('local/cache/cn.json'))throw Error('未找到可用素材，请选择包含 local 或 sprint 的目录')
  if(root)console.log('已启用本地素材',root,files.size,'个文件',json.size,'份模型和贴图数据')
  const manifest=get('pack.json')
@@ -116,7 +117,7 @@ export function openPack(path){
   const overlays=Object.fromEntries(Object.entries(catalog.overlays??{}).map(([id,t])=>[id,clientTrack(t)]))
   return {...catalog,routes:catalog.routes.map(clientTrack),overlays}
  }
- return {art,catalog,lobbyMedia,scenes:courses?.scenes,files,sounds,voices,skipped,embeddedCount,cn:get('local/cache/cn.json'),names:names??['青队','橙队'],plugin:{name:'local-media',setup(build){
+ return {anime:courses?.anime?.resources,art,catalog,lobbyMedia,scenes:courses?.scenes,files,sounds,voices,skipped,embeddedCount,cn:get('local/cache/cn.json'),names:names??['青队','橙队'],plugin:{name:'local-media',setup(build){
   courses?.install(build)
   build.onLoad({filter:/[\\/]racing[\\/]road\.js$/,namespace:"file"},({path})=>({contents:speedBuild(readFileSync(path,"utf8")),loader:"js"}))
   build.onLoad({filter:/[\\/]racing[\\/]map-data\.mjs$/},()=>({contents:JSON.stringify(clientCatalog()),loader:'json'}))

@@ -1,4 +1,4 @@
-import {buildClosedRoute,parseCustomRoute} from './route.mjs'
+import {finishRoad,buildClosedRoute,parseCustomRoute} from './route.mjs'
 import {wiiTracks} from './wii-routes.mjs'
 import data from './map-data.mjs'
 
@@ -24,6 +24,13 @@ export const BUILTIN_TRACKS=[
  ...data.routes.map(spec=>({id:spec.id,name:spec.name,theme:spec.theme,meta:spec.meta,route:buildClosedRoute(spec)}))
 ]
 
+if(data.anime){
+ const {points,step}=data.anime
+ const spec={...data.anime.spec,name:'WRGP · 新童实野大奖赛·动画版 (5.70km)'}
+ const route=finishRoad(spec,points,step)
+ const index=BUILTIN_TRACKS.findIndex(t=>t.id==='wrgp-circuit')
+ if(index!==-1)BUILTIN_TRACKS.splice(index+1,0,{...spec,route,meta:{image:'/wrgp-anime/cover.jpg'}})
+}
 let customTrack=null
 
 export function setCustomTrack(input){

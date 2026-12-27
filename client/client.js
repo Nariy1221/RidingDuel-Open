@@ -161,6 +161,28 @@ function ensureModel(code){
  }
  return Promise.all([legacy,pendingActors.get(code)])
 }
+// Only the local, already selected deck. No access to draw order or opposing cards.
+// Share the normal loader and caches. Visible summons always bypass this queue.
+let warmGeneration=0
+const nextIdle=()=>new Promise(resolve=>requestAnimationFrame(()=>{
+ if(window.requestIdleCallback)window.requestIdleCallback(resolve,{timeout:100})
+ else setTimeout(resolve,0)
+}))
+async function warmModels(cards,opening=false){
+ const generation=++warmGeneration
+ const candidates=[...new Set(cards.map(Number))].filter(id=>actorIds.has(id)||available[id]!=null)
+ candidates.sort((a,b)=>Number(actorIds.has(b))-Number(actorIds.has(a)))
+ if(opening){
+  const extra=[...new Set(kits.ownExtra().map(Number))].filter(id=>actorIds.has(id))
+  candidates.splice(20)
+  candidates.push(...extra.slice(0,5))
+ }
+ for(const id of candidates){
+  await nextIdle()
+  if(generation!==warmGeneration||(opening&&msg?.stage!=='count'))return
+  try{await ensureModel(id)}catch{/* An optional preload must never block play. */}
+ }
+}
 function ensureLegacy(code){
  const n=available[code]
  if(n==null||baseCodes.includes(+code))return
@@ -231,10 +253,12 @@ function receive(a){
  if(!tracks.room&&(a.type==='pace'||a.type==='race'))return
  if(a.type==='pace'){stream.add(a,performance.now());if(a.pass&&!busy)voice(a.pass,true);return}
  if(a.stage)window.parent?.ridingMusic?.countdown?.(a.stage==='count'||(a.stage==='wait'&&!!a.ready?.some(Boolean)))
+ if(a.stage==='count'&&msg?.stage!=='count')warmModels(kits.ownMain(),true)
  if(a.type==='race'){
   if(a.stage==='count'&&settings.open)settings.close()
   msg.stage=a.stage;track(a);if(a.stage==='race')stream.add(a,performance.now());s.phase=a.stage==='race'?'race':'ready'
   $('app').dataset.phase=s.phase
+  if(s.phase==='race'&&$('tools').hidden&&$('chase-view'))$('tools').hidden=false
   s.countdown=a.stage==='count'?a.left/20:null
   s.rev=a.stage==='count'&&a.left<=37?Math.min(1,(38-a.left)/9):0
   const raceHint=a.sprint?.hint||tracks.room?.sprint?.hint||'全速冲刺 · 率先过线者先攻'
@@ -250,6 +274,7 @@ function receive(a){
  connection.sync(a,change)
  msg=a;seq=a.seq
  if(a.stage==='wait'){
+  warmGeneration++
   timing.reset();guide.reset()
   handFaces.length=0;selected=-1;multi.clear()
   $('hand').replaceChildren();$('ops').replaceChildren();$('info').replaceChildren()
@@ -406,7 +431,7 @@ function board(g){
 const guide=battleGuide({fieldAnchor,riderAnchor,seat,name})
 const presentation=createPresentation({
  seat,names,current:(g,version)=>seq===version&&game===g,
- assets:{loadCards,ensureModel,name,codes,draw,synchro:code=>!!(db[code]?.type&8192),tuner:code=>!!(db[code]?.type&4096),level:code=>db[code]?.level,
+ assets:{loadCards,ensureModel,warmModels,name,codes,draw,synchro:code=>!!(db[code]?.type&8192),tuner:code=>!!(db[code]?.type&4096),level:code=>db[code]?.level,
   strike:(id,blocked)=>strike(models[id],blocked)},
  sound:{
   voice,tone,stopWave,cue:mix.supported?(...args)=>enabled&&mix.cue(...args):null,
@@ -1084,7 +1109,7 @@ function tick(now){
   mix.ride(enabled,r,keys.has('KeyW')||!!(s.countdown!=null&&s.rev>.3),keys.has('KeyS'),!!game,manual,s.fall,tracks.room,moving?(m?.meters??r?.meters):undefined,
    s.tierHeight>8||(s.action>=0&&s.strike?.flightGoal)||Object.values(s.stars??{}).some(g=>g.count>1&&(g.spent??0)<g.count))
  }
- s.focusDuel=!!(game&&(game.prompt?.kind==='SELECT_BATTLECMD'||game.events.some(e=>e.kind==='declare')||aim.active||picks.live||game.prompt?.rows.some(r=>r.zone===8&&r.slot<5)||s.action>=0||s.flip?.p===1||s.cast?.p===1||game.prompt?.rows.some(r=>r.enemy&&[4,8].includes(r.zone))))
+ s.handOpen=!!game&&!fold; s.focusDuel=!!(game&&(game.prompt?.kind==='SELECT_BATTLECMD'||game.events.some(e=>e.kind==='declare')||aim.active||picks.live||game.prompt?.rows.some(r=>r.zone===8&&r.slot<5)||s.action>=0||s.flip?.p===1||s.cast?.p===1||game.prompt?.rows.some(r=>r.enemy&&[4,8].includes(r.zone))))
  s.theme=tracks.room?.theme
  if(msg?.stage==='wait')kits.capture(p=>{
   // Both bikes use the same side camera. Keep the other bike outside the shot.

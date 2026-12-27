@@ -36,7 +36,7 @@ export function rider(index){
  const rig=recoilRig(index),drive=driving[index]&&drivingRig(driving[index],anim,rig)
  let prev=-1,held=false,wasHit=false
  root.step=(dt,v,frame,release=false,spin=0,control)=>{
-  for(const wheel of wheels)wheel.rotation.x+=dt*(v+(index||wheel.position.z<0?spin:0))/(index?1.37:.46)
+  for(const wheel of wheels)wheel.rotation.x+=dt*(v+(index||wheel.position.z<0?spin:0))/(index?1.37:body.scale.x<.13?.41:.46)
   const motion=drive&&control&&drive(dt,v,control,root.recoil)
   if(motion){frame=motion.frame;release=motion.release}
   if(control?.draw!=null&&!control.cast&&frame>=drawCue(index)&&drawVisible(index,frame,release))control.onDraw?.(frame)

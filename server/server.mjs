@@ -8,6 +8,7 @@ import {journal} from './journal.mjs'
 import {createServer} from 'node:http'
 import {once} from 'node:events'
 import {WebSocketServer} from 'ws'
+import {serveAnime} from './anime.mjs'
 import {currentPack as pack} from './pack.mjs'
 import {build} from 'esbuild'
 import {join as pathJoin,isAbsolute} from 'node:path'
@@ -127,6 +128,7 @@ import {musicHandler} from './music.mjs'
 const music=musicHandler()
 const http=createServer((req,res)=>{
  const url=req.url.split('?')[0]
+ if(pack.anime?.has(url))return serveAnime(pack.anime.get(url),req,res)
  if(scar940.has(url))return res.writeHead(200,{'Content-Type':'application/json','Content-Encoding':'gzip'}).end(readFileSync(scar940.get(url)))
  if(speed938.has(url))return res.writeHead(200,{'Content-Type':'application/json','Content-Encoding':'gzip'}).end(readFileSync(speed938.get(url)))
  if(sync936.has(url))return res.writeHead(200,{'Content-Type':'application/json','Content-Encoding':'gzip'}).end(readFileSync(sync936.get(url)))
@@ -447,6 +449,10 @@ function join(ws){
  })
 }
 let tickAt=performance.now()
+function sendRaceFrame(){
+ const bikes=riderFrame()
+ for(const p of [0,1])send(p,{type:'race',stamp,race:bikes,stage,left,sprint:trackSpec.sprint})
+}
 const clock=setInterval(()=>attempt(()=>{
  const now=performance.now(),dt=Math.min(.15,(now-tickAt)/1000)
  tickAt=now
@@ -482,16 +488,16 @@ const clock=setInterval(()=>attempt(()=>{
   const times=race.map((r,p)=>r.meters>=gate?(gate-before[p])/(r.meters-before[p]):Infinity)
   if(Math.min(...times)<Infinity){
    const first=times[0]===times[1]?randomInt(2):Number(times[1]<times[0])
+   // Publish the actual crossing sample before the synchronous core starts.
+   // Neither the result nor the shuffled decks are sent in this motion packet.
+   sendRaceFrame()
    leader=first;stage='duel';duel=new Duel(first,world,false,choices,{record:!!replayDir,preview:true,cpu})
    const after=performance.now(),extra=Math.min(.15,(after-now)/1000)
    if(extra>.002)advance(race,keys,extra,trackSpec.route)
    stamp=tickAt=after;seq++;sync(true);return
   }
  }
- if(stage==='count'||stage==='race'){
-  const bikes=riderFrame()
-  for(const p of [0,1])send(p,{type:'race',stamp,race:bikes,stage,left,sprint:trackSpec.sprint})
- }
+ if(stage==='count'||stage==='race')sendRaceFrame()
 }),50)
 return {join,dispose(){clearInterval(clock);cancelTiming(duel);duel?.destroy()}}
 }
