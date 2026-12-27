@@ -14,6 +14,18 @@ function enqueue(s,kind,key,code,extra={}){
  if(cues.length>36)cues.shift()
 }
 export function cueEvent(s,e,seat,previous){
+ for(const mark of e.visual?.chainCall??[]){
+  const key=10*(mark.p^seat)+mark.i
+  if(s.layers?.[mark.link]?.code===13764881)enqueue(s,'chainCall',key,13764881,{target:10*(e.p^seat)+e.i,len:1.16*tempo(s.tempo).ring})
+ }
+ for(const mark of e.visual?.barrierOn??[]){
+  const owner=mark.p^seat
+  enqueue(s,'barrierOn',owner*10+mark.i,89127526,{target:20+2*owner,len:1.02*tempo(s.tempo).chain})
+ }
+ for(const mark of e.visual?.soulGuard??[]){
+  const owner=mark.p^seat
+  enqueue(s,'soulWard',20+owner*2,62991792,{target:21+owner*2,owner,len:1.17*tempo(s.tempo).chain})
+ }
  if(e.kind!=='strike')for(const pos of e.visual?.protected??[]){
   enqueue(s,'safe',(pos.p^seat)*10+pos.i,0,{len:1.16*tempo(s.tempo).chain})
  }
@@ -24,10 +36,50 @@ export function cueEvent(s,e,seat,previous){
  const key=((e.sourceP??e.p)^seat)*10+(e.i??-1)
  if(e.kind==='chain'){
   if(e.link===1||!s.layers){s.layers={};s.resolving=null}
-  const source=[4,8].includes(e.zone)&&e.i>=0&&e.i<10?key:(e.p^seat)*10+9
+  const ash=e.code===66141736&&e.zone===16
+  const handBarrier=e.code===89127526&&e.zone===2
+  if(handBarrier)enqueue(s,'barrierCost',24+(e.p^seat),e.code,{target:20+2*(e.p^seat),len:.74*tempo(s.tempo).chain})
+  const tuner=[9742784,37799519].includes(e.code)
+  const source=tuner&&e.zone===16?20+2*(e.p^seat):tuner&&e.zone===2?24+(e.p^seat):handBarrier?20+2*(e.p^seat):ash?21+2*(e.p^seat):[4,8].includes(e.zone)&&e.i>=0&&e.i<10?key:(e.p^seat)*10+9
   const type=e.monster?'on':e.trap?'trap':'spell'
-  s.layers[e.link]={key:source,code:e.code,type}
+  const layer=s.layers[e.link]={key:source,code:e.code,type}
+  if(e.code===80666118&&e.zone===4){
+   layer.scar={start:performance.now()/1000}
+   ;(s.scarCues??=new Map()).set(key,layer.scar)
+  }
+  if(e.code===77075360&&e.zone===4){
+   layer.speed={start:performance.now()/1000,battle:e.slot===1,code:e.code}
+   ;(s.speedCues??=new Map()).set(key,layer.speed)
+  }
+  if(e.code===37799519&&e.zone===4){
+   layer.tuner={start:performance.now()/1000}
+   ;(s.tunerCues??=new Map()).set(key,layer.tuner)
+  }
+  if(ash)enqueue(s,'riseCost',source-1,e.code,{target:source,len:.62*tempo(s.tempo).chain})
+  if(e.code===66141736&&e.zone===4){
+   layer.rise={start:performance.now()/1000}
+   ;(s.riseCues??=new Map()).set(source,layer.rise)
+  }
   enqueue(s,type,source,e.code,{link:e.link})
+ }
+ for(const mark of e.visual?.speedWave??[]){
+  const l=s.layers?.[mark.link],key=10*(mark.p^seat)+mark.i
+  if(l?.speed&&!l.denied&&key===l.key){
+   l.speed.fire=performance.now()/1000
+   enqueue(s,'wave938',key,77075360,{target:10*(e.p^seat)+e.i,len:1.16*tempo(s.tempo).ring})
+  }
+ }
+ if(e.kind==='arrival'){
+  const l=s.layers?.[s.resolving]
+  if(l&&!l.denied&&[9742784,37799519].includes(l.code)&&l.key>=20&&e.visual?.self936)
+   enqueue(s,'self936',l.key,l.code,{target:key,len:1.23*tempo(s.tempo).ring})
+ }
+ if(e.kind==='arrival'&&e.revived&&e.revivedTarget){
+  const l=s.layers?.[e.revivedTarget.link]
+  if(l?.code===66141736&&!l.denied){
+   if(l.rise)l.rise.fire=performance.now()/1000
+   enqueue(s,'riseEcho',20+2*(e.p^seat),l.code,{target:key,len:1.1*tempo(s.tempo).ring})
+  }
  }
  if(e.kind==='target'&&[4,8,16,32].includes(e.dest?.zone)){
   const {zone,slot}=e.dest,owner=e.dest.p^seat
@@ -35,9 +87,16 @@ export function cueEvent(s,e,seat,previous){
   enqueue(s,'target',dst,0,{from:s.layers?.[e.link]?.key,zone})
  }
  if(e.kind==='negate'){
+  const scar=s.layers?.[e.link]?.scar
+  if(scar){scar.denied=true;scar.end=performance.now()/1000}
+  const speed=s.layers?.[e.link]?.speed
+  if(speed){speed.denied=true;speed.end=performance.now()/1000}
+  const t=s.layers?.[e.link]?.tuner
+  if(t){t.denied=true;t.end=performance.now()/1000}
   const l=s.layers?.[e.link]
   if(l){
    l.denied=true
+   if(l.rise){l.rise.denied=true;l.rise.end=performance.now()/1000}
    enqueue(s,l.type==='trap'?'trapOff':l.type==='spell'?'spellOff':'no',l.key,l.code,{reason:e.reason})
   }
  }
@@ -64,6 +123,17 @@ export function cueEvent(s,e,seat,previous){
  if(e.kind==='resolve'){
   s.resolving=null
   const l=s.layers?.[e.link]
+  if(l?.scar)l.scar.end=performance.now()/1000
+  if(l?.speed){
+   l.speed.end=performance.now()/1000
+   if(!l.denied&&e.visual?.speedBattle?.length){
+    l.speed.fire=l.speed.end
+    l.speed.power=e.visual.speedBattle[0].attack
+    enqueue(s,'boost938',l.key,77075360,{len:.82*tempo(s.tempo).chain})
+   }
+  }
+  if(l?.tuner){l.tuner.end=performance.now()/1000;if(!l.denied&&!e.lostSource)l.tuner.fire=l.tuner.end;else l.tuner.denied=true}
+  if(l?.rise)l.rise.end??=performance.now()/1000
   if(l&&!l.denied&&!e.lostSource){
    if(e.code===44508094&&l.protect)enqueue(s,'protect',l.key,e.code,{len:2.53*tempo(s.tempo).chain})
    if(e.code===73580471&&l.clear)enqueue(s,'rose',l.key,e.code,{len:2.27*tempo(s.tempo).chain})
@@ -71,6 +141,13 @@ export function cueEvent(s,e,seat,previous){
    if(e.code===24696097&&l.revealed>1)enqueue(s,'copies',l.key,e.code,{count:l.revealed})
   }
   if(s.layers)delete s.layers[e.link]
+ }
+ if(e.kind==='leave'&&e.visual?.scarStrike){
+  const l=s.layers?.[e.visual.scarStrike]
+  if(l?.scar&&!l.denied){
+   l.scar.fire??=performance.now()/1000
+   enqueue(s,'scarStrike',l.key,80666118,{target:key,len:.77*tempo(s.tempo).chain})
+  }
  }
  if(e.kind==='leave'&&e.why==='destroy'){
   // A protected source can survive its own wipe. Only the resolving
@@ -94,6 +171,8 @@ export function cueChanges(s,old,g,seat){
   const before=old.sides[p],after=g.sides[p]
   if(!before||!after)continue
   const base=(p^seat)*10
+  if(after.hand_size<before.hand_size&&after.grave?.length>before.grave?.length&&old.links?.some(l=>l.code===9742784&&l.zone===16&&l.p===p)&&old.prompt?.kind==='SELECT_CARD'&&old.prompt.rows.some(r=>r.zone===2))
+   enqueue(s,'jetCost',24+(p^seat),9742784,{target:20+2*(p^seat),len:.61*tempo(s.tempo).chain})
   if(after.lp>before.lp)enqueue(s,'heal',base+9)
   after.field.slice(0,5).forEach((c,i)=>{
    const prev=before.field[i]
@@ -131,6 +210,7 @@ export function effectLayer(scene){
    if(!frame||frame.s.phase==='ready'||frame.s.fall)return
    const {s,cards,me,foe}=frame
    const point=k=>{
+    if(k===24||k===25)return (k===24?me:foe).position.clone().add(vector(k===24?-.54:.54,1.58,-.68))
     if(k>=20){
      const enemy=k>=22,side=enemy?1:-1
      return (enemy?foe:me).position.clone().add(vector(side*(k%2?3.1:1.65),k%2?3.4:2.45,-3.8))
@@ -145,7 +225,9 @@ export function effectLayer(scene){
    // The HUD owns the persistent disabled badge. Only animate transitions here.
    for(const e of cues){
     const phase=e.age/e.len
-    const obj=cards.children.find(o=>10*o.userData.p+o.userData.i===e.key)
+    // A material can be replaced by the new synchro in the same slot.
+    const obj=e.kind==='redirect936'?null:cards.children.find(o=>10*o.userData.p+o.userData.i===e.key)
+    if(e.kind==='self936'&&!cards.children.some(o=>10*o.userData.p+o.userData.i===e.target&&o.actor?.code===e.code))continue
     const p=obj?point(e.key):e.last??point(e.key)
     if(obj)e.last=p
     const size=obj?.currentSpan||3,height=obj?.height*obj?.scale.y||2.8
@@ -232,6 +314,65 @@ export function effectLayer(scene){
    }
    if(type==='cost')stream(p,actor.end,f,c,3)
    if(type==='no')burst(p,R*1.5,c,45,true)
+   if(type==='chainCall'&&obj?.actor?.code===13764881){
+    const hand=obj.resonator?.origin?.()??p
+    const u=S(.06,.76,phase),end=actor.end
+    for(let j=0;j<12;j++){
+     const k=(j+1)/12
+     if(k>u)break
+     const q=hand.clone().lerp(end,k)
+     q.y+=Math.sin(Math.PI*k)*.64
+     ring(q,.137,0xffd269,a,j%2?.48:.92,j*1.4+age,1,.026)
+    }
+    star(hand,.25,0x91ff8f,a)
+   }
+   if(type==='scarStrike'&&obj?.actor?.code===80666118){
+    const start=obj.scar?.origin()??p,goal=e.destination??actor.end
+    const u=S(.1,.51,phase),burst=S(.39,.62,phase)
+    stream(start,goal,u,0xff4424,3)
+    star(start.clone().lerp(goal,u),.55,0xffcd74,a)
+    for(let j=0;j<2;j++)ring(goal,burst*1.9,0xff5227,a*burst,.45,j*1.4+age,1,.065)
+   }
+   if(type==='wave938'&&obj?.actor?.code===77075360&&cards.children.some(o=>10*o.userData.p+o.userData.i===e.target)){
+    const hand=obj.speeder?.origin()??p
+    stream(hand,actor.end,S(.01,.72,phase),0x70ebff,2)
+    star(hand,.34,0xffd47e,a)
+   }
+   if(type==='boost938'&&obj?.actor?.code===77075360){
+    for(let j=0;j<2;j++)ring(p,(.16+f)*R,0xffbf44,a,.4,j*1.6+age,1,.05)
+    star(p,.61,0xffe875,a)
+   }
+   if(type==='jetCost')stream(p,actor.end,S(0,.8,phase),0xff9145,2)
+   if(type==='self936'||type==='redirect936'){
+    const u=S(.02,.76,phase),end=actor.end,color=type==='redirect936'?0xbd86ff:e.code===9742784?0xff9b48:0x7beaff
+    stream(p,end,u,color,2)
+    star(p.clone().lerp(end,u),.34,0xffffff,a)
+    ring(end,.27+u*.48,color,a,.66,age*3,1,.036)
+   }
+   if(type==='barrierCost')stream(p,actor.end,S(0,.81,phase),0x73dfff,2)
+   if(type==='barrierOn'&&obj){
+    stream(actor.end,p,S(.01,.43,phase),0x7ae9ff,2)
+    const grow=S(.16,.54,phase),power=grow*(1-S(.7,1,phase))
+    for(let j=0;j<3;j++)ring(p,R*grow,0x6bebff,power,.42,j*1.05+age,1,.055)
+    star(p,.43,0xffe995,power)
+   }
+   if(type==='riseCost'){
+    stream(p,actor.end,S(.03,.82,phase),0xff5c2e,3)
+    ring(actor.end,1.32*(1-f)+.33,0xffb33e,a,.7,age*3,1,.045)
+   }
+   if(type==='riseEcho'&&cards.children.some(x=>10*x.userData.p+x.userData.i===e.target)){
+    const u=S(.03,.78,phase)
+    stream(p,actor.end,u,0xffac46,2)
+    star(p.clone().lerp(actor.end,u),.48,0xfff5bb,a)
+    ring(actor.end,.6+u*.96,0xff773a,a*u,.47,age,1,.04)
+   }
+   if(type==='soulWard'){
+    const pointOnBike=(e.owner?foe:me).position.clone().add(V(0,1.55,-1.1))
+    stream(p,actor.end,S(0,.38,phase),0xffc85c,2)
+    stream(actor.end,pointOnBike,S(.19,.59,phase),0x8affcb,2)
+    const cover=S(.28,.55,phase)*(1-S(.71,1,phase))
+    if(cover)for(let j=0;j<3;j++)ring(pointOnBike,1.7+.44*j,0x76ffda,cover,.68,age*1.6+j*2,1,.041)
+   }
    if(type==='safe'){
     // A brief rim closes over the protected unit, including its lower half.
     const radius=Math.min(3.25,R)*(.74+.26*S(0,.18,phase))

@@ -66,6 +66,13 @@ export function createPresentation({seat,names,assets,view,sound,current,
   const mode=s.tempo,pace=tempo(mode)
   const fast=source.events.some(e=>e.kind==='solving'&&e.depth>=6)
   let duration=0
+  const wave=g.events.find(e=>e.visual?.speedWave?.length)?.visual.speedWave[0]
+  const waveDone=wave&&g.events.some(e=>e.kind==='resolve'&&e.link===wave.link&&e.code===77075360)
+  const battleStats=new Map()
+  const combatant=(p,i)=>{
+   const c=old?.sides?.[p]?.field?.[i],attack=battleStats.get(p*10+i)
+   return c?.code===77075360&&attack!=null?{...c,attack}:c
+  }
   const valid=()=>current(source,version)
   const activated=new Set()
   const fx=(key,delay=0)=>sound.cue?.(key,delay,valid)
@@ -101,6 +108,85 @@ export function createPresentation({seat,names,assets,view,sound,current,
   for(const [j,e] of g.events.entries()){
    if(!valid())return
    const p=e.p^seat,i=e.i
+   if(e.kind==='chain'&&[62991792,34761841,13764881].includes(e.code)&&e.zone===4){
+    const cue={start:now()/1000,code:e.code}
+    ;(s.resCues??=new Map()).set((e.sourceP^seat)*10+i,cue)
+    ;(s.resLinks??=new Map()).set(e.link,cue)
+   }
+   for(const mark of [...e.visual?.resonate??[],...e.visual?.soulSearch??[],...e.visual?.chainCall??[]]){
+    if(mark.field===false)continue
+    const cue=s.resCues?.get((mark.p^seat)*10+mark.i)
+    if(cue&&!cue.denied&&(mark.link==null||s.resLinks?.get(mark.link)===cue)){cue.fire=now()/1000;cue.count=(cue.count??0)+1}
+   }
+   if(e.kind==='resolve'||e.kind==='negate'){
+    const cue=s.resLinks?.get(e.link)
+    if(cue){cue.end=now()/1000;cue.denied=e.kind==='negate';s.resLinks.delete(e.link)}
+   }
+   if(e.kind==='chain'&&e.code===50091196&&e.zone===4){
+    const where=(e.sourceP^seat)*10+e.i
+    if(s.actors?.[s.fields[Math.floor(where/10)]?.[e.i]]?.formula925){
+     const cue={start:now()/1000,quick:e.slot===1}
+     ;(s.formulaCues??=new Map()).set(where,cue)
+     ;(s.formulaLinks??=new Map()).set(e.link,cue)
+    }
+   }
+   for(const mark of e.visual?.formulaDraw??[]){
+    const cue=s.formulaCues?.get((mark.p^seat)*10+mark.i)
+    if(cue)cue.draw=now()/1000
+   }
+   if(e.kind==='resolve'||e.kind==='negate'){
+    const cue=s.formulaLinks?.get(e.link)
+    if(cue){
+     cue.end=now()/1000
+     cue.denied=e.kind==='negate'||!!e.stopTune
+     s.formulaLinks.delete(e.link)
+    }
+   }
+   for(const gain of e.visual?.junkGain??[]){
+    (s.junkGains??=new Map()).set((gain.p^seat)*10+gain.i,gain.amount)
+   }
+   if(e.kind==='chain'&&e.zone===4&&e.code===99585850&&s.actors?.[s.fields[p]?.[i]]?.nova){
+    const cue={start:now()/1000}
+    ;(s.novaSkills??=new Map()).set(p*10+i,cue)
+    ;(s.novaLinks??=new Map()).set(e.link,cue)
+   }
+   if(e.kind==='resolve'||e.kind==='negate'){
+    const cue=s.novaLinks?.get(e.link)
+    if(cue){cue.end=now()/1000;s.novaLinks.delete(e.link)}
+   }
+   if(e.kind==='chain'&&e.code===44508094&&e.zone===4&&e.slot===0&&source.events.some(x=>x.visual?.starCost&&x.i===i&&x.p===e.sourceP))
+    (s.dustStart??=new Map()).set(10*(e.sourceP^seat)+i,{charge:now()})
+   if(e.kind==='chain'&&e.zone===4&&e.code===70902743){
+    const slot=(e.sourceP^seat)*10+i,cue={start:performance.now()/1000,slot}
+    ;(s.redSkills??=new Map()).set(slot,cue)
+    ;(s.redLinks??=new Map()).set(e.link,cue)
+   }
+   if(e.kind==='resolve'||e.kind==='negate'){
+    const cue=s.redLinks?.get(e.link)
+    if(cue){cue.end=performance.now()/1000;cue.denied=e.kind==='negate';s.redLinks.delete(e.link)}
+   }
+   if(e.kind==='chain'&&e.zone===4&&e.code===97489701)
+    (s.redSkills??=new Map()).set((e.sourceP^seat)*10+i,performance.now()/1000)
+   if(e.kind==='chain'&&e.code===35952884&&e.zone===4){
+    const cue={start:performance.now()/1000,link:e.link}
+    ;(s.qCues??=new Map()).set((e.sourceP^seat)*10+i,cue)
+    ;(s.qLinks??=new Map()).set(e.link,cue)
+   }
+   if(e.kind==='negate'||e.kind==='resolve'){
+    const hit=s.qLinks?.get(e.link+1)
+    if(hit&&e.kind==='negate')hit.flash=performance.now()/1000
+    const self=s.qLinks?.get(e.link)
+    if(self){self.end=performance.now()/1000;s.qLinks.delete(e.link)}
+   }
+   for(const stat of e.visual?.speedBattle??[]){
+    const {p:owner,i:slot,attack}=stat,key=owner^seat
+    battleStats.set(owner*10+slot,attack)
+    if(s.values?.[key]&&old?.sides[owner].field[slot]?.code===77075360){
+     s.values[key][slot]=attack
+     s.buffs[key][slot]+=attack-old.sides[owner].field[slot].attack
+     view.showCards(s)
+    }
+   }
    meteorEvent(s,e,seat,old)
    cueEvent(s,e,seat,old)
    for(const move of e.visual?.swaps??[]){
@@ -275,9 +361,11 @@ export function createPresentation({seat,names,assets,view,sound,current,
     if(id!=null){
      s.strike=assets.strike(id,false);s.action=p*10+i;s.attackTime=0;s.target=e.j<0?-1:(1-p)*10+e.j
      say(name(codes[id])+(e.j<0?' · 直接攻击':' · 攻击'))
+     s.strike.turn921=g.turn
      s.strike.impact=timing[j]/1000
-     const from=old?.sides?.[e.p]?.field?.[i]
-     const target=e.j>=0?old?.sides?.[1-e.p]?.field?.[e.j]:null
+     if(s.actors?.[id]?.nova)s.strike.actorStrike=true
+     const from=combatant(e.p,i)
+     const target=e.j>=0?combatant(1-e.p,e.j):null
      s.strike.exchange=exchange(from,target)
      const grant=s.stars?.[s.action]
      if(from?.code===24696097&&grant?.used>0&&grant.used<grant.count)s.strike.echo=grant.used-1
@@ -297,6 +385,10 @@ export function createPresentation({seat,names,assets,view,sound,current,
     const kind=e.hit,n=e.n,force=({direct:1,battle:.59,effect:.36})[kind]*(.52+.55*Math.min(1,n/3000))
     const fatal=(g.winner===0||g.winner===1)&&g.winner!==e.p&&g.sides[e.p].lp===0&&
      !g.events.slice(j+1).some(x=>x.kind==='damage'&&x.p===e.p&&x.n>0)
+    if(fatal&&s.action>=0&&s.actors?.[s.fields[Math.floor(s.action/10)]?.[s.action%10]]?.nova&&s.strike?.hit){
+     await wait(530)
+     if(!valid())return
+    }
     view.skid?.(e.p,fatal)
     s.hits[p]={amount:n,age:0,kind,force:Math.max(.79,force),side:p?-1:1};if(!p)s.stun=1.35
     view.hit(p,e.p,g.sides[e.p])
@@ -310,7 +402,12 @@ export function createPresentation({seat,names,assets,view,sound,current,
     if(e.why==='destroy'&&i<5&&g.events.find(x=>x.kind==='resolve')?.code===44095762){
      view.shield?.(p,i)
     }
-    const kind=e.visual?.kind??e.why
+    const kind=e.visual?.novaAway919&&s.actors?.[s.fields[p]?.[i]]?.code===97489701?'evade919':e.visual?.meteorAway&&s.actors?.[s.fields[p]?.[i]]?.shooting?'evade913':e.visual?.starCost&&s.actors?.[s.fields[p]?.[i]]?.refined?'dust':e.visual?.kind??e.why
+    if(kind==='dust'){
+     const cue=s.dustStart?.get(p*10+i)
+     if(cue){cue.start=now();cue.len=mode==='fast'?1.4:2.19}
+    }
+    if(e.visual?.removed936)(s.redirect936??=new Map()).set(10*p+i,e.visual.removed936)
     s.departures.set(10*p+i,kind)
     if(i<5&&e.visual&&kind!=='material'){
      duration=Math.max(duration,Math.round(910*pace.release))
@@ -352,9 +449,11 @@ export function createPresentation({seat,names,assets,view,sound,current,
     }
     const arrival=c&&g.events.findLast(e=>e.kind==='arrival'&&e.p===(p^seat)&&e.i===i)
     if(c&&(!was||s.departures.has(10*p+i)&&(arrival||was.code!==c.code))){
-     const sync=i<5&&!arrival?.revived&&!!arrival?.extra&&assets.synchro?.(c.code)!==false
+     const sync=i<5&&!arrival?.visual?.quasarSpawn&&!arrival?.revived&&!!arrival?.extra&&assets.synchro?.(c.code)!==false
      const plan=entrance(mode,sync,s.actors?.[codes.indexOf(c.code)]?.red)
-     let cue=lines?.field?.[p^seat]?.[i]
+     const squad=arrival?.visual?.speedWave?.length
+     const shadow=arrival?.special&&s.actors?.[codes.indexOf(c.code)]?.token930
+     let cue=shadow||squad&&!waveDone?undefined:lines?.field?.[p^seat]?.[i]
      // One call per simultaneous group. Never queue a row of stale card names.
      const group=c.position&5?entrances:setOwners
      if(cue&&!sync){
@@ -379,14 +478,15 @@ export function createPresentation({seat,names,assets,view,sound,current,
        s.syncCounts={count,stars:Math.max(1,level-count)}
        fx('sync:'+count+':'+s.syncCounts.stars)
       }else{
-       rings.set(10*p+i,repeat?'followup':'summon')
+       rings.set(10*p+i,squad&&!waveDone||repeat?'followup':'summon')
       }
-      announce(c,name(c.code),c.level??assets.level(c.code),fast&&!sync?270:plan.title,Math.round((sync?1530:fast?980:1460)*plan.rate),undefined,sync)
+      if(!shadow&&!squad)announce(c,name(c.code),c.level??assets.level(c.code),fast&&!sync?270:plan.title,Math.round((sync?1530:fast?980:1460)*plan.rate),undefined,sync)
      }
      if(i>=5||!(c.position&5))sets.push(i)
      s.cast={p,i,age:0,id:i>=5?8:codes.indexOf(c.code),sync}
-     if(i<5&&(c.position&5))s.arrivals.set(10*p+i,{sync,plan,counts:sync?s.syncCounts:null})
-     duration=Math.max(duration,i>=5?1150:fast&&!sync?summonTime:plan.duration)
+     if(i<5&&(c.position&5))s.arrivals.set(10*p+i,{sync,plan,quasarSpawn:arrival?.visual?.quasarSpawn,novaBack919:arrival?.visual?.novaBack919,meteorBack:arrival?.visual?.meteorBack,starBack:arrival?.visual?.starBack,returned:arrival?.visual?.returned,counts:sync?s.syncCounts:null})
+     // The next slot is an immediate decision, even when other squad members are entering.
+     duration=Math.max(duration,squad?(waveDone?Math.min(950,plan.duration):0):shadow?460:i>=5?1150:fast&&!sync?summonTime:plan.duration)
      say(names[p^seat]+(i>=5?' 盖放卡片':sync?' 同调召唤 '+name(c.code):arrival?.revived&&c.position&5?' 复活 '+name(c.code):c.position&5?(arrival?.special?' 特殊召唤 ':c.position===4?' 守备召唤 ':' 召唤 ')+name(c.code):' 未公开怪兽'))
     }else if(was&&(!c||c.position!==was.position)){
      const reveal=i<5&&c&&(c.position&5)

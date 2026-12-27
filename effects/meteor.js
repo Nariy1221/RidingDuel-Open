@@ -3,7 +3,10 @@ import * as T from 'three'
 const tones=[0xff595e,0xffc139,0x55ff98,0x8182ff,0x66deff]
 const S=(a,b,x)=>T.MathUtils.smoothstep(x,a,b)
 export function meteorEvent(s,e,seat,old){
- if(e.kind==='chain'&&e.code===24696097&&e.zone===4)s.starSource={p:e.p,i:e.i}
+ if(e.kind==='chain'&&e.code===24696097&&e.zone===4){
+  s.starSource=e.slot===0||e.slot==null?{p:e.p,i:e.i}:null
+  ;(s.cometCues??=new Map()).set(10*(e.p^seat)+e.i,['read','nullify','evade'][e.slot])
+ }
  if(e.kind==='reveal'&&e.adjust&&s.starSource?.p===e.p){
   const {i}=s.starSource
   if(old?.sides?.[e.p]?.field?.[i]?.code===24696097){
@@ -174,10 +177,10 @@ export function meteorEchoes(){
    const fade=retire?1-S(0,460,performance.now()-retire.start):1
    const pilot=retire&&fade>0?retire.pilot:d?.echo??(d?4:spent<count-1?spent:4)
    const age=d?s.attackTime-d.impact:0,landing=pilot===4?.315:.56
-   const u=d&&!grant?T.MathUtils.clamp(landing+age/2.86,0,1):d?Math.min(1,landing*(1+Math.min(0,age)/d.impact)+Math.max(0,age)*(1-landing)/(pilot===4?2.74:.99)):0
+   const u=d&&!grant&&!o.comet?T.MathUtils.clamp(landing+age/2.86,0,1):d?Math.min(1,landing*(1+Math.min(0,age)/d.impact)+Math.max(0,age)*(1-landing)/(pilot===4?2.74:.99)):0
    const target=d?.flightGoal??(key<10?foe:me).position.clone().add(V(0,1.16,0))
    const local=o.worldToLocal(target.clone())
-   if(d&&grant&&age>=0)d.returnGoal??=local
+   if(d&&(grant||o.comet)&&age>=0)d.returnGoal??=local
    const opening=!d?s.cues?.find(x=>x.key===key&&x.kind==='copies')?.age:undefined
    o.flight(u,d?.returnGoal??local,pilot,count,true,count>1,opening,fade)
    o.tag.visible=false

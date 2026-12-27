@@ -225,8 +225,13 @@ export function commitTuning(d,p,command){
   if(accel)resolved.push(...d.events.filter(e=>e.kind==='resolve'))
  }
  if(accel){
-  d.events.unshift(...resolved)
-  for(const list of d.frames)for(const f of list)f.at+=resolved.length
+  // Resolve records precede the material batch. Keep each visual on its own move.
+  const prior=resolved.filter(e=>!d.events.includes(e))
+  if(prior.length){
+   d.visualMoves=new Map([...d.visualMoves].map(([i,v])=>[i+prior.length,v]))
+   d.events.unshift(...prior)
+  }
+  for(const list of d.frames)for(const f of list)f.at+=prior.length
  }
  return true
 }

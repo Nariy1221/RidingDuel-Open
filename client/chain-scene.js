@@ -213,7 +213,7 @@ export function chainScene({card,name,fieldAnchor,seat}){
   resetAim();hover=0
   for(const f of faces.values()){f.el.remove();f.wire.remove()}
   faces.clear();multi=false;top=active=0
-  silenced.clear();missed.clear();root.classList.remove('longStack','rapid');root.dataset.mode='idle';title.textContent=''
+  silenced.clear();missed.clear();root.classList.remove('longStack','rapid','dust910');root.dataset.mode='idle';title.textContent=''
   shared=0;holding=false;flow.hidden=true;lastRef=null;stack=[]
  }
  clear()
@@ -226,7 +226,7 @@ export function chainScene({card,name,fieldAnchor,seat}){
   el.dataset.side=p?'opponent':'self'
   el.setAttribute('aria-label',who+' '+name(l.code))
   const owner=document.createElement('span')
-  owner.textContent=who
+  owner.textContent=who+(l.code===11069680?(l.zone===2?' · 丢弃':l.zone===16?' · 苏生':''):'')
   badge.append(owner,String(l.link))
   el.append(img,badge);root.append(el)
   const i=l.i??(l.slot+(l.zone===8?5:0))
@@ -412,6 +412,9 @@ export function chainScene({card,name,fieldAnchor,seat}){
   }
   if(mode==='build'){
    if(e.link===1)clear()
+   // Cost selection is actionable immediately. Resolve will ensure the card again.
+   if(costChoice936(e,g))return
+   root.classList.toggle('dust910',e.code===44508094&&e.zone===4&&e.slot===0&&e.link<=3)
    const links=g.closedChain?.length?g.closedChain:g.links||[]
    for(const l of links)if(l.link<e.link)ensure(l)
    ensure(e)
@@ -421,6 +424,7 @@ export function chainScene({card,name,fieldAnchor,seat}){
   }else if(mode==='dock'){
    if(top)layout(multi?'dock':'rest')
   }else if(mode==='resolve'){
+   root.classList.toggle('dust910',e.stack.at(-1)?.code===44508094&&e.stack.at(-1)?.zone===4&&e.depth<=3)
    const resume=root.dataset.mode==='pending'
    board=g;hover=0;holding=false;stack=e.stack;shared=sameSource(stack)
    root.classList.toggle('longStack',e.depth>=4)
@@ -466,4 +470,10 @@ export function chainScene({card,name,fieldAnchor,seat}){
   }
  }
  return {previewTargets,play,restore,clear,sync}
+}
+
+export function costChoice936(e,g){
+ if(e.link!==1||!g.prompt)return false
+ return e.code===9742784&&e.zone===16&&g.prompt.kind==='SELECT_CARD'&&g.prompt.rows.some(r=>r.zone===2)
+  ||e.code===37799519&&[2,16].includes(e.zone)&&['SELECT_UNSELECT_CARD','SELECT_CARD'].includes(g.prompt.kind)&&g.prompt.rows.some(r=>r.zone===4)
 }

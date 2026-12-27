@@ -1,3 +1,18 @@
+import {doppel930,fist930} from './pair930.js'
+import {rising932} from './rising932.js'
+import {scar940} from './scar940.js'
+import {speeder938} from './speeder938.js'
+import {synchron936} from './synchron936.js'
+import {pair934} from './pair934.js'
+import {resonator928} from './resonator928.js'
+import {formula925} from './formula925.js'
+import {warrior} from './warrior923.js'
+import {quasarRay,quasar921} from './quasar921.js'
+import {inferno919,wings919} from './nova919.js'
+import {redFlight} from './red918.js'
+import {runner915} from './runner915.js'
+import {rig913} from './shooting913.js'
+import {skin909} from './skin909.js'
 import {tuck70} from './escort70.js'
 import {decodeWings,wingChain} from './wing-chain.js'
 import {tailChain,checkChain} from './tail-chain.js'
@@ -74,7 +89,7 @@ export function decodeActor(data,code){
   const stride=data.transitionStride??20
   valid(!fixed&&[20,50].includes(stride)&&clips.transition.length>=2*stride&&clips.transition.length%stride===0)
  }
- for(const key of fixed?['idle']:['idle','guard','enter','attack','hit',...(clips.guardHit?['guardHit']:[]),...(clips.transition?['transition']:[])]){
+ for(const key of fixed?['idle']:['idle','guard','enter','attack','hit',...(data.junk930?['death']:[]),...(clips.guardHit?['guardHit']:[]),...(clips.transition?['transition']:[])]){
   const frames=clips[key]
   valid(Array.isArray(frames)&&frames.length>1&&frames.length<=(key==='transition'&&count<=4800?1200:600))
   for(const frame of frames){
@@ -176,7 +191,17 @@ export function animatedActor(data,env={}){
   }
  }
  const palms=root.palmPoints=data.palmVertices?.map(()=>new T.Vector3())
- if(data.anchors||data.wrists)root.project=(goal,spread,u)=>{
+ if(data.quasar921)root.project=(goal,spread,u)=>{
+  effect??=quasarRay(root)
+  effect.draw(goal,u,root.quasar.lips(),root.quasar.ordinal)
+ }
+ else if(data.nova919)root.project=(goal,spread,u)=>{
+  effect??=inferno919(root)
+  const lip=new T.Vector3()
+  for(const [j,k] of data.mouth)lip.add(new T.Vector3().fromBufferAttribute(tracks[j].pos,k))
+  effect.draw(goal,spread,u,[lip.divideScalar(data.mouth.length)])
+ }
+ else if(data.anchors||data.wrists)root.project=(goal,spread,u)=>{
   effect??=data.wrists?cannon(root,data.wrists):weapon(root,styles[data.code],data.anchors,profile(data.code)?.color)
   root.weaponPhase=u
   if(palms){
@@ -202,18 +227,35 @@ export function animatedActor(data,env={}){
   return {geometry,pos,material}
  })
  if(data.flow)updateActorNormals(tracks[0].geometry)
+ if(data.rise932)root.rise=root.punch=rising932(root,tracks)
+ if(data.dual930)root.dual=doppel930(root,tracks)
+ if(data.junk930)root.punch=fist930(root,tracks)
+ if(data.scar940)root.scar=root.punch=scar940(root,tracks)
+ if(data.speed938)root.speeder=root.punch=speeder938(root,tracks)
+ if(data.sync936)root.tuner936=root.punch=synchron936(root,tracks)
+ if(data.res934)root.resonator=pair934(root,tracks)
+ if(data.res928)root.resonator=resonator928(root,tracks)
+ if(data.formula925)root.formula=formula925(root,tracks)
+ if(data.junk923)root.junk=warrior(root,tracks)
+ if(data.converter)root.runner=runner915(root,tracks)
+ if(data.shooting)root.comet=rig913(root,tracks)
+ if(data.quasar921)root.quasar=quasar921(root,tracks)
+ if(data.nova919)root.redFlight=wings919(data.period)
+ if(data.red918)root.redFlight=redFlight(data.period)
+ const rig=data.junk923||data.refined||data.red918||data.nova919?skin909(tracks,data.skin,data.junk923?360:data.nova919?468:data.red918?492:undefined):null
  const flow=data.flow?makeFlow(body,tracks[0],data.flow):null
  if(data.embers)root.palmFire=palmFire(root,tracks[0],data.embers)
  const cfg=profile(data.code)
  if(beamStyles.has(styles[data.code])&&(cfg?.origin||!data.mouth)){
   const origin=new T.Vector3(...(cfg?.origin??[0,data.height*.65,.2]))
   root.muzzle=()=>root.localToWorld(origin.clone())
- }else if(beamStyles.has(styles[data.code])&&data.mouth)root.muzzle=()=>{
+ }else if(!data.quasar921&&beamStyles.has(styles[data.code])&&data.mouth)root.muzzle=()=>{
   const p=new T.Vector3(),v=new T.Vector3()
   for(const [j,k] of data.mouth)p.add(v.fromBufferAttribute(tracks[j].pos,k))
   return root.localToWorld(p.divideScalar(data.mouth.length))
  }
  function sample(frames,frame,blend=1){
+  if(rig)return rig.sample(frames,frame,blend)
   const i=Math.floor(frame),a=frames[i],b=frames[Math.min(i+1,frames.length-1)],u=frame-i
   const src=a[6],dst=b[6],v=1-u
   const x=a[0]*v+b[0]*u,y=a[1]*v+b[1]*u,z=a[2]*v+b[2]*u
@@ -232,6 +274,9 @@ export function animatedActor(data,env={}){
  }
  root.status=(p,def,guard=+def)=>{root.guard=guard}
  root.fade=(amount,light=0)=>{
+  root.scar?.fade(amount)
+  root.speeder?.fade(amount)
+  root.tuner936?.fade(amount)
   guard.value=root.guard
   for(const {material:m} of tracks){
    if(data.fixed){
@@ -274,12 +319,13 @@ export function animatedActor(data,env={}){
   return true
  }
  function pose(t,u,clip,weight=1,tail=16/30){
-  const phase=(t/data.period)%1
+  const phase=root.junk?.phase??root.redFlight?.phase??root.star?.phase??(t/data.period)%1
   if(data.fixed){sample(clips.idle,phase*(clips.idle.length-1));return}
   const idle=()=>{
    if(root.guard<1)sample(clips.idle,phase*(clips.idle.length-1))
-   if(root.guard>0)sample(clips.guard,phase*(clips.guard.length-1),root.guard)
+   if(root.guard>0)sample(clips.guard,((t/data.period)%1)*(clips.guard.length-1),root.guard)
   }
+  if(data.nova919&&(clip==='Away'||clip==='Return')){idle();return}
   if(clip==='Summon'){
    const f=u*30,fade=T.MathUtils.smoothstep(f,clips.enter.length,clips.enter.length+tail*30)
    if(fade>0)idle()
@@ -291,7 +337,7 @@ export function animatedActor(data,env={}){
    const elapsed=dying?u*(root.guard>.5?1.46:1.62):Math.max(0,u*1.32-.15)
    // Preserve the actual contact pose. The captured recoil has several
    // rebounds, so use only its first displacement from neutral to peak.
-   if(dying)departurePose??=tracks.map(({pos})=>pos.array.slice())
+   if(dying){if(!rig)departurePose??=tracks.map(({pos})=>pos.array.slice())}
    else idle()
    const frames=root.guard>.5&&clips.guardHit?clips.guardHit:clips.hit
    const at=n=>frames[Math.round((frames.length-1)*n/44)]
@@ -299,6 +345,12 @@ export function animatedActor(data,env={}){
    const rise=T.MathUtils.smoothstep(elapsed,0,dying?.115:.17)
    const relax=T.MathUtils.smoothstep(elapsed,.17,dying?.57:.82)
    const amount=weight*rise*(1-relax*(dying?.25:1))*(dying?.84:.68)
+   if(rig){
+    rig.hit(dying,a,b,amount)
+    if(dying&&data.junk923)rig.sample(clips.death,u*40,T.MathUtils.smoothstep(u,.06,.37))
+    if(dying&&data.red918)rig.sample(clips.death,u*150,T.MathUtils.smoothstep(u,.07,.4))
+    return
+   }
    let offset=0
    for(const [i,{pos}] of tracks.entries()){
     const out=pos.array
@@ -308,9 +360,12 @@ export function animatedActor(data,env={}){
     }
     offset+=out.length;pos.needsUpdate=true
    }
+   if(dying&&root.punch)sample(clips.death,u*63,T.MathUtils.smoothstep(u,.1,.36))
    return
   }
   if(clip==='Attack'){
+   if(root.punch)u=u<=.68?u/.68*52/77:(52+(u-.68)/.32*25)/77
+   if(root.junk)u=root.junk.map(u)
    if(transition(sat(u),phase))return
    if(weight<1)idle()
    sample(clips.attack,sat(u)*(clips.attack.length-1),weight)
@@ -320,6 +375,7 @@ export function animatedActor(data,env={}){
   else idle()
  }
  root.pose=(t,u,clip,weight,tail)=>{
+  root.comet?.clear()
   dragon?.clear()
   if(effect)effect.root.visible=false
   if(clip!=='Death')departurePose=null
@@ -333,12 +389,31 @@ export function animatedActor(data,env={}){
     while(j>=counts[k])j-=counts[k++]
     const first=clips.idle[0]
     let index=tracks[k].geometry.index.getX(j)*3
+    if(rig||root.scar||root.speeder||root.tuner936||root.rise||root.dual||root.resonator||root.formula||root.comet||root.runner||root.quasar)return new T.Vector3().fromArray(tracks[k].pos.array,index)
     for(let i=0;i<k;i++)index+=tracks[i].pos.array.length
     return new T.Vector3(...[0,1,2].map(d=>first[d]+first[6][index+d]*first[d+3]))
    })
    emit=shards(root,points)
   }
   emit?.(contact.fade15.value,j>0&&j<.42?j/.42:0)
+  if(root.quasar){
+   const fade=root.quasar.draw(t,u,clip)
+   if(root.slot70&&u==null)tuck70(root,tracks)
+   return fade
+  }
+  if(root.scar)return root.scar.pose(u,clip)
+  if(root.speeder)return root.speeder.pose(u,clip)
+  if(root.tuner936)return root.tuner936.pose(u,clip)
+  if(root.rise)return root.rise.pose(u,clip)
+  if(root.dual)return root.dual.pose(u,clip)
+  if(root.resonator)return root.resonator.pose(u,clip)
+  if(root.formula)return root.formula.pose(u,clip)
+  if(root.runner)return root.runner.pose(u,clip,weight)
+  if(root.comet){
+   const mix=root.comet.pose(u,clip)
+   if(root.slot70&&u==null)tuck70(root,tracks)
+   return mix
+  }
   const fade=pose(t,u,clip,weight,tail)
   if(data.chain61){
    root.tailChain??=tailChain(root,tracks[0].pos.array,data.chain61)
@@ -349,10 +424,12 @@ export function animatedActor(data,env={}){
    root.wingChain??=wingChain(root,tracks[0])
    root.wingChain.update(t,u,clip)
   }
-  if(u==null&&root.glide>0)for(const track of tracks)wind(root,data,track)
+  if(rig)rig.draw(root.star?.apply(null,root.guard,u,clip,fade),clip,root.junk??root.redFlight,root.guard,u,fade)
+  else if(root.star)root.star.apply(tracks,root.guard,u,clip,fade)
+  else if(u==null&&root.glide>0)for(const track of tracks)wind(root,data,track)
   if(root.slot70&&u==null)tuck70(root,tracks)
   for(const {geometry} of tracks){
-   updateActorNormals(geometry)
+   if(!rig)updateActorNormals(geometry)
    if(data.smooth){
     const n=geometry.attributes.normal.array
     for(const seam of data.smooth){
@@ -365,6 +442,7 @@ export function animatedActor(data,env={}){
    // Picking uses a cached sphere, invalid after a long entry flight.
    geometry.boundingSphere=null
   }
+  root.junk?.finish(clip)
   flow?.update(t)
   root.palmFire?.update(t,u,clip)
   root.aura?.update(clip??(u==null?null:'Attack'))
@@ -382,6 +460,16 @@ export function animatedActor(data,env={}){
   if(floor<margin)root.position.y+=margin-floor
  }
  root.dispose=()=>{
+  root.scar?.dispose()
+  root.speeder?.dispose()
+  root.tuner936?.dispose()
+  root.rise?.dispose()
+  root.resonator?.dispose()
+  root.formula?.dispose()
+  root.junk?.dispose()
+  root.quasar?.dispose()
+  root.comet?.dispose()
+  root.dust?.dispose()
   for(const {geometry,material} of tracks){geometry.dispose();material.dispose()}
   root.aura?.dispose()
   dragon?.dispose()

@@ -386,11 +386,15 @@ export class Duel{
      case M.DRAW:
       // A single response can span multiple phases. Classify the draw here,
       // before the final view advances to Main Phase or the next turn.
+      if(this.turn&&onLink()?.code===50091196&&!onLink().negated&&onLink().sourceP===p&&!onLink().left)
+       signal(this,this.events.length,'formulaDraw',{p,i:onLink().slot})
       if(this.turn)push('draw',{p,turnDraw:this.phase===1&&p===this.active&&!this.links.length})
       break
      case M.CONFIRM_CARDS:push('reveal',{codes:m.cards.map(c=>c.code)});break
      case M.CHAINING:
       this.links.push({p:(m.triggering_controller??m.controller)^this.first,sourceP:m.controller^this.first,code:m.code,link:m.chain_size,zone:m.location,slot:m.sequence,targets:[]})
+      if(m.code===77075360&&m.location===4&&Number(m.description&0xfffffn)===1)
+       (this.speedBattle??=new WeakSet()).add(this.links.at(-1))
       push('chain',{p:this.links.at(-1).p,sourceP:m.controller^this.first,i:index(m),code:m.code,zone:m.location,link:m.chain_size,
        origin:m.triggering_location,slot:Number(m.description>>20n)===m.code?Number(m.description&0xfffffn):null,
        // Junk Warrior's mandatory trigger arrives in the same step as its summon.
@@ -448,6 +452,11 @@ export class Duel{
      }
      case M.CHAIN_SOLVING:
       this.resolvingLink=m.chain_size
+      {
+       const l=this.links[m.chain_size-1]
+       if(l?.code===60800381&&l.zone===4&&!l.left)
+        this.junkBefore={link:l,attack:this.view(0).sides[l.sourceP].field[l.slot]?.attack}
+      }
       push('solving',{link:m.chain_size,depth:this.links.length,stack:structuredClone(this.links.slice(0,m.chain_size))})
       if(this.links.length>1||this.links[m.chain_size-1]?.targets.length>1)this.capture()
       break
@@ -472,6 +481,26 @@ export class Duel{
       const ice=this.iceZones?.get(this.links[m.chain_size-1])
       if(ice)this.visualMoves.set(this.events.length,{zones:[...ice]})
       const resolved=this.links[m.chain_size-1]
+      if(this.speedBattle?.has(resolved)&&!resolved.negated&&!resolved.left){
+       const {sourceP:p,slot:i}=resolved,c=this.view(0).sides[p].field[i]
+       if(c?.code===77075360&&c.position&5&&!c.disabled)
+        signal(this,this.events.length,'speedBattle',{p,i,attack:c.attack})
+      }
+      if(resolved?.code===89127526&&resolved.zone===2&&!resolved.negated){
+       for(const t of resolved.targets)if(!t.gone&&t.zone===4&&t.p===resolved.p){
+        const c=this.view(0).sides[t.p].field[t.slot]
+        if(c?.position&5&&c.code===t.publicCode)signal(this,this.events.length,'barrierOn',{p:t.p,i:t.slot})
+       }
+      }
+      for(const p of this.soulGuards?.get(resolved)??[])signal(this,this.events.length,'soulGuard',{p,i:0})
+      if(this.soulSearch?.has(resolved)&&!resolved.negated)
+       signal(this,this.events.length,'soulSearch',{p:resolved.sourceP,i:resolved.slot})
+      if(resolved&&this.junkBefore?.link===resolved){
+       const {sourceP:p,slot:i}=resolved,c=this.view(0).sides[p].field[i]
+       if(!resolved.negated&&!resolved.left&&c?.code===60800381&&c.attack>this.junkBefore.attack)
+        signal(this,this.events.length,'junkGain',{p,i,amount:c.attack-this.junkBefore.attack})
+       this.junkBefore=null
+      }
       for(const swap of this.swapVisuals?.get(resolved)??[])signal(this,this.events.length,'swaps',swap)
       if(!resolved?.negated)for(const t of this.resisted?.get(resolved)??[]){
        if(!t.gone&&this.view(0).sides[t.p].field[t.slot]?.code===t.publicCode)
@@ -498,6 +527,15 @@ export class Duel{
      case M.MOVE:{
       const from=m.from.controller^this.first,i=index(m.from)
       const resolving=this.links[this.resolvingLink-1]
+      if(resolving&&m.from.location===16&&m.to.location===32&&m.card===62991792&&(m.reason&0x1000000)){
+       this.soulGuards??=new WeakMap()
+       if(!this.soulGuards.has(resolving))this.soulGuards.set(resolving,new Set())
+       this.soulGuards.get(resolving).add(from)
+      }
+      if(resolving?.code===62991792&&m.from.location===1&&m.to.location===2&&from===resolving.p){
+       this.soulSearch??=new WeakSet()
+       this.soulSearch.add(resolving)
+      }
       if(m.to.location===32&&resolving?.code===52687916&&[2,4,8,16].includes(m.from.location)){
        this.iceZones??=new WeakMap()
        if(!this.iceZones.has(resolving))this.iceZones.set(resolving,new Set())
@@ -531,7 +569,27 @@ export class Duel{
       }
       
       if([4,8].includes(m.to.location)&&m.to.sequence<5&&m.to.location!==m.from.location)
+       {
+       if(m.from.location===32&&m.to.location===4)this.visualMoves.set(this.events.length,{returned:true})
+       const link=this.links[this.resolvingLink-1]
+       if(m.to.location===4&&[9742784,37799519].includes(m.card)&&link?.code===m.card&&link.zone===m.from.location&&[2,16].includes(link.zone)&&!link.negated&&link.p===(m.to.controller^this.first))
+        this.visualMoves.set(this.events.length,{self936:true})
+       if(m.from.location===1&&m.to.location===4&&link?.code===77075360&&link.zone===4&&!link.negated&&link.p===(m.to.controller^this.first))
+        signal(this,this.events.length,'speedWave',{p:link.sourceP,i:link.slot,link:link.link})
+       if(m.from.location===1&&m.to.location===4&&link?.code===13764881&&link.zone===4&&!link.left&&!link.negated&&link.p===(m.to.controller^this.first))
+        signal(this,this.events.length,'chainCall',{p:link.sourceP,i:link.slot,link:link.link})
+       if(m.to.location===4&&link?.code===34761841&&!link.negated&&link.p===(m.to.controller^this.first))
+        signal(this,this.events.length,'resonate',{p:link.sourceP,i:link.slot,field:link.zone===4})
+       if(m.from.location===64&&m.to.location===4&&m.card===24696097&&link?.code===35952884&&link.p===(m.to.controller^this.first))
+        this.visualMoves.set(this.events.length,{quasarSpawn:true})
+       if(m.from.location===32&&m.to.location===4&&m.card===97489701&&link?.code===97489701&&link.zone===32&&link.p===(m.to.controller^this.first)&&this.phase===512)
+        this.visualMoves.set(this.events.length,{returned:true,novaBack919:true})
+       if(m.from.location===32&&m.to.location===4&&m.card===24696097&&link?.code===24696097&&link.zone===32&&this.phase===512)
+        this.visualMoves.set(this.events.length,{returned:true,meteorBack:true})
+       if(m.from.location===16&&m.to.location===4&&m.card===44508094&&link?.code===44508094&&link.zone===16&&link.p===(m.to.controller^this.first)&&this.phase===512)
+        this.visualMoves.set(this.events.length,{starBack:true})
        push('arrival',{revivedTarget,p:m.to.controller^this.first,i:index(m.to),extra:m.from.location===64&&!!(catalog[m.card]?.type&8192),revived:m.from.location===16&&m.to.location===4,special:m.from.location===64||!!(m.reason&2048)||m.from.location===16})
+       }
       if([4,8].includes(m.from.location)){
        const why=m.reason&1?'destroy':m.reason&8?'material':'resolved'
        const binding=this.revivals.find(b=>b.p===from&&b.i===i)
@@ -543,6 +601,11 @@ export class Duel{
         const interrupted=this.summon&&!this.summon.done&&this.summon.p===from&&this.summonSlot===i&&this.summon.code===m.card&&m.card
         if(kind||interrupted)this.visualMoves.set(this.events.length,{
          kind:interrupted?(this.syncTarget===m.card?'stopSync':'stopSummon'):kind,
+         ...(kind==='destroy'&&(m.reason&64)&&this.links[this.resolvingLink-1]?.code===80666118&&!this.links[this.resolvingLink-1].negated?{scarStrike:this.resolvingLink}:{}),
+         ...(['material','destroy','tribute'].includes(kind)&&m.to.location===32&&[9742784,37799519].includes(m.card)?{removed936:m.card}:{}),
+         ...(kind==='banish'&&m.card===97489701&&this.links[this.resolvingLink-1]?.code===97489701&&this.links[this.resolvingLink-1]?.zone===4&&this.links[this.resolvingLink-1]?.p===from&&this.links[this.resolvingLink-1]?.slot===i?{novaAway919:true}:{}),
+         ...(kind==='banish'&&m.card===24696097&&this.links[this.resolvingLink-1]?.code===24696097&&this.links[this.resolvingLink-1]?.zone===4?{meteorAway:true}:{}),
+         ...(kind==='tribute'&&m.card===44508094&&prior?.kind==='chain'&&prior.code===44508094&&prior.slot===0&&prior.zone===4&&prior.i===i&&prior.sourceP===from?{starCost:true}:{}),
          ...(kind==='control'?{p:m.to.controller^this.first,i:m.to.sequence}:{})
         })
        }

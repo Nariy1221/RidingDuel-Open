@@ -107,12 +107,54 @@ function preview(code){
 let available={}
 const actorIds=new Set(),finishIds=new Set(),pendingActors=new Map()
 const pendingModels=new Map()
+import {loadMotion} from '../effects/actor-motion.js'
+import {enableNova} from '../racing/beats.mjs'
+import {load940} from '../effects/scar940.js'
+import {load938} from '../effects/speeder938.js'
+import {load936} from '../effects/synchron936.js'
+import {load934} from '../effects/pair934.js'
+import {load932} from '../effects/rising932.js'
+import {load930} from '../effects/pair930.js'
+import {decodeActor as decode930} from '../effects/actor.js'
+import {load928} from '../effects/resonator928.js'
+import {load925} from '../effects/formula925.js'
+import {load915} from '../effects/runner915.js'
+import {shooting913} from '../effects/shooting913.js'
+import {refined} from '../effects/skin909.js'
+let nova902=false,star905=false,star909=false
 function ensureModel(code){
+ if((+code===53855410||+code===53855411)&&actorIds.has(53855409)){
+  const slot=codes.indexOf(+code)
+  if(slot<0||actors[slot])return
+  return Promise.resolve(ensureModel(53855409)).then(()=>{
+   const parent=actors[codes.indexOf(53855409)]
+   if(parent&&!actors[slot])actors[slot]={...parent,code:+code,token930:true,bodyLayouts:{[code]:{...parent.bodyLayouts[53855409],target:.56}},span:parent.span*.74,entry:null}
+  })
+ }
  const legacy=ensureLegacy(code)
  if(!actorIds.has(code)||actors[codes.indexOf(code)])return legacy
  if(!pendingActors.has(code)){
   const slot=codes.indexOf(code)
-  const task=loadActor(code).then(actor=>{actors[slot]=actor}).catch(error=>{
+  const model=+code===80666118?
+   load940(+code).catch(()=>loadActor(code)):+code===77075360?
+   load938(+code).catch(()=>loadActor(code)):[9742784,37799519].includes(+code)?
+   load936(+code).catch(()=>loadActor(code)):[13764881,89127526].includes(+code)?
+   load934(+code).catch(()=>loadActor(code)):+code===66141736?
+   load932().catch(()=>loadActor(code)):[63977008,53855409].includes(+code)?
+   load930(+code,decode930).catch(()=>loadActor(code)):[62991792,34761841].includes(+code)?
+   load928(+code).catch(()=>loadActor(code)):+code===50091196?
+   load925().catch(()=>loadActor(code)):+code===60800381?
+   refined(923).catch(()=>loadActor(code)):+code===35952884?
+   refined(921).catch(()=>loadActor(code)):+code===97489701?
+   refined(919).catch(()=>loadActor(code)):+code===70902743?
+   refined(true).catch(()=>loadActor(code)):+code===11069680?
+   load915().catch(()=>loadActor(code)):+code===24696097?
+   shooting913().catch(error=>{console.warn('流星龙使用旧版',error);return loadActor(code)}):star909&&+code===44508094?refined().catch(error=>{console.warn('精修回退',error);return loadActor(code)}):loadActor(code)
+  const task=model.then(async actor=>{
+   if(!actor.refined)
+   await loadMotion(actor,{nova902,star905})
+   actors[slot]=actor
+  }).catch(error=>{
    console.warn('扩展模型不可用，保留基础外观',code,error.message)
   })
   pendingActors.set(code,task)
@@ -1060,7 +1102,13 @@ function tick(now){
 }
 $('controls').hidden=$('race').hidden=true
 prepareReadout()
-say('连接本机房间…');Promise.all([loadCards([511600373,511600374]),fetch('/pool.json').then(r=>r.json()),prepared]).then(([,data])=>{installProfiles(data.actors??[],data.profiles);setDB(data.catalog,data.models);for(const id of data.actors??[])actorIds.add(id);for(const code of data.finishes??[])finishIds.add(code);kits.init(data);return loadCards(data.presets.flatMap(d=>[...d.main,...d.extra])).then(connect)}).catch(e=>{window.stageCurtain.hide();say('卡池载入失败 · '+e.message)})
+say('连接本机房间…');Promise.all([loadCards([511600373,511600374]),fetch('/pool.json').then(r=>r.json()),prepared]).then(([,data])=>{star909=data.star909;star905=data.star905;nova902=data.nova902;if(nova902)enableNova();if(data.actors?.includes(53855409)){
+ const profiles=data.profiles??={}
+ for(const id of [53855410,53855411]){
+  if(!data.actors.includes(id))data.actors.push(id)
+  profiles[id]={attack:'jab',material:'plain',tint:id===53855410?'#a4dcff':'#c0bbff'}
+ }
+}installProfiles(data.actors??[],data.profiles);setDB(data.catalog,data.models);for(const id of data.actors??[])actorIds.add(id);for(const code of data.finishes??[])finishIds.add(code);kits.init(data);return loadCards(data.presets.flatMap(d=>[...d.main,...d.extra])).then(connect)}).catch(e=>{window.stageCurtain.hide();say('卡池载入失败 · '+e.message)})
 function startFrames(){guardedFrames(tick,(error,count)=>{
  diag.record('render-error',count,seq)
  console.error('绘制中断',error)

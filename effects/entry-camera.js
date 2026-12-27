@@ -4,17 +4,40 @@ import * as T from 'three'
 export function entryCamera(scene){
  const centre=new T.Vector3(),aim=new T.Vector3(),box=new T.Box3()
  let source
- let ceiling=Infinity,pitch=0,liftY=0,weight=0,sy=0,clock=-1,air=0,shake=0,wide=0,arc=0,crowd=0
+ let focus910=0,spread910=0
+ const starCentre=new T.Vector3(),size910=new T.Vector3()
+ let nova=0,ceiling=Infinity,pitch=0,liftY=0,weight=0,sy=0,clock=-1,air=0,shake=0,wide=0,arc=0,crowd=0
  const before=scene.onBeforeRender
  scene.onBeforeRender=function(renderer,world,camera,...args){
   before?.call(this,renderer,world,camera,...args)
   camera.userData.pathCamera=false
+  if(focus910&&camera.isPerspectiveCamera&&performance.now()-clock<250){
+   const w=focus910
+   const dist=Math.max(4,spread910*1.52)
+   const offset=new T.Vector3(.88,.12,.54).normalize().multiplyScalar(dist)
+   const pos=starCentre.clone().add(offset)
+   const rot=camera.quaternion.clone()
+   camera.position.lerp(pos,w)
+   camera.lookAt(starCentre)
+   camera.rotateY(-.102)
+   camera.quaternion.slerp(rot,1-w)
+   camera.fov=T.MathUtils.lerp(camera.fov,53,w)
+   camera.updateProjectionMatrix();camera.updateMatrixWorld()
+   return
+  }
   if(source&&camera.isPerspectiveCamera&&performance.now()-clock<=250){
    followSource(source,camera)
    camera.userData.pathCamera=true
    return
   }
-  if(!(pitch||weight||air||wide||shake||crowd)||!camera.isPerspectiveCamera||performance.now()-clock>250)return
+  if(!(nova||pitch||weight||air||wide||shake||crowd)||!camera.isPerspectiveCamera||performance.now()-clock>250)return
+  if(nova&&camera.fov>38&&!source){
+   camera.position.z+=nova*5.6
+   camera.rotateX(nova*.238)
+   camera.fov+=nova*10
+   camera.updateProjectionMatrix()
+   camera.updateMatrixWorld()
+  }
   if(crowd){
    camera.position.y+=crowd*.23
    camera.position.z+=crowd*.63
@@ -50,8 +73,25 @@ export function entryCamera(scene){
   camera.updateMatrixWorld()
  }
  return (events,s,dt)=>{
-  source=s.followEntry&&!s.fall&&s.action<0&&events.find(e=>e.type==='in'&&e.base&&e.o.actor.entry?.path&&e.age>=0&&e.age<e.len)
-  const e=!source&&s.followEntry&&!s.fall&&s.action<0&&events.find(e=>e.type==='in'&&e.o?.actor&&e.o.visible&&e.age>=e.start&&e.age<e.len)
+  source=!s.fall&&s.action<0&&events.find(e=>s.followEntry&&e.type==='in'&&e.base&&e.o.actor.entry?.path&&e.age>=0&&e.age<e.len)
+  const e=!source&&s.followEntry&&!s.fall&&s.action<0&&events.find(e=>e.type==='in'&&e.o?.actor&&!e.o.nova&&e.o.visible&&e.age>=e.start&&e.age<e.len)
+  const star=s.followEntry&&!s.fall&&s.action<0&&s.dustFocus
+  if(star){
+   box.makeEmpty()
+   for(const mesh of star.children[0].children){
+    mesh.updateWorldMatrix(true,false);mesh.geometry.computeBoundingBox()
+    box.union(visible.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld))
+   }
+   box.getCenter(target);box.getSize(size910)
+   const extent=Math.max(size910.x*.81,size910.y,size910.z*.94)
+   const entering=events.some(x=>x.o===star&&x.sync&&x.type==='in')
+   target.y+=extent*(entering?-.065:.01)
+   if(!focus910){starCentre.copy(target);spread910=extent}
+   starCentre.lerp(target,1-Math.exp(-dt*9))
+   spread910=T.MathUtils.damp(spread910,extent*(entering?1.29:1),6,dt)
+  }
+  focus910=T.MathUtils.damp(focus910,star?1:0,star?7:5,dt)
+  if(focus910<.002||s.phase==='ready'||s.fall||s.action>=0)focus910=0
   const impact=s.attackTime-s.strike?.impact
   const d=s.action>=0&&!s.fall?s.strike:null
   ceiling=s.duelWindow70&&s.wiiHeight>1?s.wiiHeight-.72:Infinity
@@ -83,6 +123,8 @@ export function entryCamera(scene){
   crowd=s.phase==='ready'||s.fall?0:T.MathUtils.damp(crowd,Math.max(0,(s.tierHeight??0)-7),4,dt)
   if(s.wiiHeight>0)crowd=Math.min(crowd,Math.max(0,s.wiiHeight-7))
   if(crowd<.001)crowd=0
+  nova=s.phase==='ready'||s.fall?0:T.MathUtils.damp(nova,s.novaView?1:0,5,dt)
+  if(nova<.001)nova=0
   clock=performance.now()
   if(e){
    box.makeEmpty()
@@ -112,8 +154,8 @@ function followSource(e,cam){
  const {x,y,z,home:base,heading:yaw}=e.base,v=V(x,base,z)
  const ratio=e.o.scale.x/actor.entry.span
  const path={aim:actor.entry.path,size:actor.entry.size*ratio}
- const local=elapsed-a.intro,f=T.MathUtils.clamp(local*30,0,p.n-1)*180/(p.n-1)
- const i=Math.min(179,Math.floor(f)),sample=path.aim[i].map((x,k)=>T.MathUtils.lerp(x,path.aim[i+1][k],f-i))
+ const local=elapsed-a.intro,f=T.MathUtils.clamp(local*30,0,p.n-1)*(path.aim.length-1)/(p.n-1)
+ const i=Math.min(path.aim.length-2,Math.floor(f)),sample=path.aim[i].map((x,k)=>T.MathUtils.lerp(x,path.aim[i+1][k],f-i))
  const focus=V(...sample).multiplyScalar(ratio).applyAxisAngle(V(0,1,0),yaw).add(V(v.x,y,v.z))
  const home=v.clone().add(V(0,e.o.height*e.o.scale.y*.5,0))
  const tail=S(a.body,a.body+a.blend,local)
@@ -126,6 +168,10 @@ function followSource(e,cam){
   dir.set(front?.45:.25,.18+.16*swoop,front?-.88:1)
  }
  const dist=reach*(id===meteor?1+.26*S(1.3,1.93,local)*(1-S(2.6,4.6,local)):1)
+ if(e.o.comet&&local>0){
+  const torso=e.o.comet.worldP[97].clone().lerp(e.o.comet.worldP[2],.5)
+  focus.copy(e.o.localToWorld(torso))
+ }
  const pos=focus.clone().addScaledVector(dir.normalize(),dist)
  pos.x=T.MathUtils.clamp(pos.x,-8.1,8.1)
  if(front&&Math.abs(pos.x-focus.x)<dist*.55)pos.z=focus.z-dist*.95

@@ -1,3 +1,7 @@
+import {tracers} from './pair930.js'
+import {surface} from './warrior923.js'
+import {aim921} from './quasar921.js'
+import {line919} from './nova919.js'
 import {profile,accent} from './profiles.js'
 import * as T from 'three'
 import {makeFX} from './weapon.js'
@@ -62,7 +66,7 @@ function plan(a,d,at){
 
 // A battle compares both stats, but only the declaring actor owns a travel path.
 // The target keeps the transform computed by the moving formation each frame.
-function strike(cross,radius70,anchor70){
+function strike(cross,radius70,anchor70,state){
  shell.visible=false
  for(const f of [impact,light])f.clear()
 
@@ -91,13 +95,18 @@ function strike(cross,radius70,anchor70){
  const aim=center(D),g=A.g,a=A.a,origin=home(A,time)
  const side=A.sign,fly=A.i%5<2
  const offset=V(side,0,.47).normalize()
- if(!A.ranged)aim.y=Math.max(aim.y,A.reach.y*A.c.size+.025)
+ if(!A.ranged&&!g.junk&&!g.formula&&!g.punch&&!g.resonator)aim.y=Math.max(aim.y,A.reach.y*A.c.size+.025)
  goal=aim.clone().addScaledVector(offset,Math.min(D.d.x,D.d.z)*.2)
  if(cross&&!A.ranged&&blocked){
   const radius=radius70??Math.max(.52,D.c.size*.56)
   goal.copy(body??aim)
   offset.set(side,-.36,.4).normalize()
   goal.addScaledVector(offset,radius)
+ }
+ if((g.junk||g.formula||g.punch||g.resonator)&&!blocked){
+  // Find the moving surface during approach so its height is settled before extension.
+  const settle=(g.scar||g.rise)&&t<-.026
+  surface(D.g,goal,settle?Math.min(-.026,(t+.57)*.68-.21):t,state)
  }
  const intercept=D.g.velocity?.clone().multiplyScalar(.16*(1-S(-.45,0,t)))??V()
  const stage=goal.clone().add(intercept)
@@ -129,21 +138,39 @@ function strike(cross,radius70,anchor70){
   g.rotation.z+=side*.31*Math.sin(Math.PI*progress)
  }else if(A.refine)pursuitRoute(A,stage,first,time,true)
  const thrust=S(-.245,0,t)*(1-S(.068,.37,t))
- if(!A.ranged&&thrust){
+ if(!A.ranged&&thrust&&!g.scar&&!g.rise){
   const reach=A.reach.clone().multiplyScalar(A.c.size).applyQuaternion(g.quaternion)
   const contact=goal.clone().sub(reach)
   contact.y=Math.max(.01,contact.y)
   g.position.lerp(contact,thrust)
  }
  if(u>=0&&u<=1){
+  if(g.quasar)aim921(g,goal,u)
+  if(g.actor?.nova919)line919(g,goal,u)
   g.updateMatrixWorld(true);a.goal=g.worldToLocal(goal.clone());a.spread=Math.min(.18,D.c.size*.13/A.c.size)
+  if(g.scar)g.scar.rebound=exchange.fromHit?S(.02,.145,t)*(1-S(.2,.52,t)):0
+  if(g.speeder)g.speeder.rebound=exchange.fromHit?S(.016,.139,t)*(1-S(.2,.49,t)):0
+  if(g.tuner936)g.tuner936.rebound=exchange.fromHit?S(.021,.13,t)*(1-S(.173,.48,t)):0
+  if(g.actor?.res934)g.resonator.rebound=exchange.fromHit?S(.015,.13,t)*(1-S(.175,.49,t)):0
+  if(g.rise)g.rise.rebound=exchange.fromHit?S(.027,.15,t)*(1-S(.19,.53,t)):0
   attackPose(A,u)
+  g.resonator?.contact(goal,t)
+  g.punch?.contact(goal,t)
+  g.dual?.align(goal,t)
+  g.formula?.contact(goal,t)
+  if(g.junk)g.junk.contact(goal,t)
+  if(g.runner&&thrust){
+   const end=goal.clone().sub(g.runner.fist().multiplyScalar(g.scale.x).applyQuaternion(g.quaternion))
+   end.y=Math.max(.025,end.y)
+   g.position.lerp(end,thrust)
+  }
  }
- if(exchange.fromHit&&time>=first.lastHit&&time<first.lastHit+.5)
+ if(!g.scar&&!g.speeder&&!g.tuner936&&!g.rise&&!g.actor?.res934&&exchange.fromHit&&time>=first.lastHit+(g.dual?.065:g.runner||g.junk||g.formula||g.punch||g.resonator ? .033 : 0)&&time<first.lastHit+.5)
   A.a.pose('Impact',clamp(((time-first.lastHit)*1.8+.15)/1.32))
  clearRoad(A)
  const col=accent(A.code,beams[A.id]??(blocked?0x72eaff:0xffb83a))
- if(g.muzzle&&Math.abs(t)<.37){
+ if(g.dual)tracers(g,goal,t,light)
+ else if(g.muzzle&&Math.abs(t)<.37){
   const p=g.muzzle()
   const strength=S(-.18,-.024,t)*(1-S(.105,.31,t)),q=p.clone().lerp(goal,S(-.15,0,t))
   light.glow(p,.56,S(-.34,-.14,t)*(1-S(.1,.33,t)))
@@ -191,8 +218,8 @@ function strike(cross,radius70,anchor70){
   if(t<d.impact&&lead<last-start)time=T.MathUtils.lerp(start,last,clamp(t/d.impact))
   // Lock the path for the exchange so idle bobbing cannot switch routes.
   const cross=d.verticalExchange??=(!!d.cross70||Math.abs(center(A).y-center(D).y)>1.5)
-  strike(cross,d.guardRadius70,d.guardAnchor70)
-  if(!d.hit||!d.contact)d.contact=goal
+  strike(cross,d.guardRadius70,d.guardAnchor70,d)
+  if(!d.hit||!d.contact||(A.g.junk||A.g.formula||A.g.dual||A.g.punch||A.g.resonator)&&Math.abs(time-hit)<.02)d.contact=goal
   d.beats=first.volley?times.map(u=>d.impact-lead+(launch+u*span-start)/(last-start)*lead):[d.impact]
   d.returnTime=returned-last
  }

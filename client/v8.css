@@ -39,6 +39,8 @@
 #entries .privatePass{color:#96aebb;font-size:15px} #entries summary{cursor:pointer;color:#95d4e0} #entries>small{display:block;padding:7px;color:#ffd99b}
 #context small{display:block;color:#a3eee1;padding:7px 12px;font-size:16px}
 #linkStage{position:absolute;inset:0;pointer-events:none;z-index:6;--ease:cubic-bezier(.2,.76,.21,1);--ice:#87fff4;--gold:#ffdf95}
+#linkStage.dust910:is([data-mode=build],[data-mode=resolve]){transform:translate(29%,-4%) scale(.59)}
+#linkStage.dust910:is([data-mode=build],[data-mode=resolve]):before{opacity:0}
 #linkStage:before{content:"";position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,#061628c9,transparent 70%);transition:opacity .26s}
 #linkStage:is([data-mode=resolve],[data-mode=build]):before{opacity:1}
 #linkStage .face{position:absolute;left:calc(50% - 106px);top:calc(50% - 152px);opacity:0;transition:transform .33s var(--ease),opacity .22s,filter .26s;filter:brightness(.72);--light:var(--ice)}

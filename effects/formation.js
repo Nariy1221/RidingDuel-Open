@@ -1,3 +1,7 @@
+import {relay921} from './quasar921.js'
+import {vortex919} from './nova919.js'
+import {clearBikes915} from './runner915.js'
+import {constellation} from './constellation.js'
 import {bodySize} from './procession.js'
 import {battleWindow} from '../client/window70.js'
 import {updateCrossing} from './crossing.js'
@@ -22,6 +26,7 @@ import {tiers,fullField,fitSlot,placeLabels} from './tiers.js'
 import {placeField,watchField} from './field-actor.js'
 import {entryCamera} from './entry-camera.js'
 import {tempo,entrance} from '../racing/tempo.mjs'
+import {bindMotion,flightInput} from './actor-motion.js'
 import {animatedActor} from './actor.js'
 import {profile,styles} from './profiles.js'
 import {redGate} from './red-gate.js'
@@ -136,6 +141,8 @@ export function formation(scene){
  }
  function showCards(state,draw){
   if(state.phase==='ready'){
+   state.scarCues?.clear();state.speedCues?.clear();state.tunerCues?.clear();state.riseCues?.clear();state.resCues?.clear();state.resLinks?.clear();state.formulaCues?.clear();state.formulaLinks?.clear();state.junkGains?.clear();state.qCues?.clear();state.qLinks?.clear();state.redSkills?.clear();state.redLinks?.clear();state.cometCues?.clear();state.dustStart?.clear();for(const o of cache.values())o.dust?.reset()
+   state.novaSkills?.clear();state.novaLinks?.clear()
    echoes(cards,state,0)
    for(const e of events){e.portal?.dispose();e.fx?.dispose();e.breakup?.dispose();if(e.type==='exit')scene.remove(e.o)}
    events=[]
@@ -149,7 +156,28 @@ export function formation(scene){
    const arrival=type==='in'?state.arrivals?.get(p*10+i):null
    const sync=arrival?.sync??(!!cast?.sync&&cast.p===p&&cast.i===i)
    const rise=type==='in'&&sync&&o?.actor?.red
-   const portal=type==='in'&&i<5?(rise?redGate(scene):passage(scene,id,sync,def,arrival?.counts??state.syncCounts,state.tempo)):null
+   if(type==='in'&&o?.actor?.token930){
+    events.push({o,p,i,id,type,age:-delay,len:.43,start:0,shadow930:true,started:performance.now()+delay*1000})
+    return
+   }
+   if(arrival?.quasarSpawn&&o?.comet&&type==='in'){
+    events.push({o,p,i,id,type,age:-delay,len:state.tempo==='fast'?1.41:2.18,start:0,relay921:true,fx:relay921(scene),started:performance.now()+delay*1000})
+    return
+   }
+   if(arrival?.novaBack919&&o?.actor?.code===97489701&&type==='in'){
+    events.push({o,p,i,id,type,age:-delay,len:state.tempo==='fast'?1.24:2.18,start:0,back919:true,fx:vortex919(scene),started:performance.now()+delay*1000})
+    return
+   }
+   if(arrival?.meteorBack&&o?.comet){
+    events.push({o,p,i,id,type,age:-delay,len:2.12,start:0,back913:true,started:performance.now()+delay*1000})
+    return
+   }
+   if(arrival?.starBack&&o?.dust){
+    const duration=state.tempo==='fast'?1.65:2.62
+    events.push({o,p,i,id,type,age:-delay,len:duration,start:0,back910:true,started:performance.now()+delay*1000})
+    return
+   }
+   const portal=!o?.nova&&type==='in'&&i<5?(rise?redGate(scene):passage(scene,id,sync,def,arrival?.counts??state.syncCounts,state.tempo)):null
    const plan=arrival?.plan??entrance(state.tempo,sync,rise)
    const rate=portal?plan.rate:1,start=plan.start
    if(portal)len=(sync?3.26:len)*rate
@@ -157,14 +185,20 @@ export function formation(scene){
    const meta=o.actor?.entry
    const tailScale=state.tempo==='full'?1.24:state.tempo==='fast'?.73:1
    const tail=!meta?16/30:rise?meta.tail*tailScale:Math.max(.62,meta.tail*tailScale,Math.min(1.6,meta.floor*.19))
+   const playback=o.actor?.junk930?(state.tempo==='fast'?2.15:state.tempo==='full'?1:1.62):1
    if(portal&&o.actor){
-    len=start+o.actor.clips.enter.length/30+tail+(def?(state.tempo==='full'?.67:state.tempo==='fast'?.34:.53):0)
+    len=start+(o.actor.clips.enter.length/30+tail)/playback+(def?(state.tempo==='full'?.67:state.tempo==='fast'?.34:.53):0)
     state.entryEnds??=new Map()
     state.entryEnds.set(p*10+i,performance.now()+(delay+len)*1000)
    }
-   const fx=type==='exit'||sync&&i<5?null:projection(scene,draw,id,i>=5&&id===8,false,def,type==='exit',i<5)
+   if(o?.nova&&type==='in'){
+    len=arrival?.returned?2.48:4.27
+    ;(state.entryEnds??=new Map()).set(p*10+i,performance.now()+(delay+len)*1000)
+    o.nova.start(arrival?.returned?'back':'summon',performance.now()/1000+delay)
+   }
+   const fx=o?.nova||type==='exit'||sync&&i<5?null:projection(scene,draw,id,i>=5&&id===8,false,def,type==='exit',i<5)
    const source=sync&&portal?events.filter(e=>e.p===p&&e.type==='exit'&&e.o.userData.absorb).map(e=>e.o.position.clone()):null
-   events.push({o,p,i,id,type,age:-delay,len,portal,sync,fx,source,start,rate,rise,tail,after:plan.after,started:portal?performance.now()+delay*1000:null})
+   events.push({o,p,i,id,type,age:-delay,len,portal,sync,fx,source,start,rate,rise,tail,playback,after:plan.after,started:portal?performance.now()+delay*1000:null})
   }
   for(const o of previous){
    const {p,i,id}=o.userData
@@ -186,9 +220,38 @@ export function formation(scene){
     if(reason==='resolved')continue
     if(reason==='control')continue
     const absorb=reason==='material'
+    const redirect=state.redirect936?.get(10*p+i)
+    if(redirect&&o.actor?.code===redirect){
+     const cues=state.cues??=[]
+     cues.push({kind:'redirect936',key:10*p+i,code:redirect,target:21+2*p,age:0,len:absorb?.68:1.1,last:o.position.clone().add(new T.Vector3(0,o.height*o.scale.y*.5,0))})
+    }
     add(o,p,i,id,'exit',0,absorb?.68:i<5&&reason==='destroy'&&o.actor?(o.guard?1.46:1.62):i<5?.91:1.18)
     const exit=events.at(-1)
     exit.reason=reason
+    const cue910=state.dustStart?.get(10*p+i)
+    state.scarCues?.delete(10*p+i)
+    for(const c of state.cues??[])if(c.kind==='scarStrike'&&c.target===10*p+i&&!c.destination)
+     c.destination=o.position.clone().add(new T.Vector3(0,o.height*o.scale.y*.54,0))
+    state.speedCues?.delete(10*p+i);state.tunerCues?.delete(10*p+i);state.riseCues?.delete(10*p+i);state.resCues?.delete(10*p+i);state.formulaCues?.delete(10*p+i);state.junkGains?.delete(10*p+i);state.qCues?.delete(10*p+i);state.redSkills?.delete(10*p+i);state.cometCues?.delete(10*p+i)
+    state.dustStart?.delete(10*p+i)
+    o.dust?.reset()
+    if(reason==='dust'&&o.dust){
+     exit.len=cue910?.len??2.19;exit.started=cue910?.start??performance.now()
+    }
+    if(reason==='evade919'){
+     exit.len=state.tempo==='fast'?.82:1.2;exit.started=performance.now()
+     exit.fx=vortex919(scene);exit.rotation=o.rotation.clone();exit.height=o.position.y
+    }
+    if(o.comet&&reason==='evade913'){exit.len=1.24;exit.started=performance.now()}
+    if(o.nova){
+     if(reason==='destroy'&&state.target===10*p+i){
+      const attacker=[...previous].find(a=>10*a.userData.p+a.userData.i===state.action)
+      if(attacker)o.nova.incoming(attacker)
+     }
+     exit.started=performance.now()
+     if(reason==='destroy'){exit.len=3;o.nova.start('death')}
+     if(reason==='banish'){exit.len=.94;o.nova.start('away')}
+    }
     if(i<5&&['tribute','grave'].includes(reason))exit.breakup=departure(scene,o,reason==='grave',state.tempo==='fast')
     else if(i<5&&!o.actor&&reason==='destroy')exit.breakup=fragments(scene,o,state.tempo==='fast')
     else if(i>=5)exit.breakup=shatter(scene,texture(o.face??-1,draw),false)
@@ -197,6 +260,7 @@ export function formation(scene){
     if(i<5)scene.add(o)
    }
   }
+  state.redirect936?.clear()
   state.departures.clear()
   cards.clear()
   state.fields.forEach((row,p)=>row.forEach((id,i)=>{
@@ -208,6 +272,8 @@ export function formation(scene){
     if(!data&&i<5&&id!==5)basicFinish(obj.children[0],lights.env)
     if(i<5){obj.tag=label();obj.add(obj.tag)}
     else if(!state.models)obj.children[0].material.color.setHex(p?0xffbb8a:0x8eefff)
+    if(data)bindMotion(obj,data)
+    if(data?.refined)obj.dust=constellation(obj)
     cache.set(key,obj)
    }else{
     const hit=cache.get(key);cache.delete(key);cache.set(key,hit)
@@ -217,7 +283,7 @@ export function formation(scene){
    // Retire any previous departure before reusing its cached geometry.
    events=events.filter(e=>{
     if(e.type!=='exit'||e.o!==o)return true
-    e.breakup?.dispose();scene.remove(o);previous.delete(o)
+    e.fx?.dispose();e.breakup?.dispose();scene.remove(o);previous.delete(o)
     return false
    })
    if(i<5&&previous.has(o)&&def!==o.userData.def){
@@ -229,6 +295,7 @@ export function formation(scene){
     if(old)o.transfer={origin:old.position.clone(),age:0}
    }
    if(i>=5&&!previous.has(o))o.placed70=null
+   if(!previous.has(o)){o.motion?.reset(p*5+i);o.lane915=null;o.dust?.reset()}
    o.userData={p,i,id,def}
    if(i<5){
     o.status(p,def)
@@ -277,6 +344,7 @@ export function formation(scene){
  function ride(me,foe,t,s,dt,road={xAt:()=>0,yawAt:()=>0,turn:0}){
   watch=null
 
+  s.dustFocus=null
   const dynamics=[riderDynamics(me,s.motion,0,dt),riderDynamics(foe,s.motion,1,dt)]
   const teams=s.fields.map(row=>row.slice(0,5).map((id,i)=>({id,i})).filter(c=>c.id!=null&&!s.actors?.[c.id]?.fixed)
    .sort((a,b)=>deck[b.id][1]-deck[a.id][1]||a.i-b.i))
@@ -348,7 +416,7 @@ export function formation(scene){
     }
     continue
    }
-   const active=s.action===10*p+i
+   const active=!o.nova&&s.action===10*p+i
    const k=active?poseTime(s.strike,s.attackTime):0
    if(i<5){
     const density=spread?1:1.42
@@ -407,7 +475,8 @@ export function formation(scene){
     }
     o.followX=o.position.x-b.position.x;o.followZ=o.position.z-b.position.z
     const near=Math.min(Math.hypot(opponent.position.x-o.position.x,opponent.position.z-o.position.z),Math.hypot(o.followX,o.followZ))
-    o.position.y+=1.7*(1-T.MathUtils.smoothstep(near,1.3,2.3))
+    if(o.runner||o.formula){o.position.y=.012;o.rotation.x=o.rotation.z=0}
+    else o.position.y+=1.7*(1-T.MathUtils.smoothstep(near,1.3,2.3))
     if(roof>0&&!slot){
      o.position.x=T.MathUtils.lerp(o.position.x,T.MathUtils.clamp(o.position.x,-5.35,5.35),roof)
      o.position.y=Math.min(o.position.y,Math.max(.85,s.wiiHeight-.43-o.height*scale))
@@ -449,9 +518,64 @@ export function formation(scene){
      if(entering&&active)entering.cancelled=true
      o.entering=!!entering&&!active
      const speed=(p?s.motion?.otherV:s.motion?.v)??(p?s.race?.enemySpeed:s.race?.speed)??145
-     cruise(o,speed,dt,!active&&!entering,air)
+     if(o.motion){
+      o.input=flightInput(s,p,road,dynamics[p],o)
+      if(o.comet&&s.cometCues?.has(10*p+i)){
+       o.comet.cue(s.cometCues.get(10*p+i));s.cometCues.delete(10*p+i)
+      }
+      o.star?.step(dt,o.input);o.comet?.step(dt,o.input);o.runner?.step(dt,o.input)
+      if(o.rise){
+       const key=p*10+i,cmd=s.riseCues?.get(key)
+       o.rise.step(dt,o.input,cmd)
+       if(cmd?.end!=null&&performance.now()/1000-cmd.end>1.1)s.riseCues.delete(key)
+      }
+      if(o.scar){
+       const key=10*p+i,cmd=s.scarCues?.get(key)
+       o.scar.step(dt,o.input,cmd)
+       if(cmd?.end!=null&&performance.now()/1000-cmd.end>1)s.scarCues.delete(key)
+      }
+      if(o.speeder){
+       const key=10*p+i,cmd=s.speedCues?.get(key)
+       o.speeder.step(dt,o.input,cmd,s.buffs?.[p]?.[i])
+       if(cmd?.end!=null&&performance.now()/1000-cmd.end>1)s.speedCues.delete(key)
+      }
+      if(o.tuner936){
+       const key=10*p+i,cmd=s.tunerCues?.get(key)
+       o.tuner936.step(dt,o.input,cmd)
+       if(cmd?.end!=null&&performance.now()/1000-cmd.end>.9)s.tunerCues.delete(key)
+      }
+      o.dual?.step(dt,o.input)
+      if(o.resonator){
+       const key=p*10+i,cue=s.resCues?.get(key)
+       o.resonator.step(dt,o.input,cue?.code===o.actor.code?cue:null)
+       if(cue?.end!=null&&performance.now()/1000-cue.end>1.35)s.resCues.delete(key)
+      }
+      if(o.formula){
+       const slot=10*p+i,cue=s.formulaCues?.get(slot)
+       o.formula.step(dt,o.input,cue)
+       if(cue?.end!=null&&performance.now()/1000-cue.end>1.2)s.formulaCues.delete(slot)
+      }
+      if(o.junk){
+       o.junk.step(dt,o.input,entering?0:s.junkGains?.get(10*p+i))
+       if(!entering)s.junkGains?.delete(10*p+i)
+      }
+      if(o.quasar){
+       o.quasar.step(dt,o.input,s.qCues?.get(10*p+i),active?s.strike:null)
+       s.qCues?.delete(10*p+i)
+      }
+      if(o.redFlight){o.redFlight.step(dt,o.input,s.redSkills?.get(10*p+i));s.redSkills?.delete(10*p+i)}
+     }else cruise(o,speed,dt,!active&&!entering,air)
 
 
+     const power=s.dustStart?.get(p*10+i)
+     if(o.dust&&power!=null&&!entering){
+      const u=T.MathUtils.smoothstep(performance.now()-power.charge,0,s.tempo==='fast'?480:760)
+      s.dustFocus=o
+      if(power.start!=null){
+       o.tag.visible=false
+       o.dust.release((performance.now()-power.start)/(power.len*1000),t)
+      }else{o.star.gesture(u,0);o.dust.draw(-.12,u,t)}
+     }
      if(!entering&&(!active||s.strike?.echo!=null))o.pose(t+i*.63,null)
      if(!air&&!active&&!entering&&!(slot&&course?.surface))o.clearRoad()
      if(o.slot70?.rise>.3&&s.wiiHeight<11.85){
@@ -531,6 +655,7 @@ export function formation(scene){
    }
    const dim=cue?.kind==='unlock'?.86*(1-S(0,.49,u)):cue?.kind==='lock'?.86*S(0,.4,u):
     s.disabled?.has(key)?.86:cue?.kind==='no'?.86*S(0,.19,u)*(1-S(.4,.73,u)):0
+   if(o.nova)o.nova.dim=dim
    for(const mesh of o.children[0].children){
     const m=mesh.material
     if(m?.uniforms?.silence)m.uniforms.silence.value=dim
@@ -538,6 +663,11 @@ export function formation(scene){
    }
   }
   clash(cards,s,me,foe,t)
+  const findCard=k=>cards.children.find(x=>10*x.userData.p+x.userData.i===k)
+  for(const o of cards.children)if(o.nova){
+   o.children[0].visible=o.children[1].visible=false
+   o.nova.update(s,dt,o.input,findCard(s.action),s.action>=0?findCard(s.target):null,o.userData.p?me:foe,false)
+  }
   echoes(cards,s,t,me,foe)
   for(const e of events){
    const {p,i,id,o,type,len}=e,b=p?foe:me
@@ -547,6 +677,49 @@ export function formation(scene){
    if(e.onBreak&&e.age>=len*.4){e.onBreak();e.onBreak=null}
    if(e.cancelled){
     e.age=len
+   }else if(e.shadow930){
+    const u=T.MathUtils.clamp(a/len,0,1),f=1-T.MathUtils.smoothstep(u,.01,.94)
+    const dir=o.actor.code===53855410?1:-1
+    o.visible=a>=0;o.tag.visible=u>.72
+    o.position.x+=dir*.38*f;o.position.z+=1.4*f
+    o.rotation.y+=dir*.53*f
+    o.pose(t+i*.63,null);o.fade(1-f,f*.84)
+    if(!e.sounded&&a>=.07){e.sounded=true;s.onRing?.(p,i)}
+   }else if(e.relay921){
+    const u=T.MathUtils.clamp(a/len,0,1),f=1-T.MathUtils.smoothstep(u,.08,.93)
+    o.visible=true;o.tag.visible=u>.7
+    o.guard=o.userData.def?T.MathUtils.smoothstep(u,.59,1):0
+    o.pose(t,u,'Back')
+    o.position.y+=f*6;o.position.z+=f*6;o.rotation.z-=f*.91
+    o.fade(T.MathUtils.smoothstep(u,.08,.36),f*.56)
+    e.fx.run(o,u)
+    if(!e.sounded&&u>.34){e.sounded=true;s.onRing?.(p,i)}
+   }else if(e.back919){
+    const u=T.MathUtils.clamp(a/len,0,1),r=T.MathUtils.smoothstep(u,.08,.84)
+    o.visible=true;o.tag.visible=u>.76
+    o.guard=o.userData.def?T.MathUtils.smoothstep(u,.52,1):0
+    o.pose(t+i*.63,o.actor.nova919?u:null,'Return')
+    o.position.y+=3.5*(1-r);o.rotation.y+=(1-r)*1.62
+    o.rotation.x+=.39*Math.sin(Math.PI*r)
+    o.fade(T.MathUtils.smoothstep(u,.17,.54),1-r)
+    e.fx.run(o,u,true)
+    if(!e.sounded&&u>.38){e.sounded=true;s.onRing?.(p,i)}
+   }else if(e.back913){
+    const u=T.MathUtils.clamp(a/len,0,1),f=1-T.MathUtils.smoothstep(u,.04,.86)
+    o.visible=true;o.tag.visible=u>.74
+    o.pose(t,u,'Back')
+    o.position.y+=f*4.8;o.position.z+=f*9.3;o.rotation.z+=f*.83
+    o.fade(T.MathUtils.smoothstep(u,0,.28),f*.53)
+   }else if(e.back910){
+    const u=T.MathUtils.clamp(a/len,0,1),r=(lo,hi)=>T.MathUtils.smoothstep(u,lo,hi)
+    o.visible=true;o.tag.visible=u>.77;s.dustFocus=o
+    if(o.userData.def)o.guard=r(.69,1)
+    o.star.gesture(1-r(.37,.64),r(.4,.69)*(1-r(.69,1)))
+    o.pose(t+i*.63,null);o.fade(1)
+    o.dust.draw(1.51-1.65*r(0,.78),r(.26,.58)*(1-r(.63,.97)),t)
+    if(!e.sounded&&u>.46){s.onRing?.(p,i);e.sounded=true}
+   }else if(o?.nova&&type==='in'){
+    if(!e.sounded&&a>=.64){e.sounded=true;s.onRing?.(p,i)}
    }else if(type==='descend'){
     o.position.y+=120*(1-ease(Math.max(0,a)/2))
    }else if(type==='shift'){
@@ -566,6 +739,33 @@ export function formation(scene){
      o.position.x=b.position.x+o.followX
      o.position.z=b.position.z+o.followZ
     }
+    if(e.reason==='evade919'){
+     const f=T.MathUtils.smoothstep(k,.04,.93)
+     o.rotation.copy(e.rotation);o.rotation.y-=f*1.62;o.rotation.x-=Math.sin(Math.PI*f)*.41
+     o.position.y=e.height+f*3.5
+     o.redFlight?.step(dt,flightInput(s,p,road,dynamics[p],o))
+     o.pose(t+i*.63,o.actor.nova919?k:null,'Away');o.fade(1-T.MathUtils.smoothstep(k,.29,.77),f)
+     o.children[2].material.opacity=0
+     e.fx.run(o,k,false)
+    }else if(o.comet&&e.reason==='evade913'){
+     const f=T.MathUtils.smoothstep(k,.1,.99)
+     o.comet.step(dt,flightInput(s,p,road,dynamics[p],o))
+     o.pose(t,k,'Away');o.position.y+=8*dt*f
+     o.position.z-=10*f;o.rotation.z+=dt*f*4
+     o.fade(1-T.MathUtils.smoothstep(k,.37,.93),f)
+    }else if(e.reason==='dust'){
+     o.star.step(dt,flightInput(s,p,road,dynamics[p],o))
+     o.dust.release(k,t)
+     o.pose(t+i*.63,null);o.fade(1)
+     o.children[2].material.opacity=0
+     if(k<.93)s.dustFocus=o
+    }else if(o.nova){
+     if(!['banish','destroy'].includes(e.reason)){
+      o.scale.multiplyScalar(Math.exp(-dt*5))
+      if(e.reason==='return')o.position.lerp(b.position,ease(k))
+     }
+     o.nova.update(s,dt,flightInput(s,p,road,dynamics[p],o),null,null,null,true)
+    }else{
     const dissolve=e.reason==='destroy'&&o.actor&&!o.fixed
     if(dissolve){
      // One hit clock through dissolution, including when the engine removes
@@ -587,7 +787,25 @@ export function formation(scene){
     }
     if(dissolve)o.fade(1)
     else o.fade(1-ease((k-.44)/.56),k*.88)
+    if(absorb&&o.rise){
+     o.rise.step(dt,flightInput(s,p,road,dynamics[p],o))
+     o.pose(t,k,'Material')
+    }
+    if(absorb&&o.scar){o.scar.step(dt,flightInput(s,p,road,dynamics[p],o));o.pose(t,k,'Material')}
+    if(absorb&&o.speeder){o.speeder.step(dt,flightInput(s,p,road,dynamics[p],o));o.pose(t,k,'Material')}
+    if(absorb&&o.tuner936){o.tuner936.step(dt,flightInput(s,p,road,dynamics[p],o));o.pose(t,k,'Material')}
+    if(absorb&&o.dual){o.dual.step(dt,flightInput(s,p,road,dynamics[p],o));o.pose(t,k,"Material")}
+    if(absorb&&o.resonator){
+     o.resonator.step(dt,flightInput(s,p,road,dynamics[p],o))
+     o.pose(t,k,'Material')
+    }
+    if(absorb&&o.formula){
+     o.formula.step(dt,flightInput(s,p,road,dynamics[p],o))
+     o.pose(t,k,'Material')
+     o.position.z-=1.8*ease(k)
+    }
     if(absorb){o.position.y+=dt*1.5;o.scale.multiplyScalar(Math.exp(-dt*4))}
+    }
     e.breakup?.run(o.position,k,p?1.24:1,t)
    }else{
     const gateAge=o.actor&&a>=e.start?e.start/e.rate+(a-e.start)/(e.after??e.rate):a/e.rate
@@ -597,18 +815,19 @@ export function formation(scene){
     e.fx?.run(o.position,u,origin,air)
     if(o&&i>=5){o.visible=air>=1;e.fx.finish(air,p)}
     if(o?.actor){
-     const elapsed=a-e.start,slotHeight=o.position.y
+     const elapsed=(a-e.start)*e.playback,slotHeight=o.position.y
      const meta=o.actor.entry,body=o.actor.clips.enter.length/30
-     const raw=meta&&!e.rise,heading=o.actor.code===24696097?Math.atan2(38.02,202.29):0
+     const raw=meta&&!e.rise,heading=!o.comet&&o.actor.code===24696097?Math.atan2(38.02,202.29):0
      const baseY=raw?Math.max(slotHeight,meta.floor*(o.scale.y/(meta.span||o.scale.y)),.09-o.actor.low*o.scale.y):slotHeight
      const lift=e.rise?0:gateLift(o,e.sync,clearance,baseY)
      const entryY=baseY+lift
-     if(raw&&s.followEntry)e.base={x:o.position.x,y:entryY,z:o.position.z,home:slotHeight,heading}
+     if(raw&&(s.followEntry||o.comet&&e.sync))e.base={x:o.position.x,y:entryY,z:o.position.z,home:slotHeight,heading}
      const anchor=raw?new T.Vector3(...meta.aim).multiplyScalar(o.scale.x/(meta.span||o.scale.x)).applyAxisAngle(new T.Vector3(0,1,0),heading).add(new T.Vector3(o.position.x,entryY,o.position.z)):null
      o.visible=elapsed>=0
      o.tag.visible=elapsed>.54
      if(elapsed>=0){
-      if(o.userData.def)o.guard=T.MathUtils.smoothstep(elapsed,body+e.tail,len-e.start)
+      if(o.dust&&e.sync)s.dustFocus=o
+      if(o.userData.def)o.guard=T.MathUtils.smoothstep(elapsed,body+e.tail,(len-e.start)*e.playback)
       const mix=o.pose(t+i*.63,elapsed,'Summon',1,e.tail)
       if(raw){
        const phase=Math.min(1,elapsed*30/(o.actor.clips.enter.length-1))
@@ -640,13 +859,16 @@ export function formation(scene){
      if(!e.sync&&!e.sounded&&gateAge>=.64){e.sounded=true;s.onRing?.(p,i)}
     }
    }
-   if(a>=len){
+   if(e.age>=len){
+    if(e.back910||e.reason==='dust'){o.dust.reset()}
     e.portal?.dispose();e.fx?.dispose();e.breakup?.dispose()
     if(type==='exit'&&i<5)scene.remove(o)
    }
   }
+  clearBikes915(cards,s,me,foe)
   lights.update(cards,s,t,me,foe,road)
   layer(s,cards,me,foe,dt)
+  s.novaView=cards.children.some(x=>x.nova&&x.visible)||events.some(e=>e.o?.nova&&e.type==='exit')
   followEntry(events,s,dt)
   const hadFinished=events.some(e=>e.age>=e.len)
   if(hadFinished){

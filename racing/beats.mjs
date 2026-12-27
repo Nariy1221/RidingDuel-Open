@@ -20,6 +20,8 @@ export const drawFrame=seat=>seat?61:54
 export function drawVisible(seat,frame,release=false){
  return !release&&frame>=drawFrame(seat)&&frame<=160
 }
+let profiles902=false
+export function enableNova(){profiles902=true}
 export const impactMs=dragon=>dragon?1480:810
 export const hitRecovery=1450
 export const strikeRecovery=900
@@ -49,6 +51,7 @@ export function beats(game,prior,cues=[],chainMs={}){
    case 'declare':return e.redirect?510:760
    case 'strike':case 'block':{
     const card=prior?.sides[e.p].field[e.i]??game.sides[e.p].field[e.i]
+    if(e.kind==='strike'&&card?.code===99585850&&profiles902)return 2490
     if(e.kind==='strike'&&e.j>=0){
      const other=prior?.sides[1-e.p]?.field[e.j]??game.sides[1-e.p]?.field[e.j]
      const clash=clashMs(card?.code,other?.code,other?.position&12)

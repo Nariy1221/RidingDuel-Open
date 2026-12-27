@@ -1,3 +1,6 @@
+import {tracers} from './pair930.js'
+import {aim921} from './quasar921.js'
+import {line919} from './nova919.js'
 import {profile,ranged,accent} from './profiles.js'
 import {pursuit,poseWeight} from './pursuit.js'
 import {makeFX} from './weapon.js'
@@ -94,16 +97,37 @@ export function combat(scene){
    r.y=rot.y+Math.atan2(Math.sin(aim-rot.y),Math.cos(aim-rot.y))*blend
    r.x=blend*Math.atan2(home.y-goal.y,Math.hypot(goal.x-home.x,goal.z-home.z))
   }
+  if(o.actor?.red918&&s.target<0){
+   // Leave room for the native neck extension. Aim at the rider without moving it.
+   const f=S(-.94,-.24,age)*(1-S(.19,.73,age))
+   const local=goal.clone().sub(o.position).applyQuaternion(o.quaternion.clone().invert())
+   const reserve=Math.max(0,o.scale.x*.53-local.z)
+   o.position.addScaledVector(V(0,0,-1).applyQuaternion(o.quaternion),reserve*f)
+   const correction=Math.atan2(local.y-o.scale.x*.124+.35*(local.z+reserve-o.scale.x*.354),local.z+reserve)
+   o.rotateX(-f*T.MathUtils.clamp(correction,-.28,.28))
+  }
   if(close)o.position.lerp(stage,S(-.21,0,age)*(1-S(.02,.25,age)))
   o.position.y=Math.max(.035,o.position.y)
   if(o.actor){
    const strikeAt=profile(o.actor.code)?.contact??contacts[style]??.51
    const phase=style===162?Math.min(1,t/impact*.848):t<impact?strikeAt*t/impact:strikeAt+(1-strikeAt)*S(0,.75,age)
+   if(o.quasar)aim921(o,goal,phase)
+   if(o.actor.nova919)line919(o,goal,phase)
    if(o.flight){
     o.pose(turn.time,null)
     o.flight(age<0?.315*t/impact:.315+.685*Math.min(1,age/2.74),o.worldToLocal(goal.clone()))
    }else o.pose(turn.time,phase,'Attack',blend)
-   if(o.muzzle&&Math.abs(age)<.38)breath(light,o.muzzle(),goal,age,accent(o.actor.code,beams[style]),!d.exchange?.pair,d.exchange?.fromHit)
+   o.resonator?.contact(goal,age)
+   o.punch?.contact(goal,age)
+   if(o.dual){o.dual.align(goal,age);tracers(o,goal,age,light)}
+   o.formula?.contact(goal,age)
+   if(o.junk)o.junk.contact(goal,age)
+   if(o.runner){
+    const tip=goal.clone().sub(o.runner.fist().multiplyScalar(o.scale.x).applyQuaternion(o.quaternion))
+    tip.y=Math.max(.025,tip.y)
+    o.position.lerp(tip,S(-.22,0,age)*(1-S(.045,.29,age)))
+   }
+   if(!o.dual&&o.muzzle&&Math.abs(age)<.38)breath(light,o.muzzle(),goal,age,accent(o.actor.code,beams[style]),!d.exchange?.pair,d.exchange?.fromHit)
    if(o.project)o.project(o.worldToLocal(goal.clone()),Math.min(.18,(other?.currentSpan??1)*.13/o.currentSpan),phase)
    if(age>0&&(d.exchange?.fromHit))recoil(o,age,turn.time)
   }
@@ -126,11 +150,19 @@ function bodyBox(b){
  return box
 }
  function direct(o,goal,own,bike,d,age){
-  const side=own.position.x<=bike.position.x?1:-1
+  const side=o.runner||o.junk||o.formula||o.punch||o.resonator?(d.punchSide??=(own.position.x<=bike.position.x?1:-1)):own.position.x<=bike.position.x?1:-1
   const box=bodyBox(bike)
   goal.x=side>0?box.min.x-.035:box.max.x+.035
   goal.y=bike.position.y+1.12
-  const base=o.rotation.y,yaw=Math.atan2(2*side,-.68)
+  if(o.junk||o.formula||o.punch||o.resonator){
+   goal.z=bike.position.z
+   if(Math.abs(age)<.55){
+    const ray=new T.Raycaster(V(goal.x-side*2,goal.y,goal.z),V(side,0,0))
+    const edge=ray.intersectObject(bike,true).find(h=>h.object.isMesh&&h.object.visible)
+    if(edge)goal.x=T.MathUtils.lerp(goal.x,edge.point.x,S(-.55,-.15,age)*(1-S(.13,.55,age)))
+   }
+  }
+  const base=o.rotation.y,yaw=o.runner||o.junk||o.formula||o.punch||o.resonator?side*Math.PI/2:Math.atan2(2*side,-.68)
   const turn=S(-1.56,-.38,age)*(1-S(.12,1.42,age))
   o.rotation.y=base+Math.atan2(Math.sin(yaw-base),Math.cos(yaw-base))*turn
   const reach=vector().fromArray(o.actor.reach??[0,.5,.3]).multiplyScalar(o.scale.x).applyQuaternion(o.quaternion)
@@ -149,16 +181,41 @@ function bodyBox(b){
   }
   else o.pose(d.time,null)
   o.updateMatrixWorld(true)
+  if(o.runner){
+   const end=goal.clone().sub(o.runner.fist().multiplyScalar(o.scale.x).applyQuaternion(o.quaternion))
+   o.position.lerp(end,S(-.22,0,age)*(1-S(.04,.27,age)))
+   o.updateMatrixWorld(true)
+  }
+  if(o.formula||o.punch||o.resonator){(o.formula??o.punch??o.resonator).contact(goal,age);o.updateMatrixWorld(true)}
+  if(o.junk){
+   o.junk.contact(goal,age)
+   o.updateMatrixWorld(true)
+  }
   box.setFromObject(o.children[0],true)
   const dx=side>0?goal.x-box.max.x:goal.x-box.min.x
-  const push=side*dx<0?dx:dx*S(-.18,0,age)*(1-S(.02,.23,age))
+  const push=o.junk||o.formula||o.punch||o.resonator?0:side*dx<0?dx:dx*S(-.18,0,age)*(1-S(.02,.23,age))
   o.position.x+=push;box.translate(V(push,0,0))
   const rider=bodyBox(own)
   const zGap=Math.max(rider.min.z-box.max.z,box.min.z-rider.max.z)
   const xGap=Math.max(rider.min.x-box.max.x,box.min.x-rider.max.x)
   const clear=S(-1.99,-1.42,age)*(1-S(1.26,2.02,age))*S(.05,.76,Math.abs(age))
   const cross=(1-S(0,1.15+3.65*clear,zGap))*(1-S(0,.95+1.2*clear,xGap))
-  o.position.y+=Math.max(.045-box.min.y,cross*Math.max(0,rider.max.y+.14-box.min.y))
+  // A spread wing can span the rider in plan while flying well above it.
+  let bottom=box.min.y
+  if(o.scar&&cross){
+   const v=V(),pad=.24+clear
+   let near=Infinity
+   for(const mesh of o.children[0].children){
+    const attr=mesh.geometry.attributes.position
+    for(let j=0;j<attr.count;j++){
+     v.fromBufferAttribute(attr,j).applyMatrix4(mesh.matrixWorld)
+     const distance=Math.max(rider.min.x-v.x,v.x-rider.max.x,rider.min.z-v.z,v.z-rider.max.z)
+     near=Math.min(near,v.y+Math.max(0,distance-pad)*1.5)
+    }
+   }
+   bottom=near
+  }
+  o.position.y+=Math.max(.045-box.min.y,cross*Math.max(0,rider.max.y+.14-bottom))
   d.contact=goal.clone();d.returnTime=2.02
  }
  function followAttacker(o,s,me,foe){
@@ -172,6 +229,11 @@ function bodyBox(b){
   if(!d||s.action<0)return
   const find=slot=>cards.children.find(o=>o.userData.p*10+o.userData.i===slot)
   const from=find(s.action),to=find(s.target)
+  if(from?.nova){
+   d.actorStrike=true
+   if(to?.actor&&d.hit&&d.exchange?.toHit)recoil(to,s.attackTime-d.impact,t+to.userData.i*.63)
+   return
+  }
   if(!d.hit&&from){
    const air=[from,to].filter(o=>o?.actor?.lift>.5||o?.flight)
    d.aerial=air.length>0;d.high=air.some(o=>o.escortRole===1)
@@ -190,7 +252,7 @@ function bodyBox(b){
   if(!from||from.fixed||to?.fixed)return
   const style=styles[from.actor?.code]
   if(style!=null)d.actorStrike=true
-  if(from.actor&&to?.actor&&d.exchange&&(d.exchange.pair||d.exchange.def)&&d.echo==null){
+  if(!from.comet&&from.actor&&to?.actor&&d.exchange&&(d.exchange.pair||d.exchange.def)&&d.echo==null){
    d.airDuel=!!from.flight
    chase.run(from,to,d,s.attackTime,t,s.seat,s.impactLight!==false)
    followAttacker(from,s,me,foe)
@@ -200,7 +262,7 @@ function bodyBox(b){
   a.copy(from.position);a.y+=from.height*from.scale.x*.48
   b.copy(to?.position??bike.position);b.y+=to?to.height*to.scale.x*.48:s.target<0?1:1.26
   hit.copy(b)
-  if(!d.hit||!d.contact)d.contact=hit.clone()
+  if(!d.hit||!d.contact||from.dual&&Math.abs(s.attackTime-d.impact)<.021)d.contact=hit.clone()
   if(d.cross70&&s.target<0)d.contact.copy(hit)
   const goal=d.hit?d.contact:hit
   if(style===162)d.beats=[.274,.438,.602,.848].map(u=>u*d.impact/.848)

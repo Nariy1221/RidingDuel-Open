@@ -11,7 +11,7 @@ import {currentPack as pack} from './pack.mjs'
 import {build} from 'esbuild'
 import {join as pathJoin,isAbsolute} from 'node:path'
 import {writeFile} from 'node:fs/promises'
-import {readFileSync,readdirSync} from 'node:fs'
+import {existsSync,readFileSync,readdirSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {randomInt,randomUUID} from 'node:crypto'
 import {stackTime,hitRecovery,strikeRecovery} from '../racing/beats.mjs'
@@ -51,12 +51,98 @@ for(const [key,p] of Object.entries(profiles)){
  actorIds.add(+key)
 }
 installProfiles(actorIds,profiles)
-const library=JSON.stringify({profiles,presets,catalog:displayCatalog,finishes:[...finishes.keys()].filter(code=>catalog[code]?.type&1),actors:[...actorIds],images:prints.sources,models:modelIndex(pack,catalog)})
+import {createHash} from 'node:crypto'
+function flightData(){
+ const file=process.env.RD_PACK&&pathJoin(process.env.RD_PACK,'stardust905.json')
+ if(!file||!existsSync(file)||!actors.has(44508094))return null
+ try{
+  const data=readFileSync(file)
+  if(JSON.parse(data).sha===createHash('sha256').update(readFileSync(actors.get(44508094))).digest('hex'))return data
+ }catch{}
+ return null
+}
+const weights905=flightData()
+const scar940=new Map()
+for(const [code,digest] of Object.entries({80666118: 'ce9a3f53d62ad323e6f256520782e63f3cf297bbc40f419237a7b6eb7ba3d0ba'})){
+ const file=process.env.RD_PACK&&pathJoin(process.env.RD_PACK,'scar940-'+code+'.json.gz')
+ if(file&&actorIds.has(+code)&&existsSync(file)&&createHash('sha256').update(readFileSync(file)).digest('hex')===digest)
+  scar940.set('/scar940-'+code+'.json',file)
+}
+const speed938=new Map()
+for(const [code,digest] of Object.entries({77075360: '6d5bad82922d14bedd47c85cc0b47fb5516375d2dc6297b3d505309d1c2cdfe7'})){
+ const file=process.env.RD_PACK&&pathJoin(process.env.RD_PACK,'speed938-'+code+'.json.gz')
+ if(file&&actorIds.has(+code)&&existsSync(file)&&createHash('sha256').update(readFileSync(file)).digest('hex')===digest)
+  speed938.set('/speed938-'+code+'.json',file)
+}
+const sync936=new Map()
+for(const [code,digest] of Object.entries({9742784: '936abeb203112f6517305b5bef1bb2f158e64c73358d6ee8a9cdb0c93e693c14', 37799519: '2831eb7155901529f6d051b968590c9deb42f849a128363b4c1c4865f9e1844e'})){
+ const file=process.env.RD_PACK&&pathJoin(process.env.RD_PACK,'sync936-'+code+'.json.gz')
+ if(file&&actorIds.has(+code)&&existsSync(file)&&createHash('sha256').update(readFileSync(file)).digest('hex')===digest)
+  sync936.set('/sync936-'+code+'.json',file)
+}
+const res934=new Map()
+for(const [code,digest] of Object.entries({13764881: '5d8e8f441906cf4fc926af5255e3b09b4e48338673804990feb5a3f1fb83126e', 89127526: 'd2d0a6a7f7afa6d4d356ee5b4f7e546ab5454abfdefe30776d45e4bb37a3680b'})){
+ const file=process.env.RD_PACK&&pathJoin(process.env.RD_PACK,'res934-'+code+'.json.gz')
+ if(file&&actorIds.has(+code)&&existsSync(file)&&createHash('sha256').update(readFileSync(file)).digest('hex')===digest)
+  res934.set('/res934-'+code+'.json',file)
+}
+const res928=new Map()
+for(const [code,digest] of Object.entries({62991792: '5b34c71544a4956f520675bb51c2a14c84c539b7e3fc23fdd2f24296319bb1a1', 34761841: 'd5787753a7ffcb927164009eafe876eda1b7351dd2b3c12f1b0254de3cb7958f'})){
+ const file=process.env.RD_PACK&&pathJoin(process.env.RD_PACK,'res928-'+code+'.json.gz')
+ if(file&&actorIds.has(+code)&&existsSync(file)&&createHash('sha256').update(readFileSync(file)).digest('hex')===digest)
+  res928.set('/res928-'+code+'.json',file)
+}
+const pair930=new Map()
+for(const [code,digest] of Object.entries({63977008: 'cc741b92e787584e4505c14d594a1e0a2e38708ec1103660651834fe8abe00ad', 53855409: 'b8808de590dbc2533e18207a20684b5b4c79492f40c89911a781dc6e7fef5f46'})){
+ const file=process.env.RD_PACK&&pathJoin(process.env.RD_PACK,'pair930-'+code+'.json.gz')
+ if(file&&actorIds.has(+code)&&existsSync(file)&&createHash('sha256').update(readFileSync(file)).digest('hex')===digest)
+  pair930.set('/pair930-'+code+'.json',file)
+}
+const file932=process.env.RD_PACK&&pathJoin(process.env.RD_PACK,'rising932.json.gz')
+const rising932=!!(file932&&actorIds.has(66141736)&&existsSync(file932)&&createHash('sha256').update(readFileSync(file932)).digest('hex')==='aa136298a62c113ca44f44cf9af9342b39825d2d30436e7053c70382efa9f132')
+const file925=process.env.RD_PACK&&pathJoin(process.env.RD_PACK,'formula925.json.gz')
+const formula925=!!(file925&&actorIds.has(50091196)&&existsSync(file925)&&createHash('sha256').update(readFileSync(file925)).digest('hex')==='9cc4939b893d3e47cc7fe7aa36231d1430e8e095ae3a06a944f7e41f60912728')
+const file923=process.env.RD_PACK&&pathJoin(process.env.RD_PACK,'junk923.json.gz')
+const junk923=!!(file923&&actorIds.has(60800381)&&existsSync(file923)&&createHash('sha256').update(readFileSync(file923)).digest('hex')==='616e76c2251bfaefe527aabd63071bcc16f2b7b19be72979a54b58c2ff4ce316')
+const file921=process.env.RD_PACK&&pathJoin(process.env.RD_PACK,'quasar921.json.gz')
+const quasar921=!!(file921&&actorIds.has(35952884)&&existsSync(file921)&&createHash('sha256').update(readFileSync(file921)).digest('hex')==='8da3821797420e6da015dc504cfeac36f1e24020c1e3d59c6ff07b6818d2bc0d')
+const file919=process.env.RD_PACK&&pathJoin(process.env.RD_PACK,'nova919.json.gz')
+const nova919=!!(file919&&actorIds.has(97489701)&&existsSync(file919)&&createHash('sha256').update(readFileSync(file919)).digest('hex')==='c79bf3a9c27b0baf11eb67f678d418161e394a36fdec03a152358b38ade665af')
+const file918=process.env.RD_PACK&&pathJoin(process.env.RD_PACK,'red918.json.gz')
+const red918=!!(file918&&actorIds.has(70902743)&&existsSync(file918)&&createHash('sha256').update(readFileSync(file918)).digest('hex')==='34d35c79d146f9cf7b7a7c029c048dcaf18969ec70369eb7a887d2edfc875f09')
+const file915=process.env.RD_PACK&&pathJoin(process.env.RD_PACK,'converter915.json.gz')
+const converter915=!!(file915&&actorIds.has(11069680)&&existsSync(file915)&&createHash('sha256').update(readFileSync(file915)).digest('hex')==='d7cc9bc330ce23a79601c6ba4469c66690dd023d4f15fe815ee9282ed1cda8ec')
+const file913=process.env.RD_PACK&&pathJoin(process.env.RD_PACK,'shooting913.json.gz')
+const shooting913=!!(file913&&actorIds.has(24696097)&&existsSync(file913)&&createHash('sha256').update(readFileSync(file913)).digest('hex')==='76a03666e870bedae70b3082a88240598ac1716874df1c916c85a569835e3207')
+const file909=process.env.RD_PACK&&pathJoin(process.env.RD_PACK,'stardust909.json.gz')
+const star909=!!(weights905&&existsSync(file909)&&createHash('sha256').update(readFileSync(file909)).digest('hex')==='7cf6ff53f7198eca0d8ffe3e00ddfcf4723474c62756073febb789337fc94124')
+const nova=process.env.RD_PACK&&pathJoin(process.env.RD_PACK,'895.glb')
+const nova902=!!(nova&&existsSync(nova)&&actorIds.has(99585850)&&createHash('sha256').update(readFileSync(nova)).digest('hex')==='af276bf1db6db239f1c700aac54da4cf2570f98203d86eaff2b1515739e0d13d')
+import {enableNova} from '../racing/beats.mjs'
+if(nova902)enableNova()
+const library=JSON.stringify({star909,star905:!!weights905,nova902,profiles,presets,catalog:displayCatalog,finishes:[...finishes.keys()].filter(code=>catalog[code]?.type&1),actors:[...actorIds],images:prints.sources,models:modelIndex(pack,catalog)})
 const preferred=Number(process.env.PORT||5210)
 import {musicHandler} from './music.mjs'
 const music=musicHandler()
 const http=createServer((req,res)=>{
  const url=req.url.split('?')[0]
+ if(scar940.has(url))return res.writeHead(200,{'Content-Type':'application/json','Content-Encoding':'gzip'}).end(readFileSync(scar940.get(url)))
+ if(speed938.has(url))return res.writeHead(200,{'Content-Type':'application/json','Content-Encoding':'gzip'}).end(readFileSync(speed938.get(url)))
+ if(sync936.has(url))return res.writeHead(200,{'Content-Type':'application/json','Content-Encoding':'gzip'}).end(readFileSync(sync936.get(url)))
+ if(res934.has(url))return res.writeHead(200,{'Content-Type':'application/json','Content-Encoding':'gzip'}).end(readFileSync(res934.get(url)))
+ if(res928.has(url))return res.writeHead(200,{'Content-Type':'application/json','Content-Encoding':'gzip'}).end(readFileSync(res928.get(url)))
+ if(rising932&&url==='/rising932.json')return res.writeHead(200,{'Content-Type':'application/json','Content-Encoding':'gzip'}).end(readFileSync(file932))
+ if(pair930.has(url))return res.writeHead(200,{'Content-Type':'application/json','Content-Encoding':'gzip'}).end(readFileSync(pair930.get(url)))
+ if(formula925&&url==='/formula925.json')return res.writeHead(200,{'Content-Type':'application/json','Content-Encoding':'gzip'}).end(readFileSync(file925))
+ if(junk923&&url==='/junk923.json')return res.writeHead(200,{'Content-Type':'application/json','Content-Encoding':'gzip'}).end(readFileSync(file923))
+ if(quasar921&&url==='/quasar921.json')return res.writeHead(200,{'Content-Type':'application/json','Content-Encoding':'gzip'}).end(readFileSync(file921))
+ if(nova919&&url==='/nova919.json')return res.writeHead(200,{'Content-Type':'application/json','Content-Encoding':'gzip'}).end(readFileSync(file919))
+ if(red918&&url==='/red918.json')return res.writeHead(200,{'Content-Type':'application/json','Content-Encoding':'gzip'}).end(readFileSync(file918))
+ if(converter915&&url==='/converter915.json')return res.writeHead(200,{'Content-Type':'application/json','Content-Encoding':'gzip'}).end(readFileSync(file915))
+ if(shooting913&&url==='/shooting913.json')return res.writeHead(200,{'Content-Type':'application/json','Content-Encoding':'gzip'}).end(readFileSync(file913))
+ if(star909&&url==='/stardust909.json')return res.writeHead(200,{'Content-Type':'application/json','Content-Encoding':'gzip'}).end(readFileSync(file909))
+ if(weights905&&url==='/stardust905.json')return res.writeHead(200,{'Content-Type':'application/json'}).end(weights905)
+ if(nova902&&url==='/nova902.glb'){res.setHeader('Content-Type','model/gltf-binary');return res.end(readFileSync(nova))}
  if(url.startsWith('/art/')){
   const name=url.slice(5),data=pack.art.get(name)
   if(data&&name.endsWith('.png'))return res.writeHead(200,{'Content-Type':'image/png'}).end(data)
