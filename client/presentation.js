@@ -14,47 +14,83 @@ export function createPresentation({seat,names,assets,view,sound,current,
  let materials=null,depth=0
  const denied=new Set(),genericAt=new Map()
 
- // Area choices arrive as separate states. Share only the live effect's
- // speech tail. It must never hold the board lock or the next action.
+ // The core decides simultaneity. Only render and audio callbacks are
+ // queued here, never responses, state commits or the interaction lock.
  let batch
+ const member=e=>e.visual?.summonGroup?.[0]??e.visual?.speedWave?.[0]
  function cancelWave(){
-  if(batch)sound.stopWave?.()
+  const b=batch
   batch=null
+  if(!b)return
+  sound.stopWave?.()
+  for(const ticket of b.pending)ticket.release?.(false)
+  b.pending.clear()
  }
- function speakWave(g,old,lines,wave,done){
-  const id=[wave.p,wave.i,wave.link].join('/')
+ function speakWave(s,g,lines,wave,done){
+  const id=wave.group??[wave.p,wave.i,wave.link].join('/')
   if(batch?.id!==id||batch.done){
    cancelWave()
-   batch={id,p:wave.p,seen:new Set(),tail:Promise.resolve()}
+   batch={id,seen:new Set(),pending:new Set(),tail:Promise.resolve()}
   }
   const b=batch
   b.done=done
   for(const e of g.events){
-   if(e.kind!=='arrival'||!e.visual?.speedWave?.length||e.p!==wave.p||e.i>=5)continue
-   const c=g.sides[e.p].field[e.i]
-   if(!(c?.position&5)||old?.sides[e.p].field[e.i]||b.seen.has(e.i))continue
-   b.seen.add(e.i)
+   if(e.kind!=='arrival'||!member(e)||e.i>=5)continue
+   const c=g.sides[e.p].field[e.i],slot=e.p*10+e.i
+   const entry=s.arrivals.get((e.p^seat)*10+e.i)
+   if(!(c?.position&5)||!entry||b.seen.has(slot))continue
+   b.seen.add(slot)
    let key=lines?.field?.[e.p]?.[e.i]
-   if(!key)continue
-   if(voiceGroups.summon.includes(key)){
-    if(b.generic)continue
+   if(voiceGroups.summon.includes(key)||voiceGroups.special.includes(key)){
+    if(b.generic)key=undefined
     b.generic=true
    }
-   if(typeof PACK_SOUNDS!=='undefined'&&PACK_SOUNDS.includes(key+'Wave'))key+='Wave'
-   sound.prepare?.(key)
-   // Auto-placement can advance seq during model loading or audio decode.
-   // Only a different action or a reset invalidates an accepted arrival.
+   if(key&&typeof PACK_SOUNDS!=='undefined'&&PACK_SOUNDS.includes(key+'Wave'))key+='Wave'
+   if(key)sound.prepare?.(key)
    const live=()=>batch===b
-   b.tail=b.tail.then(()=>live()&&voice(key,'wave',undefined,live))
+   // Replays recorded before group metadata retain the original voice queue.
+   if(wave.group==null){
+    if(key)b.tail=b.tail.then(()=>live()&&voice(key,'wave',undefined,live))
+    continue
+   }
+   const ticket=entry.ticket={}
+   b.pending.add(ticket)
+   const gap=s.tempo==='fast'?480:s.tempo==='full'?940:730
+   b.tail=b.tail.then(async()=>{
+    if(!live())return
+    let started,expired=false
+    const open=()=>{
+     if(!live()||started!=null)return
+     started=now()
+     b.pending.delete(ticket)
+     ticket.release?.(true)
+     sound.cue?.(member(e).last?'summon':'followup',0,live)
+    }
+    // A muted client or failed decode still enters on a consistent beat.
+    // Ignore stale decodes rather than playing a name over the next card.
+    if(key){
+     let timer
+     const timeout=new Promise(resolve=>{timer=later(()=>{expired=true;resolve()},4000)})
+     try{
+      await Promise.race([timeout,voice(key,'wave',ms=>{
+       if(ms>0){clearTimeout(timer);open()}
+      },()=>live()&&!expired)])
+     }catch{}finally{clearTimeout(timer)}
+    }
+    if(!live())return
+    open()
+    const left=gap-(now()-started)
+    if(left>0&&!member(e).last)await new Promise(resolve=>later(resolve,left))
+   })
   }
  }
  async function present(s,old,g,version){
-  if(batch&&!g.events.some(e=>e.visual?.speedWave?.length)){
+  if(batch&&!g.events.some(member)){
    // The optional trigger of a just-arrived tuner belongs to the entrance.
    // Keep the controls live and defer only that explanation, never a new action.
    const trigger=batch.done&&!batch.trigger&&old?.prompt?.kind==='SELECT_EFFECTYN'&&
-    g.events.find(e=>e.kind==='chain'&&e.monster&&e.link===1&&e.p===batch.p&&
-     batch.seen.has(e.i)&&old.sides[e.p].field[e.i]?.code===e.code)
+    g.events.find(e=>e.kind==='chain'&&e.monster&&e.link===1&&
+     batch.seen.has(e.p*10+e.i)&&old.sides[e.p].field[e.i]?.code===e.code)
    if(trigger)batch.trigger=trigger
    else cancelWave()
   }
@@ -109,8 +145,8 @@ export function createPresentation({seat,names,assets,view,sound,current,
   const mode=s.tempo,pace=tempo(mode)
   const fast=source.events.some(e=>e.kind==='solving'&&e.depth>=6)
   let duration=0
-  const wave=g.events.find(e=>e.visual?.speedWave?.length)?.visual.speedWave[0]
-  const waveDone=wave&&g.events.some(e=>e.kind==='resolve'&&e.link===wave.link&&e.code===77075360)
+  const wave=g.events.map(member).find(Boolean)
+  const waveDone=wave?.group!=null?g.events.some(e=>member(e)?.last):wave&&g.events.some(e=>e.kind==='resolve'&&e.link===wave.link&&e.code===77075360)
   const battleStats=new Map()
   const combatant=(p,i)=>{
    const c=old?.sides?.[p]?.field?.[i],attack=battleStats.get(p*10+i)
@@ -497,7 +533,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
     if(c&&(!was||s.departures.has(10*p+i)&&(arrival||was.code!==c.code))){
      const sync=i<5&&!arrival?.visual?.quasarSpawn&&!arrival?.revived&&!!arrival?.extra&&assets.synchro?.(c.code)!==false
      const plan=entrance(mode,sync,s.actors?.[codes.indexOf(c.code)]?.red)
-     const squad=arrival?.visual?.speedWave?.length
+     const squad=arrival&&member(arrival)
      const shadow=arrival?.special&&s.actors?.[codes.indexOf(c.code)]?.token930
      let cue=shadow||squad?undefined:lines?.field?.[p^seat]?.[i]
      // One call per simultaneous group. Never queue a row of stale card names.
@@ -532,7 +568,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
      s.cast={p,i,age:0,id:i>=5?8:codes.indexOf(c.code),sync}
      if(i<5&&(c.position&5))s.arrivals.set(10*p+i,{sync,plan,quasarSpawn:arrival?.visual?.quasarSpawn,novaBack919:arrival?.visual?.novaBack919,meteorBack:arrival?.visual?.meteorBack,starBack:arrival?.visual?.starBack,returned:arrival?.visual?.returned,counts:sync?s.syncCounts:null})
      // The next slot is an immediate decision, even when other squad members are entering.
-     duration=Math.max(duration,squad?(waveDone?Math.min(950,plan.duration):0):shadow?460:i>=5?1150:fast&&!sync?summonTime:plan.duration)
+     duration=Math.max(duration,squad?(waveDone?Math.min(shadow?460:950,plan.duration):0):shadow?460:i>=5?1150:fast&&!sync?summonTime:plan.duration)
      say(names[p^seat]+(i>=5?' 盖放卡片':sync?' 同调召唤 '+name(c.code):arrival?.revived&&c.position&5?' 复活 '+name(c.code):c.position&5?(arrival?.special?' 特殊召唤 ':c.position===4?' 守备召唤 ':' 召唤 ')+name(c.code):' 未公开怪兽'))
     }else if(was&&(!c||c.position!==was.position)){
      const reveal=i<5&&c&&(c.position&5)
@@ -542,7 +578,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
     }
    })
   }
-  if(wave&&old)speakWave(g,old,lines,wave,waveDone)
+  if(wave&&old)speakWave(s,g,lines,wave,waveDone)
   if(sets.length)fx(sets.length>1?'pair':'set',980)
   cueChanges(s,old,g,seat)
   view.commit(final?source:g)

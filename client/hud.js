@@ -192,7 +192,10 @@ export function callout(ctx,key,optional=false,onStart,volume=1,valid,start){
  const priority=optional===true?0:optional==='reaction'?1:optional==='routine'?2:effect?3:4
  if(priority===0&&ctx.currentTime-lastEnd<8)return
  const previous=interruptible
- if(previous&&(priority>previous.priority||previous.effect&&priority>=2)){
+ // An entrance follows the effect that brought the group out. Let
+ // its explanation finish, even if automatic placement took one frame.
+ const afterEffect=wave&&previous?.effect&&!previous.wave&&previous.source
+ if(!afterEffect&&previous&&(priority>previous.priority||previous.effect&&priority>=2)){
   // Within the final syllable, yielding naturally sounds better than a cut.
   if(!previous.effect||!previous.source||previous.end-ctx.currentTime>.45)previous.cancel()
   interruptible=null

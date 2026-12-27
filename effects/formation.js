@@ -148,12 +148,12 @@ export function formation(scene){
    events=[]
   }
   const cast=state.cast,previous=new Set(cards.children)
-  function add(o,p,i,id,type,delay,len,def=false){
+  function add(o,p,i,id,type,delay,len,def=false,arrival=type==='in'?state.arrivals?.get(p*10+i):null){
    if(type==='in'&&o?.fixed){
     events.push({o,p,i,id,type:'descend',age:-delay,len:2})
     return
    }
-   const arrival=type==='in'?state.arrivals?.get(p*10+i):null
+
    const sync=arrival?.sync??(!!cast?.sync&&cast.p===p&&cast.i===i)
    const rise=type==='in'&&sync&&o?.actor?.red
    if(type==='in'&&o?.actor?.token930){
@@ -189,11 +189,11 @@ export function formation(scene){
    if(portal&&o.actor){
     len=start+(o.actor.clips.enter.length/30+tail)/playback+(def?(state.tempo==='full'?.67:state.tempo==='fast'?.34:.53):0)
     state.entryEnds??=new Map()
-    state.entryEnds.set(p*10+i,performance.now()+(delay+len)*1000)
+    if(!arrival?.ticket)state.entryEnds.set(p*10+i,performance.now()+(delay+len)*1000)
    }
    if(o?.nova&&type==='in'){
     len=arrival?.returned?2.48:4.27
-    ;(state.entryEnds??=new Map()).set(p*10+i,performance.now()+(delay+len)*1000)
+    if(!arrival?.ticket)(state.entryEnds??=new Map()).set(p*10+i,performance.now()+(delay+len)*1000)
     o.nova.start(arrival?.returned?'back':'summon',performance.now()/1000+delay)
    }
    const fx=o?.nova||type==='exit'||sync&&i<5?null:projection(scene,draw,id,i>=5&&id===8,false,def,type==='exit',i<5)
@@ -203,6 +203,7 @@ export function formation(scene){
   for(const o of previous){
    const {p,i,id}=o.userData
    if(state.fields[p][i]!==id||state.departures.has(10*p+i)){
+    o.pendingEntry=null
     // A material, tribute or chain may remove the card while its pose is still playing.
     events=events.filter(e=>{
      if(e.o!==o||e.type==='exit')return true
@@ -306,7 +307,24 @@ export function formation(scene){
    cards.add(o)
    if(source==null&&!previous.has(o)&&cast&&!cast.spell&&!(i>=5&&state.revealed?.[p]?.[i]!=null)){
     const primary=state.arrivals?.has(p*10+i)||i===cast.i&&p===cast.p
-    add(o,p,i,id,'in',primary||i>=5?0:.27,i<5?(cast.sync?3.26:primary?2.02:1.75):1.1,def)
+    const arrival=state.arrivals?.get(p*10+i),ticket=arrival?.ticket
+    const enter=()=>add(o,p,i,id,'in',primary||i>=5?0:.27,i<5?(cast.sync?3.26:primary?2.02:1.75):1.1,def,arrival)
+    o.pendingEntry=ticket
+    if(!ticket)enter()
+    else{
+     o.visible=false
+     ticket.release=animate=>{
+      if(o.pendingEntry!==ticket)return
+      o.pendingEntry=null
+      o.visible=true
+      if(!animate||o.parent!==cards)return
+      enter()
+      const e=events.at(-1)
+      e.sounded=true
+      // Keep the opening flash but bring emergence close to the spoken name.
+      if(e.portal&&!e.sync)e.started-=Math.max(0,e.start-.105)*1000
+     }
+    }
    }
   }))
   packed=tiers(cards,state)
@@ -868,6 +886,7 @@ export function formation(scene){
   clearBikes915(cards,s,me,foe)
   lights.update(cards,s,t,me,foe,road)
   layer(s,cards,me,foe,dt)
+  for(const o of cards.children)if(o.pendingEntry)o.visible=false
   s.novaView=cards.children.some(x=>x.nova&&x.visible)||events.some(e=>e.o?.nova&&e.type==='exit')
   followEntry(events,s,dt)
   const hadFinished=events.some(e=>e.age>=e.len)

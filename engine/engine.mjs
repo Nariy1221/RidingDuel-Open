@@ -329,9 +329,30 @@ export class Duel{
     const push=(kind,data={})=>this.events.push({kind,...data})
     switch(m.type){
      case M.SUMMONING:case M.SPSUMMONING:case M.FLIPSUMMONING:
+      // SPSUMMONING can span several place prompts. Only the completion
+      // message closes the group. Never expose the card or its source.
+      if(m.type===M.SPSUMMONING&&m.position&5){
+       const owner=m.controller^this.first
+       const at=this.events.findLastIndex(e=>e.kind==='arrival'&&e.p===owner&&e.i===m.sequence)
+       if(at>=0){
+        const group=this.entryGroup??={id:this.entrySerial=(this.entrySerial??0)+1,count:0}
+        group.last={p:owner,i:m.sequence,group:group.id,order:group.count++}
+        group.at=at
+        signal(this,at,'summonGroup',group.last)
+       }
+      }
       this.summonSlot=m.sequence
       this.summon={p:m.controller^this.first,code:m.position&5?m.code:0,done:false};break
      case M.SUMMONED:case M.SPSUMMONED:case M.FLIPSUMMONED:
+      if(m.type===M.SPSUMMONED&&this.entryGroup){
+       const {last,count,at}=this.entryGroup
+       const visual=this.visualMoves.get(at)
+       if(count===1&&visual?.summonGroup?.includes(last)){
+        delete visual.summonGroup
+        if(!Object.keys(visual).length)this.visualMoves.delete(at)
+       }else last.last=true
+       this.entryGroup=null
+      }
       if(this.summon)this.summon.done=true;break
      case M.SWAP:{
       const {card1:a,card2:b}=m
@@ -429,7 +450,7 @@ export class Duel{
      case M.CANCEL_TARGET:
       if(m.card&&m.target)this.revivals=this.revivals.filter(b=>b.p!==(m.card.controller^this.first)||b.i!==index(m.card)||b.owner!==(m.target.controller^this.first)||b.monster!==index(m.target))
       break
-     case M.CHAIN_END:this.closedChain=this.links;this.links=[];break
+     case M.CHAIN_END:this.entryGroup=null;this.closedChain=this.links;this.links=[];break
      case M.CHAIN_NEGATED:case M.CHAIN_DISABLED:
       if(this.links[m.chain_size-1])this.links[m.chain_size-1].negated=m.type===M.CHAIN_NEGATED?'发动无效':'效果无效'
       {
@@ -461,6 +482,7 @@ export class Duel{
       if(this.links.length>1||this.links[m.chain_size-1]?.targets.length>1)this.capture()
       break
      case M.CHAIN_SOLVED:
+      this.entryGroup=null;
       this.resolvingLink=0
       {
        const l=this.links[m.chain_size-1]
