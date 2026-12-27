@@ -25,11 +25,11 @@ This source tree is **0.13.0**. The download table lists published versions.
 
 ## Asset packs and tracks
 
-The base game includes one circuit, 逐光环道, and supports full duels. A matching expansion adds **eight tracks for a total of nine**. The optional enhanced pack adds seven circuits and six reverse layouts, bringing the total to **22 choices**. It requires a build that supports `maps/enhanced`. Asset packs are separate from the source download.
+The base game includes one circuit, 逐光环道, and supports full duels. A matching expansion adds **eight tracks for a total of nine**. The optional enhanced pack adds seven circuits and six reverse layouts, bringing the total to **22 choices**. Adding the anime WRGP course brings the total to **17 tracks and 23 layouts**, including six reverse layouts. It requires a build that supports `maps/enhanced`. Asset packs are separate from the source download.
 
 **Optional WRGP coast** — The original 9.6 km circuit supports enhanced bridge, waterfront and harbor scenery. Add the matching `art/coast/` directory under `Pack/art/` without replacing the parent files, then restart and refresh. If the add-on is missing or invalid, the original scenery remains available.
 
-**Optional WRGP course** — With compatible enhanced tracks and artwork installed, place the separate course folder at `Pack/maps/wrgp-anime/`, restart and refresh. Choose the 5.70 km waterfront course under WRGP. The original circuit remains available. Press F or use the top-right button to switch between the default high chase view and the closer view. Incomplete or mismatched files leave the existing tracks available.
+**Optional WRGP course** — With compatible enhanced tracks and artwork installed, place the separate course folder at `Pack/maps/wrgp-anime/`, restart and refresh. Choose the 5.70 km waterfront course under WRGP. The original circuit remains available. Press F or use the top-right button to cycle through four chase views. Incomplete or mismatched files leave the existing tracks available.
 
 | What you have | How to install it |
 | --- | --- |
@@ -52,7 +52,24 @@ Still seeing one track? Check that `Pack/maps/` contains matching copies of `rou
 
 ## Major updates
 
-### 0.13.0 · Riding, battle visuals, settings and local replays
+### 0.13.0 · What changed since 0.9.0?
+
+These highlights cover 0.9.1 through 0.13.0. The base game supports full duels. Individual monster models, extra tracks and some sound effects require [optional assets](#asset-packs-and-tracks).
+
+1. **Monster models and animation.** All 31 monster cards in 废二强化 and all 22 in 红莲魔强化 have matching models. Stardust Warrior rotates its hips to drive a punch, Quickdraw Synchron recoils after firing, and Trishula fires from all three heads. Monsters Special Summoned together enter one by one with voice cues, preserving Chain timing. A full list of supported monsters will follow in the online documentation.
+2. **Scale and formation.** Body size now depends less on wingspan and tail length. Grounded, hovering and large flying monsters travel at different heights. Attackers close the height gap while defenders stay on course. Attack markers follow both torsos.
+3. **Synchro Summons.** Rings scale to the summoned monster and sound cues follow the action. Other monsters keep their size. Under Settings → Battle presentation → Synchro Summon, choose the riding view (骑行原视角), a trackside close-up (赛道穿环特写) or the anime sequence (动画专场).
+4. **Riders, D-Wheels and lighting.** Refined riders and bikes respond to changes in light at tunnel entrances and exits. The original 9.6 km WRGP course features a more detailed bay, harbor and bridge. The redesigned settings panel offers four art styles (original, anime recreation, modern anime and semi-realistic), with separate controls for monster materials and track lighting.
+5. **New anime-inspired WRGP course.** Choose WRGP → 新童实野大奖赛·动画版 for a 5.70 km run from the waterfront stadium through blue and gold rings, elevated city roads and a sea bridge. The original circuit remains available.
+6. **Smoother riding and cameras.** Both bikes follow smoother lines through corners. Chase cameras handle slopes and tunnels better, and wing beats cause less camera shake in the monster overview.
+7. **A stronger sense of speed.** Air trails stretch under acceleration, shift during lane changes and fade under braking. Listen for passing bikes and echoes near pillars and gantries. Bikes keep moving during the final attack, and the losing rider enters the crash at their current speed.
+8. **Camera controls.** Press **F** or click the top-right camera button to cycle through high chase, low rear-quarter, centered rear and rider close-up views. Select 怪兽全景 to see the formation and 返回追车 to return.
+9. **Replays, logs and debugging.** Open 设置 → 本地录像 to watch the race start and duel from either seat, jump to a turn or inspect a key play. Export a diagnostic report from Settings or run `StartDev.cmd` to reproduce a scene in the developer console.
+
+<details>
+<summary>Version details and fixes (0.9.1–0.13.0)</summary>
+
+#### 0.13.0 · Riding, battle visuals, settings and local replays
 
 - **Settings**　The panel uses two columns on wide screens and one on narrow screens. Short lists now use radio buttons. Dropdowns for quality, track and monster style support keyboard navigation.
 - Switch between four chase distances. The overview camera uses a stable pose to reduce movement from wing beats.
@@ -62,28 +79,30 @@ Still seeing one track? Check that `Pack/maps/` contains matching copies of `rou
 - Review key moments from either seat in local replays. Add a separate debugging console, diagnostics export and validation of monster scale and model selection.
 - [Profile checks](docs/profile-audit.md) flag missing persistent effects and other unreviewed changes when models are replaced.
 
-### 0.12.0 · Animations for 52 monsters and a wider camera view
+#### 0.12.0 · Animations for 52 monsters and a wider camera view
 
 - **Attacks**　52 monsters now have individual animations and effect cues. Trishula fires three beams at once. Drill Warrior uses its wrist drill in close combat and launches it for direct attacks.
 - **Formation and revival**　Grounded, hovering and large flying monsters take positions based on their size. Fixed an issue where Speed Warrior and its DEF could move out of view after Junk Synchron revived it.
 - **Monster overview**　With monsters on the field, select 怪兽全景 to frame the formation, including monsters overhead and on the flanks. Select 返回追车 to return to the chase camera.
 
-### 0.11.0 · Individual animations for 28 monsters
+#### 0.11.0 · Individual animations for 28 monsters
 
 - **Full-body movement**　28 monsters across the two enhanced decks now have individual animations. Stardust Warrior turns its hips and drives its shoulder into a punch. Quickdraw Synchron takes aim and recoils after firing. Bodies, wings and tails respond as riders accelerate, brake and turn.
 - **Attack contact**　Melee effects follow the striking fist, claw or wrist blade. Ranged effects start at the muzzle, palm or other firing point. Attackers adjust for height differences while defenders stay in formation.
 - **Transitions**　When a monster takes a hit, is destroyed or becomes Synchro Material during an attack, the next animation starts from its current pose. Cancelled attacks ease back into idle.
 
-### 0.10.0 · Monster movement and group summons
+#### 0.10.0 · Monster movement and group summons
 
 - **Formation** uses body size to place monsters so long wings and tails have less influence on scale. Monsters adjust their poses and spacing as riders accelerate, brake, turn and enter tunnels.
 - **Combat and effects** keep defenders in formation while attackers adjust to the height difference. Melee impacts follow contact, and beam origins follow animated joints. Tributes, banishment and returns follow duel resolution.
 - **Lighting** varies highlights across skin, armor and metal while preserving Defense Position colors and hit flashes. Riders and bikes adapt to changes in tunnel lighting.
 - **Simultaneous Special Summons** show monsters one by one. Each named call plays with its entrance when available. Generic lines play once per group. Zone selection, Chains and triggers retain their original timing.
 
-### 0.9.1 · Final attack and crash
+#### 0.9.1 · Final attack and crash
 
 - Both bikes and the road keep moving during the winning attack. The crash animation starts at the losing rider’s last speed, so the transition stays smooth from either viewpoint.
+
+</details>
 
 ### 0.9.0 · Monster formations, combat and Synchro selection
 
