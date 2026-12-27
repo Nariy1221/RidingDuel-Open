@@ -1,4 +1,4 @@
-import {installProfiles} from '../effects/profiles.js'
+import {installProfiles,validateProfile} from '../effects/profiles.js'
 import {actorFiles,readProfiles} from './actor-files.mjs'
 import {serialize} from '../editor/deck-format.mjs'
 import {cardFiles} from './pictures.mjs'
@@ -39,6 +39,17 @@ const actors=new Map([...actorFiles(process.env.RD_PACK),...actorFiles(process.e
 const finishes=new Map([...actorFiles(process.env.RD_PACK,true),...actorFiles(process.env.RD_MODEL_PACK,true)])
 const actorIds=new Set([...actors.keys()].filter(code=>catalog[code]?.type&1))
 const profiles={...readProfiles(process.env.RD_PACK,actorIds),...readProfiles(process.env.RD_MODEL_PACK,actorIds)}
+// Only physical pack entries may supply geometry. Never alias card or event IDs.
+for(const [key,p] of Object.entries(profiles)){
+ if(!p.baseModel)continue
+ if(actors.has(+key)||!(catalog[key]?.type&1)||!actors.has(p.baseModel)){
+  delete profiles[key];continue
+ }
+ const inherited={...profiles[p.baseModel],...p}
+ if(!validateProfile(inherited,+key)){delete profiles[key];continue}
+ profiles[key]=inherited
+ actorIds.add(+key)
+}
 installProfiles(actorIds,profiles)
 const library=JSON.stringify({profiles,presets,catalog:displayCatalog,finishes:[...finishes.keys()].filter(code=>catalog[code]?.type&1),actors:[...actorIds],images:prints.sources,models:modelIndex(pack,catalog)})
 const preferred=Number(process.env.PORT||5210)

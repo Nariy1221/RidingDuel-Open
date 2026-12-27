@@ -31,11 +31,11 @@ export function equipTrap(o){
  const rim=mesh(flare,quad,rgb(0xff5cec))
  rim.scale.setScalar(1.07);rim.position.z=.012
  const glow=light(flare,0xff75ed);flare.scale.setScalar(.72)
- o.turn=(age,x,y,z,tilt,scale)=>{
+ o.turn=(age,x,y,z,tilt,scale,rest=-1.14)=>{
   const u=ease((age-.04)/.55)
   // Keep the near short edge on the rack while the face rotates toward the rider.
-  const theta=-1.14-2.12*u,half=.715*scale
-  o.position.set(x,y+half*(Math.cos(-1.14)-Math.cos(theta)),z+half*(Math.sin(-1.14)-Math.sin(theta)))
+  const theta=rest+(-3.26-rest)*u,half=.715*scale
+  o.position.set(x,y+half*(Math.cos(rest)-Math.cos(theta)),z+half*(Math.sin(rest)-Math.sin(theta)))
   o.rotation.set(theta,0,tilt*(1-u))
   o.scale.setScalar(scale)
   flare.visible=age>0&&age<1.42

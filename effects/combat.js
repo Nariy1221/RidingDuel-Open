@@ -89,6 +89,12 @@ export function combat(scene){
   bendRoute(o,style,side,go,back,age,t,{launch:0,span:style===162?impact/.848:impact})
   o.position.lerp(pos,1-blend)
   r.x=rot.x+(r.x-rot.x)*blend;r.y=rot.y+(r.y-rot.y)*blend;r.z=rot.z+(r.z-rot.z)*blend
+  if(d.cross70&&distance&&s.target<0){
+   o.position.copy(home);o.position.y-=o.height*o.scale.x*.48
+   const aim=Math.atan2(goal.x-o.position.x,goal.z-o.position.z)
+   r.y=rot.y+Math.atan2(Math.sin(aim-rot.y),Math.cos(aim-rot.y))*blend
+   r.x=.29*blend
+  }
   if(close)o.position.lerp(stage,S(-.21,0,age)*(1-S(.02,.25,age)))
   o.position.y=Math.max(.035,o.position.y)
   if(o.actor){
@@ -187,7 +193,7 @@ function bodyBox(b){
    for(const o of [from,to]){
     const owner=o.userData.p?foe:me
     o.followX=o.position.x-owner.position.x;o.followZ=o.position.z-owner.position.z
-    if(s.wiiRoof>0)o.position.y=Math.min(o.position.y,Math.max(.3,s.wiiHeight-o.height*o.scale.x-.35))
+    if(!s.duelWindow70&&s.wiiRoof>0)o.position.y=Math.min(o.position.y,Math.max(.3,s.wiiHeight-o.height*o.scale.x-.35))
    }
    return
   }
@@ -199,6 +205,7 @@ function bodyBox(b){
   hit.copy(b)
   if(pair)hit.lerp(a,.5)
   if(!d.hit||!d.contact)d.contact=hit.clone()
+  if(d.cross70&&s.target<0)d.contact.copy(hit)
   const goal=d.hit?d.contact:hit
   if(style===162||pair&&styles[to.actor?.code]===162)d.beats=[.274,.438,.602,.848].map(u=>u*d.impact/.848)
   d.time=t+from.userData.i*.63
@@ -249,7 +256,7 @@ function bodyBox(b){
   for(const o of pair?[from,to]:[from]){
    const owner=o.userData.p?foe:me
    o.followX=o.position.x-owner.position.x;o.followZ=o.position.z-owner.position.z
-   if(s.wiiRoof>0)o.position.y=Math.min(o.position.y,Math.max(.3,s.wiiHeight-o.height*o.scale.x-.35))
+   if(!s.duelWindow70&&s.wiiRoof>0)o.position.y=Math.min(o.position.y,Math.max(.3,s.wiiHeight-o.height*o.scale.x-.35))
   }
  }
 }

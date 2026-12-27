@@ -145,7 +145,7 @@ function clash(){
   }
  }
 }
-function strike(){
+function strike(cross,radius70,anchor70){
  shell.visible=false
  for(const f of [impact,light])f.clear()
 
@@ -162,14 +162,22 @@ function strike(){
  }
  const beats=A.id===162?times.map(x=>launch+x*span):[hit]
  const dt=time-(beats.filter(h=>time>=h).at(-1)??hit)
+ if(cross&&!A.ranged){
+  const r=D.g.rotation,face=Math.atan2(A.sign,.35)
+  r.y+=Math.atan2(Math.sin(face-r.y),Math.cos(face-r.y))*w
+  r.x+=.22*w
+  D.g.tag.visible=false
+  A.g.tag.visible=false
+ }
  D.a.guardAmount=1
  D.a.phase=(time/D.a.period+D.i*.137)%1
- if(dt>=0&&dt<.53)D.a.pose('Impact',clamp((dt*2.2+.15)/1.32))
+ if(!anchor70&&dt>=0&&dt<.53)D.a.pose('Impact',clamp((dt*2.2+.15)/1.32))
  else D.a.pose('Guard',D.a.phase)
+ const body=anchor70?.()
  if(blocked&&dt>=0&&dt<.45){
   shell.visible=true
-  shell.position.copy(D.a.bounds().getCenter(V()))
-  const radius=Math.max(.52,D.c.size*.56)
+  shell.position.copy(body??D.a.bounds().getCenter(V()))
+  const radius=radius70??Math.max(.52,D.c.size*.56)
   shell.scale.setScalar(radius*(.95+.09*S(0,.09,dt)))
   shell.rotation.y=time*1.2
   shell.children[0].material.opacity=Math.max(0,.85-1.9*dt)
@@ -180,6 +188,12 @@ function strike(){
  const offset=V(side,0,.47).normalize()
  if(!A.ranged)aim.y=Math.max(aim.y,A.reach.y*A.c.size+.025)
  goal=aim.clone().addScaledVector(offset,Math.min(D.d.x,D.d.z)*.2)
+ if(cross&&!A.ranged&&blocked){
+  const radius=radius70??Math.max(.52,D.c.size*.56)
+  goal.copy(body??aim)
+  offset.set(side,-.36,.4).normalize()
+  goal.addScaledVector(offset,radius)
+ }
  const intercept=D.g.velocity?.clone().multiplyScalar(.16*(1-S(-.45,0,t)))??V()
  const stage=goal.clone().add(intercept)
  if(!A.ranged){
@@ -194,14 +208,27 @@ function strike(){
  g.position.lerp(stage,w)
  g.position.y+=Math.sin(Math.PI*go)*.78+Math.sin(Math.PI*back)*(fly?.95:1.28)
  g.position.z+=Math.sin(Math.PI*back)*.95
- if(A.refine)pursuitRoute(A,stage,first,time,true)
+ if(cross&&A.ranged){
+  g.position.copy(origin)
+  const heading=Math.atan2(goal.x-origin.x,goal.z-origin.z)
+  g.rotation.y=base+Math.atan2(Math.sin(heading-base),Math.cos(heading-base))*w
+  g.rotation.x=w*Math.atan2(origin.y+A.d.y*.48-goal.y,Math.hypot(goal.x-origin.x,goal.z-origin.z))
+ }else if(cross){
+  // Spring off the road, meet the near side of the shield, then land back in formation.
+  const leap=S(-.93,-.08,t),land=S(.13,1.06,t)
+  const progress=leap*(1-land)
+  const tip=A.reach.clone().multiplyScalar(A.c.size).applyQuaternion(g.quaternion)
+  g.position.copy(origin).lerp(goal.clone().sub(tip),progress)
+  g.position.x+=side*Math.sin(Math.PI*progress)*2.35
+  g.position.y+=Math.sin(Math.PI*progress)*1.4
+  g.rotation.z+=side*.31*Math.sin(Math.PI*progress)
+ }else if(A.refine)pursuitRoute(A,stage,first,time,true)
  const thrust=S(-.245,0,t)*(1-S(.068,.37,t))
  if(!A.ranged&&thrust){
   const reach=A.reach.clone().multiplyScalar(A.c.size).applyQuaternion(g.quaternion)
   const contact=goal.clone().sub(reach)
   contact.y=Math.max(.01,contact.y)
   g.position.lerp(contact,thrust)
-  contactError=g.position.clone().add(reach).distanceTo(goal)
  }
  if(u>=0&&u<=1){
   g.updateMatrixWorld(true);a.goal=g.worldToLocal(goal.clone());a.spread=Math.min(.18,D.c.size*.13/A.c.size)
@@ -258,7 +285,7 @@ function strike(){
   const lead=Math.min(d.impact,last-start)
   time=last+t-d.impact
   if(t<d.impact&&lead<last-start)time=T.MathUtils.lerp(start,last,clamp(t/d.impact))
-  if(defense)strike()
+  if(defense)strike(d.cross70,d.guardRadius70,d.guardAnchor70)
   else clash()
   if(!d.hit||!d.contact)d.contact=goal
   d.beats=first.volley?times.map(u=>d.impact-lead+(launch+u*span-start)/(last-start)*lead):[d.impact]

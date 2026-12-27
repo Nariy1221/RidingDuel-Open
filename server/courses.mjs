@@ -59,7 +59,7 @@ export function loadCourses(get,skipped){
    // Formation handles roof clearance and shares the actor registry across tracks.
    else if(file==='racing/wii-scene.js'){
     const course=bytes.toString('utf8')
-    modules.set(resolve(base,file),course.replace('return {ready,select,update,place,widthAt:', 'return {ready,select,update,place,surface,heightAt:z=>active.path.clearance(dist-z,true),widthAt:'))
+    modules.set(resolve(base,file),course.replace('return {ready,select,update,place,widthAt:', 'return {ready,select,update,place,surface,get model70(){return active?.model},get courseNumber(){return active?.path.number},heightAt:z=>active.path.clearance(dist-z,true),widthAt:'))
    }
    else if(file==='racing/road.js'){
     // Adapt only the already verified road, keeping both camera clocks identical.
@@ -70,6 +70,7 @@ export function loadCourses(get,skipped){
      .replace('if(f.base==null){','if(f.base==null){crash.enter(f,state.motion);')
      .replace('tmp.multiplyMatrices(s.matrix,m)','roadInstance(state,s,m,tmp)')
      .replace('crash.render(f)','crash.render(f);cards.fallFrame(state,me,foe,t,dt)')
+     .replace('if(farBehind)for(const o of cards.children)if(o.userData.p===1)o.visible=false','if(farBehind)for(const o of cards.children)if(o.userData.p===1&&(!state.staged58||rearGap>25||o.position.z>10+(o.dimensions?.z||0)*o.scale.z))o.visible=false')
      .replace('ride(me,foe,t,state,dt)','crash.hurt(state.hits);ride(me,foe,t,state,dt,{xAt:curve,yawAt,turn:T.MathUtils.clamp(la.leanBend/.0019,-1,1),course:wii.enabled?wii:null})')
      .replace('=formation(scene)','=formation(scene)\nconst pass=mapPass(renderer,scene,()=>scenery?.root??batches)')
      .replaceAll('scenery.renderSky(renderer,cam)','scenery.renderSky(pass.sky,cam)')

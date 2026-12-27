@@ -1,3 +1,4 @@
+import {availableBacks} from '../effects/backlight70.js'
 import {effectAim} from './effect-aim.js'
 const $=id=>document.getElementById(id)
 const key=t=>t?t.p+':'+t.i:''
@@ -157,5 +158,9 @@ export function fieldAim({get,send,answer,points,pick,highlight,anchor,inspect,c
   }
   highlight(marks,now)
  }
- return {draw,receive,cancel,get active(){return !!aim}}
+ function readyBacks(){
+  const {q,live,enabled}=get()
+  return enabled&&!aim&&!live?availableBacks(q):0
+ }
+ return {draw,receive,cancel,readyBacks,get hoverSlot(){return hover?hover.p*10+hover.i:-1},get active(){return !!aim}}
 }

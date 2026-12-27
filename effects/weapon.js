@@ -51,8 +51,9 @@ export function makeFX(parent,color){
 
 // Sample the original weapon, head and hand tracks in actor space.
 const colors={48:0xff7952,171:0xff572a,159:0x77cfff,111:0x89f5ff,139:0x69ffb5,124:0xbb7afa}
-export function weapon(parent,id,anchors){
- const c=colors[id],paths=anchors.map(row=>row.map(p=>V(...p)))
+export function weapon(parent,id,anchors,tint){
+ const heavy=id===139&&!!tint
+ const c=heavy?new T.Color(tint):colors[id],paths=anchors.map(row=>row.map(p=>V(...p)))
  const {root,clear,piece,glow,burst,ray,dispose}=makeFX(parent,c)
  function past(u,i){
   const t=Math.max(0,Math.min(1,u))*48,j=Math.floor(t)
@@ -65,11 +66,11 @@ export function weapon(parent,id,anchors){
    ray(p,q,r*.32*(1-j/15),0xfffdf1,alpha*(1-j/14))
   }
  }
- function draw(goal,spread,u){
+ function draw(goal,spread,u,palms){
   const a={goal,spread}
   root.visible=true
   clear()
-  const pts=paths[0].map((_,i)=>past(u,i)),p=pts[0],charge=pulse(u,.07,.33,.38,.48),shot=pulse(u,.34,.43,.59,.72)
+  const pts=palms??paths[0].map((_,i)=>past(u,i)),p=pts[0],charge=pulse(u,.07,.33,.38,.48),shot=pulse(u,.34,.43,.59,.72)
   if(id===48){
    const times=[.46]
    times.forEach((t,i)=>{
@@ -105,6 +106,40 @@ export function weapon(parent,id,anchors){
     piece('trail',q.clone().lerp(p,.18),V(.016,.016,q.distanceTo(p)*.36),0xbbf8ff,.68*shot,a.goal.clone().sub(p).normalize())
    }
    burst(a.goal,(u-.59)*4.7)
+  }else if(heavy){
+   // Both palms feed a single core. The leading edge reaches the target at .64.
+   const axis=a.goal.clone().sub(p.clone().lerp(pts[1],.5)).normalize()
+   const src=p.clone().lerp(pts[1],.5).addScaledVector(axis,.062)
+   const build=pulse(u,.09,.405,.57,.78),fire=pulse(u,.43,.528,.68,.795)
+   const reach=S(u,.465,.64),head=src.clone().lerp(a.goal,reach)
+   const radius=.059*fire*(1+.04*Math.sin(92*u))
+   for(const hand of pts){
+    glow(hand,.039,build)
+    ray(hand,src,.019,c,build*.76);ray(hand,src,.006,gold,build)
+   }
+   glow(src,.106*build+.02,build,c)
+   glow(src,.05,build,gold)
+   for(let i=0;i<12;i++){
+    const angle=i*Math.PI/6+u*5,r=.22-.13*((u*4+i*.37)%1)
+    const dir=V(Math.cos(angle),Math.sin(angle),0)
+    ray(src.clone().addScaledVector(dir,r),src.clone().addScaledVector(dir,r-.063),.0027,gold,build*(1-fire))
+   }
+   ray(src,head,radius*1.82,c,fire*.23)
+   ray(src,head,radius*1.28,c,fire*.83)
+   ray(src,head,radius*.76,0xff9a23,fire)
+   ray(src,head,radius*.36,0xfff9dc,fire)
+   glow(head,.097,fire,c)
+   for(let i=0;i<5;i++){
+    const x=(u*5+i*.2)%1,r=(.146-.065*x)*fire
+    piece('ring',src.clone().lerp(head,x),V(r,r,r),i%2?gold:c,fire*(1-x*.58),axis)
+   }
+   const shock=(u-.63)*5
+   if(shock>0&&shock<1){
+    const r=.08+.27*shock
+    piece('ring',a.goal,V(r,r,r),gold,1-shock,axis)
+    glow(a.goal,.14,1-shock,c)
+    burst(a.goal,shock)
+   }
   }else if(id===139){
    const center=p.clone().lerp(pts[1],.5).add(V(0,.015,.09))
    for(const hand of pts){ray(hand,center,.008,c,charge);glow(hand,.024,charge)}

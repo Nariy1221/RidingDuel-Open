@@ -67,7 +67,7 @@ export function fullField(cards){
  return slots
 }
 
-export function fitSlot(slot,sign,o,scale,clearance,width,turn){
+export function fitSlot(slot,sign,o,scale,clearance,width,turn,staged=false){
  const j=slot.index
  const room=Math.min(1,Math.max(0,(clearance-4)/9))
  const lane=width/6.7
@@ -78,9 +78,11 @@ export function fitSlot(slot,sign,o,scale,clearance,width,turn){
  const w=o.dimensions?.x||o.span,h=Math.max(o.height,o.dimensions?.y||0),d=o.dimensions?.z||o.span
  const maxDepth=[3.36+room*4,4.65,4.75,4.38,2.55][j]
  const maxHeight=[clearance-lift-.55,clearance-lift-.55,3.38,2.94,1.96][j]
- const budget=Math.min(span*lane,2*(x-.25),2*(width+1.05-x))
- slot.goal.set(sign*x,lift,z)
- return Math.min(scale,budget/(w+d*Math.abs(turn)*.12),maxDepth/d,Math.max(.32,Math.min(maxHeight,clearance-lift-.45))/h)
+ const wing=staged&&slot.air&&j===0&&width>=6.55?room*1.55:0
+ const budget=Math.min(span*lane+wing,2*(x-.25),2*(width+1.05-x)+wing)
+ const wide=staged&&slot.air&&j===0&&o.actor?.span>=8&&width>=6.55?room:0
+ slot.goal.set(sign*(x+.78*wide),lift+.48*wide,z)
+ return Math.min(scale,(budget+(o.actor?.code===24696097?5.7:3.6)*wide)/(w+d*Math.abs(turn)*.12),(maxDepth+3*wide)/d,Math.max(.32,Math.min(maxHeight,clearance-lift-.45))/h)
 }
 
 

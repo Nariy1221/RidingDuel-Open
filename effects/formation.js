@@ -1,3 +1,10 @@
+import {bodySize} from './procession.js'
+import {battleWindow} from '../client/window70.js'
+import {updateCrossing} from './crossing.js'
+import {backlight} from './backlight70.js'
+import {plan70,align70} from './escort70.js'
+import {order58} from './procession.js'
+import {measure,cruise} from './cruise.js'
 import {lighting,basicFinish} from './environment.js'
 import {effectLayer} from './event-layer.js'
 import {departure,fragments} from './departure.js'
@@ -49,6 +56,7 @@ function label(){
  return b
 }
 const top=new T.PlaneGeometry(1,1.43)
+const rackScale70=.86,sideBack70=1.08+top.parameters.height*rackScale70/2
 function card(draw,texture){
  const b=new T.Group()
  for(const [id,r] of [[-1,0],[8,Math.PI]]){
@@ -71,6 +79,7 @@ export function formation(scene){
  const gray=new T.Color(.36,.39,.45)
  const layer=effectLayer(scene)
  const echoes=meteorEchoes(scene)
+ const aperture=battleWindow()
  const clash=combat(scene)
  const followEntry=entryCamera(scene)
  const cards=new T.Group();scene.add(cards)
@@ -211,6 +220,7 @@ export function formation(scene){
     const old=[...previous].find(x=>10*x.userData.p+x.userData.i===source)
     if(old)o.transfer={origin:old.position.clone(),age:0}
    }
+   if(i>=5&&!previous.has(o))o.placed70=null
    o.userData={p,i,id,def}
    if(i<5){
     o.status(p,def)
@@ -225,7 +235,8 @@ export function formation(scene){
    }
   }))
   packed=tiers(cards,state)
-  packed.slots=fullField(cards)
+  packed.slots=fullField(cards);packed.line=order58(cards,bodySize)
+  state.escort70=state.seat!=null||packed.line.size>0
   state.tierHeight=packed.topY
   state.transfers?.clear()
   pruneCache(state.phase==='ready'?0:MAX_OFF_FIELD)
@@ -235,6 +246,10 @@ export function formation(scene){
   const sign=(p^(s.seat||0))?1:-1
   const b=p?foe:me,other=p?me:foe
   const j=i-5
+  if(s.escort70){
+   // Slot 5 stays behind the wheel. Fill the inner pair before the outer pair.
+   return _rackOut.set(b.position.x+[0,-1,1,-2,2][j]*.97,b.position.y+.44,b.position.z+(j===0?2.52:sideBack70))
+  }
   if(s.seat!=null){
    const gap=Math.abs(b.position.z-other.position.z)
    const center=T.MathUtils.lerp(s.mid+sign*3.51,b.position.x,T.MathUtils.smoothstep(gap,3,10))
@@ -253,6 +268,7 @@ export function formation(scene){
  }
  function ride(me,foe,t,s,dt,road={xAt:()=>0,yawAt:()=>0,turn:0}){
   watch=null
+
   const dynamics=[riderDynamics(me,s.motion,0,dt),riderDynamics(foe,s.motion,1,dt)]
   const teams=s.fields.map(row=>row.slice(0,5).map((id,i)=>({id,i})).filter(c=>c.id!=null&&!s.actors?.[c.id]?.fixed)
    .sort((a,b)=>deck[b.id][1]-deck[a.id][1]||a.i-b.i))
@@ -267,10 +283,10 @@ export function formation(scene){
   }
   s.tierHeight=Math.max(packed.topY,high&&!s.wiiRoof?20:0)
   const dense=packed.slots?.size>0&&!s.tierView
-  const course=road.course
+  const modern=packed.line?.size>0,course=road.course
   let clearance=s.wiiHeight>0?s.wiiHeight:30
   let width=6.7
-  if(dense){
+  if(dense||modern){
    if(course?.heightAt){
     // Sample the approach as well as the lagging rider and the lead wing.
     for(let z=16;z>=-54;z-=5){
@@ -279,8 +295,13 @@ export function formation(scene){
     }
    }
    clearance=Math.max(2.45,clearance)
-   s.tierHeight=high?Math.min(12.6,clearance):0
+   s.tierHeight=high?Math.min(11.4,clearance):0
   }
+  s.staged58=!!modern
+  if(modern)s.tierHeight=7
+  const v70=modern&&s.escort70
+  updateCrossing(s,road.course,packed.line,dt,aperture)
+  if(v70)plan70(packed.line,me,foe,road,s,clearance,width,dt)
   const spread=teams.some(team=>team.length>=2)
   const loaded=Math.max(...s.fields.map(row=>row.slice(5).filter(id=>id!=null).length))
   const aces=teams.map(team=>team.some(c=>isDragon(c.id,s)))
@@ -329,7 +350,12 @@ export function formation(scene){
     const power=spanFor(attackAt(s,p,i))
     // Give the lead dragon a taller flight path and keep attack buffs visible.
     const heroScale=(count<=1?2.07:1.91)*(id===4?.90:1)
-    const target=o.actor?.span??(ace?power*heroScale:power*density)
+    const staged=o.actor
+    const factor=staged&&o.actor.span>=5.5?Math.min(1.42,1+.68*Math.max(0,1-o.height)):1
+    const previous=o.actor?.span*factor
+    const line=modern&&packed.line.get(o)
+    if(!v70||!line)o.slot70=null
+    const target=line?line.size:o.actor?(measure(o.actor,previous)):(ace?power*heroScale:power*density)
     o.currentSpan=T.MathUtils.damp(o.currentSpan??target,target,7,dt)
     const roof=s.wiiRoof||0
     let scale=o.currentSpan/o.span*(1-roof*.35)
@@ -341,15 +367,27 @@ export function formation(scene){
     const air=isDragon(id,s)||!!o.actor?.lift&&o.actor.lift>.5
     const role=teams[p][rank]?.role??0
     o.escortRole=role
-    const slot=dense&&packed.slots.get(o)
-    if(slot){
-     const fit=fitSlot(slot,sign,o,scale,clearance,width,road.turn)
+    const slot=line||dense&&packed.slots.get(o)
+    o.foldMix58=o.duck58=0;o.nominal58=null
+    if(line){
+     scale=align70(o,line)
+    }else if(slot){
+     const fit=fitSlot(slot,sign,o,scale,clearance,width,road.turn,!!staged)
      // Give the passing rider space as the trailing row nears the camera.
      slot.goal.z-=2.25*T.MathUtils.smoothstep(b.position.z,2,8)
      slot.goal.x+=.12*Math.sin(t*.88+i)+.07*dynamics[p].drift
      scale=o.gridScale=Math.min(fit,T.MathUtils.damp(o.gridScale??fit,fit,5,dt))
     }else {o.gridScale=null;o.tag.center.y=.5}
-    const anchor=accompany(o,b,dynamics[p],role,sign,target,o.actor?.lift??0,air,t,dt,slot?.goal??packed.goals.get(o),road)
+    const oldGoal=staged&&!slot&&!packed.goals.has(o)&&teams[p].length===1
+      ? new T.Vector3(sign*(target>=5.5?5.45:target<=2.2?4.65:4.35),target>=5.5?Math.min(3.85,Math.max(1.35,clearance-scale*o.height-.55)):o.actor.lift,target>=5.5?(o.height<.35?-4.85:-7.6):target<=2.2?-2.25:-5.25)
+      :null
+    const hero=target>=11.5,small=target<=1.25
+    // Leave the upper, forward escort lane to the second large flier.
+    const lead=hero&&role===0
+    const customGoal=staged&&!slot&&!packed.goals.has(o)&&(lead||small&&teams[p].length<=3)
+     ? new T.Vector3(sign*(hero?6.65:5.2),hero?Math.max(1,Math.min(o.height>.7?1.68:2.85,clearance-scale*o.height-.8)):Math.max(.8,o.actor.lift),hero?(o.height>.67?-8.6:-3.85):(-2.15-3.6*teams[p].filter(a=>a.i<i&&s.actors?.[a.id]?.span<=2.2).length))
+     :oldGoal
+    const anchor=accompany(o,b,dynamics[p],role,sign,target,o.actor?.lift??0,air,t,dt,slot?.goal??packed.goals.get(o)??customGoal,road)
     o.position.set(anchor.x,Math.max(.025,anchor.y+h+jump*.26),b.position.z+anchor.z+Math.tanh((opponent.position.z-b.position.z)*.55)*jump*(dragon?.45:1.2))
     if(o.transfer){
      const u=Math.min(1,(o.transfer.age+=dt)/.82)
@@ -368,7 +406,11 @@ export function formation(scene){
     }
 
     if(slot){
-     o.position.y=Math.min(o.position.y,Math.max(.12,clearance-.32-o.height*scale))
+     if(o.slot70){
+      o.rotation.z*=1-o.slot70.tight
+      o.rotation.x*=1-o.slot70.tight
+      if(o.slot70.tight>.01)o.position.y=Math.min(o.position.y,Math.max(.5,clearance-.32-(o.slot70.height??o.height*scale)))
+     }else o.position.y=Math.min(o.position.y,Math.max(.12,clearance-.32-o.height*scale))
      if(course?.surface&&!active){
       const z=o.position.z
       const frame=course.surface(z)
@@ -378,22 +420,36 @@ export function formation(scene){
      }
      o.followX=o.position.x-b.position.x;o.followZ=o.position.z-b.position.z
     }
+    if(s.duelWindow70&&line&&(s.action===10*p+i||s.target===10*p+i)&&(!s.strike?.cross70||line.big)){
+     const blend=s.duelWindow70
+     const cross=s.strike?.cross70
+     o.position.lerp(_rackOut.set(sign*(cross?7.4:10),cross?4.1:5,cross?-16:-21),blend)
+    }
     if(dragon){
      const tuck=ease(k/.19)*(1-ease((k-s.strike.key+.09)/.1))
      o.position.y-=tuck*Math.max(0,o.height*scale*.6-1)
     }
     o.scale.setScalar(scale)
     o.tag.position.set(0,(o.actor?-.52:-.24)/scale,0);o.tag.scale.set(2.34,.55,1).multiplyScalar((spread?.83+(-forward)*.047:(p?1.32:1))/scale)
+    if(target<1)o.tag.scale.multiplyScalar(.72)
     if(slot){
      o.tag.position.y=-Math.min(.44,Math.max(.06,anchor.y-.05))/scale
-     o.tag.scale.multiplyScalar(.87)
+     o.tag.scale.multiplyScalar(line&&line.air?.88:.87)
     }
     if(o.actor){
      const entering=events.find(e=>e.o===o&&e.type==='in')
      if(entering&&active)entering.cancelled=true
      o.entering=!!entering&&!active
+     const speed=(p?s.motion?.otherV:s.motion?.v)??(p?s.race?.enemySpeed:s.race?.speed)??145
+     cruise(o,speed,dt,!active&&!entering,air)
+
+
      if(!entering&&(!active||s.strike?.echo!=null))o.pose(t+i*.63,null)
      if(!air&&!active&&!entering&&!(slot&&course?.surface))o.clearRoad()
+     if(o.slot70?.rise>.3&&s.wiiHeight<11.85){
+      o.tag.visible=false
+      if(s.duelWindow70&&s.action!==10*p+i&&s.target!==10*p+i)o.visible=false
+     }
      o.children[2].material.opacity=.24
     }else if(!events.some(e=>e.o===o&&e.type==='in'))o.pose(t+i*.63,active?k:null)
    }else{
@@ -413,7 +469,22 @@ export function formation(scene){
     }
     const age=turning?s.flip.age:face!=null?1.6:0
     const home=rack(me,foe,s,p,i)
-    o.turn(age,home.x,home.y+h*.42,home.z,b.rotation.z*.18,.91)
+    if(s.escort70){
+     o.turn(age,home.x,home.y,home.z,0,rackScale70,-Math.PI/2)
+     const now=performance.now()
+     if(turning||face!=null||s.cast?.spell&&s.cast.p===p&&s.cast.i===i)o.placed70=null
+     else{
+      o.placed70??=now
+      const alpha=s.hoverSlot===10*p+i?1:1-.62*T.MathUtils.smoothstep(now-o.placed70,2500,3100)
+      for(let j=0;j<2;j++){
+       const mat=o.children[j].material
+       mat.opacity=alpha;mat.depthWrite=alpha===1
+      }
+     }
+    }
+    else o.turn(age,home.x,home.y+h*.42,home.z,b.rotation.z*.18,.91)
+    const playable=p===0&&!!(s.readyBack70&(1<<(i-5)))&&!turning&&face==null&&!(s.cast?.spell&&s.cast.p===p&&s.cast.i===i)
+    backlight(o,playable,s.hoverSlot===10*p+i)
     if(s.cast?.spell&&s.cast.p===p&&s.cast.i===i){
      const air=T.MathUtils.clamp((s.cast.age-castRelease)/.37,0,1)
      o.visible=air>0

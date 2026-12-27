@@ -15,11 +15,15 @@ export const attacks={
  meteor:170,blast:171,trident:159,lance:111,orbs:139,pulse:124,barrage:162,axe:48
 }
 const materials={...attacks,ivory:31,metal:145,plain:-1}
-const options=new Set(['attack','material','span','lift','entry','contact','origin','color','tint','reach','range'])
+const options=new Set(['attack','material','span','lift','entry','contact','origin','color','tint','reach','range','baseModel','pitch','aura','auraColor','trailColor'])
 const number=(v,min,max)=>Number.isFinite(v)&&v>=min&&v<=max
 const color=v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v)
 export const styles=Object.assign(Object.create(null),legacy)
 const active=new Map()
+export function sharedBase(code){
+ for(const p of active.values())if(p.baseModel===code)return true
+ return false
+}
 export function profile(code){return active.get(Number(code))}
 export function materialFor(code){
  const name=profile(code)?.material
@@ -41,7 +45,10 @@ export function validateProfile(p,code){
    case 'lift':if(!number(v,0,20))return false;break
    case 'contact':if(!number(v,.1,.9)||id===162||id===170)return false;break
    case 'entry':if(!['auto','red'].includes(v))return false;break
-   case 'color':case 'tint':if(!color(v))return false;break
+   case 'baseModel':if(!Number.isInteger(v)||!number(v,1,999999999)||fieldActors[v]||v===+code)return false;break
+   case 'pitch':if(!number(v,-.45,.45))return false;break
+   case 'aura':if(!['accel_cone','radiant_glow','dark_aura','flame_cloak'].includes(v))return false;break
+   case 'auraColor':case 'trailColor':case 'color':case 'tint':if(!color(v))return false;break
    case 'range':if(!ranged.has(id)||!number(v,3,18))return false;break
    case 'origin':case 'reach':
     if(key==='origin'?!beamStyles.has(id):ranged.has(id))return false

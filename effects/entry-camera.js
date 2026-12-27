@@ -4,7 +4,7 @@ import * as T from 'three'
 export function entryCamera(scene){
  const centre=new T.Vector3(),aim=new T.Vector3(),box=new T.Box3()
  let source
- let pitch=0,liftY=0,weight=0,sy=0,clock=-1,air=0,shake=0,wide=0,arc=0,crowd=0
+ let ceiling=Infinity,pitch=0,liftY=0,weight=0,sy=0,clock=-1,air=0,shake=0,wide=0,arc=0,crowd=0
  const before=scene.onBeforeRender
  scene.onBeforeRender=function(renderer,world,camera,...args){
   before?.call(this,renderer,world,camera,...args)
@@ -24,7 +24,7 @@ export function entryCamera(scene){
    camera.updateMatrixWorld()
   }
   if(shake||pitch){
-   camera.position.y+=liftY
+   camera.position.y=Math.min(ceiling,camera.position.y+liftY)
    camera.rotateX(pitch+.009*shake)
    camera.rotateY(-.004*shake)
    camera.updateMatrixWorld()
@@ -54,6 +54,7 @@ export function entryCamera(scene){
   const e=!source&&s.followEntry&&!s.fall&&s.action<0&&events.find(e=>e.type==='in'&&e.o?.actor&&e.o.visible&&e.age>=e.start&&e.age<e.len)
   const impact=s.attackTime-s.strike?.impact
   const d=s.action>=0&&!s.fall?s.strike:null
+  ceiling=s.duelWindow70&&s.wiiHeight>1?s.wiiHeight-.72:Infinity
   shake=pitch=liftY=0
   if(d){
    const beats=d.beats??[d.impact]
@@ -64,8 +65,8 @@ export function entryCamera(scene){
    if(d.aerial&&!d.airDuel&&!d.flightGoal){
     const span=d.returnTime??.9
     const lift=T.MathUtils.smoothstep(s.attackTime,.03,Math.max(.25,beats[0]-.52))*(1-T.MathUtils.smoothstep(impact,.43,span-.14))
-    liftY=lift*(d.high?1.7:.62)
-    pitch=lift*(d.high?.31:.165)
+    liftY=s.duelWindow70?0:lift*(d.high?1.7:.62)
+    pitch=lift*(s.duelWindow70?.105:d.high?.31:.165)
    }
   }
   const loop=s.action>=0&&(s.strike?.flightGoal||s.strike?.airDuel)&&s.strike.echo==null

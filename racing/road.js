@@ -406,7 +406,7 @@ export function road(dt,state){
  if(tracking){
   const farBehind=rearGap>8
   foe.visible=!farBehind
-  if(farBehind)for(const o of cards.children)if(o.userData.p===1)o.visible=false
+  if(farBehind)for(const o of cards.children)if(o.userData.p===1&&(!state.staged58||rearGap>25||o.position.z>10+(o.dimensions?.z||0)*o.scale.z))o.visible=false
   if(follow>0){
    _camAim.copy(cam.getWorldDirection(_camLook)).multiplyScalar(14).add(cam.position)
    _camGoal.set(offset*.84+bias*.95,5.3,10.9+(state.rackMix??0)*2)

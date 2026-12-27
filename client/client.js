@@ -1048,6 +1048,8 @@ function tick(now){
   road(0,{...initial(),closeup:'yusei',startX:p===seat?-2:12,foeX:p===seat?12:-2})
   return $('world')
  })
+ s.readyBack70=aim.readyBacks()
+ s.hoverSlot=aim.hoverSlot
  const speed=String(road(dt,s))
  aim.draw(now)
  drag.draw()

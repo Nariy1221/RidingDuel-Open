@@ -62,7 +62,7 @@ export function surface(map,id,env,guard,contact=null){
  return col;
  }`:''
 
- const material=new T.ShaderMaterial({side:T.DoubleSide,clipping:true,uniforms:{...env,...contact,modelTint:{value:new T.Color(profile(id)?.tint??0xffffff)},exit34:{value:-1},grave34:{value:0},silence:{value:0},cut:{value:0},albedo:{value:map},guard,paint:{value:new T.Color()},alpha:{value:1}},vertexShader:`
+ const material=new T.ShaderMaterial({side:T.DoubleSide,clipping:true,uniforms:{...env,...contact,edge59:{value:new T.Color(0)},shade59:{value:1},modelTint:{value:new T.Color(profile(id)?.tint??0xffffff)},exit34:{value:-1},grave34:{value:0},silence:{value:0},cut:{value:0},albedo:{value:map},guard,paint:{value:new T.Color()},alpha:{value:1}},vertexShader:`
  ${recipe?"attribute float occlusion,zoneAttr;varying float ao,zone;":""}
  #include <common>
  #include <skinning_pars_vertex>
@@ -85,6 +85,7 @@ export function surface(map,id,env,guard,contact=null){
  #include <clipping_planes_pars_fragment>
  uniform float guard15,hit15,fade15;
  uniform float exit34,grave34,silence,cut,special,guard,alpha,environment,travel;
+ uniform vec3 edge59;uniform float shade59;
  uniform vec3 modelTint,paint,sky,sun,ground,rail,sunDir,pulse,pulseAt;
  uniform sampler2D albedo;uniform float clock,style,night;
  float sat(float x){return clamp(x,0.,1.);}
@@ -222,6 +223,7 @@ export function surface(map,id,env,guard,contact=null){
  c=outgoingLight;`:''}
  c=max(c,vec3(0.));gl_FragColor=vec4(modelTint*paint*((style==0.&&special<.5&&guard==0.)?c:c/(1.+.20*c)),a*alpha);
  if(cut>0. && fract(dot(floor(gl_FragCoord.xy),vec2(.7548777,.56984)))<cut)discard;
+ gl_FragColor.rgb=gl_FragColor.rgb*shade59+edge59*pow(max(0.,1.-nv),2.2);
  float y34=dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722));
  gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.49,.56,.69)*y34,silence);
    if(exit34>=0.){

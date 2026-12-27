@@ -35,7 +35,7 @@ export function readProfiles(directory,ids,warn=console.warn){
   const doc=JSON.parse(readFileSync(file,'utf8').replace(/^\uFEFF/,''))
   if(doc?.version!==1||!doc.cards||Array.isArray(doc.cards)||typeof doc.cards!=='object')throw Error('需要 version 1 和 cards')
   for(const [key,p] of Object.entries(doc.cards)){
-   if(!/^[1-9]\d{0,8}$/.test(key)||!ids.has(+key)||!validateProfile(p,+key)){
+   if(!/^[1-9]\d{0,8}$/.test(key)||!ids.has(p?.baseModel??+key)||!validateProfile(p,+key)){
     warn('跳过无效或没有模型的演出配置',key)
     continue
    }

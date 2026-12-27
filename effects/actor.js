@@ -1,10 +1,18 @@
-import {profile,beamStyles} from './profiles.js'
+import {tuck70} from './escort70.js'
+import {decodeWings,wingChain} from './wing-chain.js'
+import {tailChain,checkChain} from './tail-chain.js'
+import {wind} from './cruise.js'
+import {decodeRig,articulate} from './appendages.js'
+import {createAura} from './aura.js'
+import {profile,sharedBase,beamStyles} from './profiles.js'
 import {fieldActors} from './field-actor.js'
 import {meteorFlight} from './meteor.js'
 import {weapon,cannon} from './weapon.js'
 import {styles} from './attack-paths.js'
 import {shards} from './impact.js'
 import {surface} from './surface.js'
+import {makeFlow,validFlow} from './flow.js'
+import {validEmbers,palmFire} from './palm-fire.js'
 import * as T from 'three'
 
 const valid=(ok)=>{if(!ok)throw Error('模型增量数据无效')}
@@ -41,6 +49,24 @@ export function decodeActor(data,code){
   count+=uv.length/2
  }
  valid(count<=65535)
+ if(data.wing63!=null){
+  valid(parts.length===1&&!!data.smooth&&!fixed)
+  data.wing63=decodeWings(data.wing63,count)
+ }
+ if(data.chain61!=null)valid(!!data.rig60&&checkChain(data.chain61,count))
+ if(data.rig60!=null){
+  valid(!!data.smooth&&parts.length===1)
+  data.rig60=decodeRig(data.rig60,count)
+ }
+ if(data.smooth){
+  let total=0
+  valid(parts.length===1&&Array.isArray(data.smooth)&&data.smooth.every(a=>Array.isArray(a)&&(total+=a.length)<=count&&a.every(i=>Number.isInteger(i)&&i>=0&&i%3===0&&i<count*3)))
+ }
+ if(data.flow!=null)valid(!fixed&&validFlow(data.flow,parts))
+ if(data.embers!=null)valid(!fixed&&data.palmVertices&&validEmbers(data.embers,count))
+ if(data.palmVertices!=null)valid(data.anchors&&styles[code]===139&&parts.length===1&&
+  Array.isArray(data.palmVertices)&&data.palmVertices.length===2&&data.palmVertices.every(ids=>
+   Array.isArray(ids)&&ids.length>0&&ids.length<=128&&ids.every(i=>Number.isInteger(i)&&i>=0&&i<count)))
  if(data.reach)valid(Array.isArray(data.reach)&&data.reach.length===3&&data.reach.every(v=>finite(v,10)))
  if(data.mouth)valid(Array.isArray(data.mouth)&&data.mouth.length>0&&data.mouth.length<=count&&
   data.mouth.every(([j,k])=>Number.isInteger(j)&&parts[j]&&Number.isInteger(k)&&k>=0&&2*k<parts[j][1].length))
@@ -74,8 +100,19 @@ export function decodeActor(data,code){
  return data
 }
 
+const shared=new Map()
 export async function loadActor(code){
- const response=await fetch('/actors/'+code+'.json',{signal:AbortSignal.timeout(8000)})
+ const cfg=profile(code),base=cfg?.baseModel??code
+ if(!sharedBase(base))return loadBase(base)
+ if(!shared.has(base))shared.set(base,loadBase(base).catch(e=>{shared.delete(base);throw e}))
+ const data=await shared.get(base)
+ if(code===base)return data
+ return {...data,code,baseModel:base,pitch:cfg.pitch,span:cfg.span??data.span,lift:cfg.lift??data.lift,
+  reach:cfg.reach??data.reach,red:cfg.entry?cfg.entry==='red':data.red}
+}
+async function loadBase(code){
+ const route='/actors/'
+ const response=await fetch(route+code+'.json',{signal:AbortSignal.timeout(8000)})
  if(!response.ok)throw Error('缺少模型增量')
  const data=decodeActor(await response.json(),code)
  const loader=new T.TextureLoader()
@@ -138,10 +175,19 @@ export function animatedActor(data,env={}){
    dragon.draw(...args)
   }
  }
+ const palms=root.palmPoints=data.palmVertices?.map(()=>new T.Vector3())
  if(data.anchors||data.wrists)root.project=(goal,spread,u)=>{
-  effect??=data.wrists?cannon(root,data.wrists):weapon(root,styles[data.code],data.anchors)
+  effect??=data.wrists?cannon(root,data.wrists):weapon(root,styles[data.code],data.anchors,profile(data.code)?.color)
   root.weaponPhase=u
-  effect.draw(goal,spread,u)
+  if(palms){
+   const xyz=tracks[0].pos.array
+   data.palmVertices.forEach((ids,i)=>{
+    const point=palms[i].set(0,0,0)
+    for(const j of ids){point.x+=xyz[3*j];point.y+=xyz[3*j+1];point.z+=xyz[3*j+2]}
+    point.multiplyScalar(1/ids.length)
+   })
+  }
+  effect.draw(goal,spread,u,palms)
  }
  const tracks=data.parts.map(([image,uv,index,ao,zone])=>{
   const geometry=new T.BufferGeometry(),pos=new T.BufferAttribute(new Float32Array(uv.length/2*3),3)
@@ -155,6 +201,9 @@ export function animatedActor(data,env={}){
   mesh.frustumCulled=false;body.add(mesh)
   return {geometry,pos,material}
  })
+ if(data.flow)updateActorNormals(tracks[0].geometry)
+ const flow=data.flow?makeFlow(body,tracks[0],data.flow):null
+ if(data.embers)root.palmFire=palmFire(root,tracks[0],data.embers)
  const cfg=profile(data.code)
  if(beamStyles.has(styles[data.code])&&(cfg?.origin||!data.mouth)){
   const origin=new T.Vector3(...(cfg?.origin??[0,data.height*.65,.2]))
@@ -291,11 +340,34 @@ export function animatedActor(data,env={}){
   }
   emit?.(contact.fade15.value,j>0&&j<.42?j/.42:0)
   const fade=pose(t,u,clip,weight,tail)
+  if(data.chain61){
+   root.tailChain??=tailChain(root,tracks[0].pos.array,data.chain61)
+   root.tailChain.update(t,u,clip)
+  }
+  if(data.rig60)articulate(root,tracks[0],t,u,clip)
+  if(data.wing63){
+   root.wingChain??=wingChain(root,tracks[0])
+   root.wingChain.update(t,u,clip)
+  }
+  if(u==null&&root.glide>0)for(const track of tracks)wind(root,data,track)
+  if(root.slot70&&u==null)tuck70(root,tracks)
   for(const {geometry} of tracks){
    updateActorNormals(geometry)
+   if(data.smooth){
+    const n=geometry.attributes.normal.array
+    for(const seam of data.smooth){
+     let x=0,y=0,z=0
+     for(const i of seam){x+=n[i];y+=n[i+1];z+=n[i+2]}
+     const d=Math.hypot(x,y,z)
+     if(d>.01)for(const i of seam){n[i]=x/d;n[i+1]=y/d;n[i+2]=z/d}
+    }
+   }
    // Picking uses a cached sphere, invalid after a long entry flight.
    geometry.boundingSphere=null
   }
+  flow?.update(t)
+  root.palmFire?.update(t,u,clip)
+  root.aura?.update(clip??(u==null?null:'Attack'))
   return fade
  }
  // Current posed minimum after banking. Exclude particles, tags and shield.
@@ -311,7 +383,10 @@ export function animatedActor(data,env={}){
  }
  root.dispose=()=>{
   for(const {geometry,material} of tracks){geometry.dispose();material.dispose()}
+  root.aura?.dispose()
   dragon?.dispose()
+  flow?.dispose()
+  root.palmFire?.dispose()
   effect?.dispose()
   emit?.dispose()
   shield.geometry.dispose();shield.material.dispose()
@@ -325,5 +400,9 @@ export function animatedActor(data,env={}){
   geometry.boundingBox=null
  }
  root.dimensions=bounds.getSize(new T.Vector3())
+ if(cfg?.aura&&!data.fixed){
+  root.aura=createAura(halo,root,tracks,cfg)
+  root.aura.update()
+ }
  return root
 }
