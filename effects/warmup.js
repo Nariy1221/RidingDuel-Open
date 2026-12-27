@@ -1,6 +1,10 @@
 import * as T from 'three'
-import {preloadMonsters} from './monster.js'
-import {preloadProjection} from './project.js'
+import {dustSurface} from './constellation.js'
+import {preloadMonsters,monster} from './monster.js'
+import {redGate} from './red-gate.js'
+import {projection,preloadProjection} from './project.js'
+import {surface} from './surface.js'
+import {lighting,basicFinish} from './environment.js'
 import {passage} from './passage.js'
 
 // Prepare real program variants against the main framebuffer before the first duel.
@@ -33,6 +37,40 @@ export function warmEffects(renderer,scene){
  }
  stage.add(new T.Sprite(new T.SpriteMaterial({map,transparent:true})))
  passage(stage,3,true,false)
+ passage(stage,3,false,false)
+ redGate(stage)
+ projection(stage,()=>document.createElement('canvas'),3,false,false,false,false,true)
+ // Warm the real actor surface programs, including the portal cut plane.
+ // Atlas indices and colors are uniforms. Share one mesh per shader variant.
+ const env=lighting(new T.Scene()).env
+ // The fallback body also goes through the actual finishing pass.
+ for(const transparent of [false,true])for(const clippingPlanes of [null,planes]){
+  const body=monster(5,env).children[0]
+  basicFinish(body,env)
+  const m=body.children[0].material
+  m.transparent=transparent;m.clippingPlanes=clippingPlanes
+  add(m)
+ }
+ const sample=geometry.clone()
+ for(const k of ['occlusion','zoneAttr','dustRank'])sample.setAttribute(k,new T.Float32BufferAttribute([1,1,1,1],1))
+ const variants=new Set()
+ for(const code of [14778250,63977008,97021916,44508094,70902743,9365703,37799519,24696097]){
+  const probe=surface(map,code,env,{value:0},{},1)
+  if(variants.has(probe.fragmentShader)){probe.dispose();continue}
+  variants.add(probe.fragmentShader)
+  for(const transparent of [false,true])for(const clippingPlanes of code===70902743?[null,planes]:[null]){
+   const m=transparent||clippingPlanes?surface(map,code,env,{value:0},{},1):probe
+   m.clippingPlanes=clippingPlanes
+   m.transparent=transparent
+   add(m,sample)
+   if(code===44508094){
+    const dust=surface(map,code,env,{value:0},{},1)
+    dustSurface(dust,{value:-1},{value:0})
+    dust.transparent=transparent
+    add(dust,sample)
+   }
+  }
+ }
  stage.traverse(o=>{o.frustumCulled=false;o.visible=true})
  async function prepare(){
   const maps=[...new Set([...preloadMonsters(),...preloadProjection()])]

@@ -189,7 +189,7 @@ export function loadout(seat,solo){
    box.append(frame)
   }
  }
- return {init,capture,ownMain:()=>find(solo?0:seat)?.main??[],lock(value,w,t,players){
+ return {init,capture,ownMain:()=>find(solo?0:seat)?.main??[],ownExtra:()=>find(solo?0:seat)?.extra??[],lock(value,w,t,players){
   locked=value;world=w;room=t;online=players
   document.querySelector('.prepRule').replaceChildren(...worldRule(catalog,w).map((s,i)=>i%2?el('b',s):s))
   if(locked&&editing!=null)close()

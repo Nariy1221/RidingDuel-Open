@@ -8,18 +8,7 @@ function order(i){
  if(i>=9&&i<=15)return .55+.018*(i-9)
  return .48
 }
-export function constellation(o){
- const cut={value:-1},glow={value:0},skin=o.actor.skin,stars=[]
- let k=0,seed=324
- const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
- for(const {geometry:g,material:m} of o.children[0].children){
-  const pos=g.attributes.position,rank=new Float32Array(pos.count)
-  for(let v=0;v<pos.count;v++){
-   for(let n=skin[k++];n>0;n--,k+=8)rank[v]+=order(skin[k])*skin[k+1]
-   rank[v]+=(random()-.5)*.09
-   if(random()<.105)stars.push({pos,v,r:rank[v],a:random()*6.283,b:random(),speed:.5+random(),size:random()})
-  }
-  g.setAttribute('dustRank',new T.BufferAttribute(rank,1))
+export function dustSurface(m,cut,glow){
   m.uniforms.dustCut=cut;m.uniforms.dustGlow=glow
   m.vertexShader='attribute float dustRank; varying float band;\n'+m.vertexShader.replace('void main(){','void main(){band=dustRank;')
   m.fragmentShader='uniform float dustCut,dustGlow; varying float band;\n'+m.fragmentShader.replace('float y34=',`
@@ -32,6 +21,20 @@ export function constellation(o){
    }
    float y34=`)
   m.needsUpdate=true
+}
+export function constellation(o){
+ const cut={value:-1},glow={value:0},skin=o.actor.skin,stars=[]
+ let k=0,seed=324
+ const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+ for(const {geometry:g,material:m} of o.children[0].children){
+  const pos=g.attributes.position,rank=new Float32Array(pos.count)
+  for(let v=0;v<pos.count;v++){
+   for(let n=skin[k++];n>0;n--,k+=8)rank[v]+=order(skin[k])*skin[k+1]
+   rank[v]+=(random()-.5)*.09
+   if(random()<.105)stars.push({pos,v,r:rank[v],a:random()*6.283,b:random(),speed:.5+random(),size:random()})
+  }
+  g.setAttribute('dustRank',new T.BufferAttribute(rank,1))
+  dustSurface(m,cut,glow)
  }
  const geo=new T.BufferGeometry(),n=stars.length
  const xyz=new T.BufferAttribute(new Float32Array(n*3),3),strength=new T.BufferAttribute(new Float32Array(n),1)

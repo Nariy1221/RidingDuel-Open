@@ -929,16 +929,19 @@ function draw(c,game,me,cheap){
    Object.assign(sun.shadow.camera,{left:-172,right:172,top:172,bottom:-172});sun.shadow.camera.updateProjectionMatrix()
    sm.needsUpdate=true
   }
-  place(c,cam)
   if((!refresh||feed<0)&&Math.abs(pos.x)<90&&Math.abs(pos.y+70)<320&&clock-feed>(cheap?.16:.066)){
    feed=clock
+   tv.fov=42;tv.updateProjectionMatrix()
    tv.position.copy(me.position).add(V(2.7,1.45,-3.8))
    tv.lookAt(me.position.x,.9,me.position.z)
+   game.userData.prepareRoadView?.(tv)
    place(tv,live);globe.visible=rings.visible=false
    sky.position.copy(live.position);r.setRenderTarget(screen);r.clear();r.render(scene,live)
    sm.enabled=false;r.render(game,tv);sm.enabled=true
    r.setRenderTarget(rt);globe.visible=rings.visible=true
   }
+  game.userData.prepareRoadView?.(c)
+  place(c,cam)
   sky.position.copy(cam.position);r.render(scene,cam)
  }finally{
   globe.visible=rings.visible=true

@@ -67,9 +67,20 @@ export function mapPass(renderer,world,root){
    })
   }
  }
+ // The animation circuit keeps depth across passes. Resolve all gameplay
+ // camera hooks before projecting the road, once per main view.
+ let prepared=null
+ world.userData??={}
+ world.userData.prepareRoadView=c=>{
+  world.updateMatrixWorld()
+  c.updateMatrixWorld()
+  before?.call(world,renderer,world,c)
+  prepared=c
+ }
  const stats={enabled:true,removed:0}
  world.onBeforeRender=function(r,s,c,...args){
-  before?.call(this,r,s,c,...args)
+  if(prepared===c)prepared=null
+  else before?.call(this,r,s,c,...args)
   if(drawing&&c.userData.pathCamera)rear(root(),c)
   if(active)stats.removed+=cull.filter(root(),c,r.domElement.height)
  }
@@ -86,7 +97,7 @@ export function mapPass(renderer,world,root){
  }}
  return {stats,sky,draw(s,c){
   drawing=true;active=stats.enabled
-  try{renderer.render(s,c)}finally{active=false;drawing=false;cull.restore()
+  try{renderer.render(s,c)}finally{prepared=null;active=false;drawing=false;cull.restore()
    for(const [m,i,y] of overhead){m.instanceMatrix.array[i]=y;m.instanceMatrix.needsUpdate=true}
    for(const [o,z] of shifted){o.position.z=z;o.updateMatrix();o.updateMatrixWorld(true)}
    shifted.length=overhead.length=0

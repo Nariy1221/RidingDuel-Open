@@ -172,7 +172,12 @@ async function warmModels(cards,opening=false){
  const generation=++warmGeneration
  const candidates=[...new Set(cards.map(Number))].filter(id=>actorIds.has(id)||available[id]!=null)
  candidates.sort((a,b)=>Number(actorIds.has(b))-Number(actorIds.has(a)))
- for(const id of candidates.slice(0,opening?20:cards.length)){
+ if(opening){
+  const extra=[...new Set(kits.ownExtra().map(Number))].filter(id=>actorIds.has(id))
+  candidates.splice(20)
+  candidates.push(...extra.slice(0,5))
+ }
+ for(const id of candidates){
   await nextIdle()
   if(generation!==warmGeneration||(opening&&msg?.stage!=='count'))return
   try{await ensureModel(id)}catch{/* An optional preload must never block play. */}

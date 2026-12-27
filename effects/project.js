@@ -77,4 +77,4 @@ export function projection(scene,draw,id,back,sync,def,broken=false,monster=fals
  return obj
 }
 
-export function preloadProjection(){return []}
+export function preloadProjection(){return ['break','normal','seal','flare','column'].map(tile)}
