@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict'
+import {section,fitRadius,halo} from '../effects/ring-fit.js'
+const attr=arr=>({count:arr.length,getX:i=>arr[i][0],getY:i=>arr[i][1]})
+const rect=(x,y)=>({position:attr([[-x,-y],[x,-y],[x,y],[-x,y]]),index:{count:6,getX:i=>[0,1,2,0,2,3][i]}})
+const measure=(shapes,k=1)=>section(shapes,{x:0,y:0},{x:k,y:k})
+const body=rect(1,2),wide=rect(8,.08),fat=rect(8,2)
+assert.equal(measure([body]),2)
+assert.equal(measure([body,wide]),2)
+assert.equal(measure([body,wide],2),4)
+assert(measure([fat])>measure([body,wide]))
+assert.equal(measure([fat]),measure([fat,fat]))
+const view=aspect=>(d,x,y)=>({x:x/aspect,y:y-4,w:d})
+const fit=(d,aspect=1.78)=>fitRadius(20,4,[d,22],view(aspect))
+assert(fit(10).radius<fit(20).radius)
+assert(fit(10,.56).radius<fit(10).radius)
+assert(fit(10).axisHeight>=fit(10).radius*halo)
+assert.equal(fitRadius(.88,4,[10],view(1.78)).radius,.88)
+console.log('PASS body, thin wings, filled wings, scale, overdraw, camera depth, portrait, ground, small ring')

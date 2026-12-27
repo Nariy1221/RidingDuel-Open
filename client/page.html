@@ -99,9 +99,10 @@ article{max-height:825px;overflow:auto}
 </select></label>
 <label class="graphics">赛道<select id="track" aria-label="赛道"></select></label>
 <div class="pref" hidden>自定义路线<button type="button" id="exportTrack">导出</button><button id="importTrack" type="button">导入 JSON</button></div>
-<label class="graphics">怪兽演出<select id="showTempo" aria-label="怪兽演出">
+<label class="graphics">怪兽演出<select id="showTempo" aria-label="怪兽演出" aria-describedby="tempoHint">
 <option value="full">完整</option><option value="standard" selected>标准</option><option value="fast">快速</option>
 </select></label>
+<small id="tempoHint">普通登场时长约为完整 2.0 秒、标准 1.5 秒、快速 1.0 秒。三档都保留动作，同调镜头在下方选择。</small>
 <label class="graphics">同调演出<select id="sync20"><option value="ride">骑行原视角</option><option value="close">赛道穿环特写</option><option value="blue">动画专场</option></select></label>
 <div class="pref">对方同调特写<button id="op20" role="switch"></button></div>
 <label class="graphics">战斗震屏<select id="battleShake" aria-label="战斗震屏"><option value="0">关闭</option><option value="0.26">轻微</option><option value="1">标准</option><option value="1.65">强烈</option></select></label>

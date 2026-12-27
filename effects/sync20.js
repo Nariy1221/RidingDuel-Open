@@ -1,3 +1,6 @@
+import {passCamera} from './pass-camera.js'
+import {section,fitRadius} from './ring-fit.js'
+import {monster} from './monster.js'
 import {bindMotion} from './actor-motion.js'
 import {animatedActor} from './actor.js'
 import {elapsed,frame20} from './time20.js'
@@ -51,12 +54,25 @@ function clockAt(r){
 const ss=T.MathUtils.smoothstep
 const white=new T.DataTexture(new Uint8Array([210,235,247,255]),1,1)
 white.needsUpdate=true
-function capture(actor,role){
+function capture(actor,role,jump,model){
  const puppet=actor.actor?animatedActor(actor.actor,actor.materialEnv947):null
  if(puppet)bindMotion(puppet,actor.actor)
+ const phase=actor.materialPhase??0
+ const runner=jump&&!puppet?monster(model):null
+ runner?.pose(phase,null)
  const input={speed:actor.input?.speed??145,steer:0,bend:0,tight:0}
  let lastPose=0
- const live=puppet??actor,tracks=[]
+ const live=puppet??runner??actor,tracks=[]
+ const snapshot=[],sections=[]
+ if(jump){
+  actor.updateWorldMatrix(true,true)
+  const inverse=actor.matrixWorld.clone().invert()
+  actor.children[0].traverse(m=>{
+   if(!m.isMesh||!m.geometry.attributes.position||!m.visible)return
+   snapshot.push(m.geometry.attributes.position.clone().applyMatrix4(new T.Matrix4().multiplyMatrices(inverse,m.matrixWorld)))
+   if(role)sections.push({position:snapshot.at(-1),index:m.geometry.index})
+  })
+ }
  const body=live.children[0],group=new T.Group(),root=new T.Group(),copy=new T.Group()
  body.updateWorldMatrix(true,true)
  const inv=live.matrixWorld.clone().invert()
@@ -68,19 +84,22 @@ function capture(actor,role){
   const uniforms={tex,fade:{value:1},gate:{value:0},shine:{value:0},mode:{value:role}}
   const front=new T.Mesh(geo,new T.ShaderMaterial({transparent:true,vertexShader:vert,fragmentShader:frag,uniforms,side:T.DoubleSide}))
   group.add(front)
-  if(puppet)tracks.push({mesh:m,geo,matrix:new T.Matrix4()})
+  if(puppet||runner)tracks.push({mesh:m,geo,first:snapshot[tracks.length],matrix:new T.Matrix4()})
   copy.add(new T.Mesh(geo,new T.ShaderMaterial({glslVersion:T.GLSL3,vertexShader:bv,fragmentShader:bf,uniforms:{tex},side:T.DoubleSide})))
  })
  if(!group.children.length)return
  const box=new T.Box3().setFromObject(group,true),size=box.getSize(new T.Vector3()),centre=box.getCenter(new T.Vector3())
  if(size.length()<.001)return
  group.position.copy(centre).negate();root.add(group)
+ const core=section(sections,centre,actor.scale)
  const scale=Math.min(2.28/size.x,1.39/size.y,2.58/size.z)
  const origin=centre.clone().multiplyScalar(-scale)
  const yaw=role?1.05:.54
  copy.scale.setScalar(scale)
- function pose(time,charge=0){
-  if(!puppet)return
+ function pose(time,charge=0,launch){
+  if(runner)runner.pose(phase+time,null)
+  else if(!puppet)return
+  if(puppet){
   // Some rigs sample a local phase, independent of the time passed to pose().
   // Advance only the copy. Substeps avoid a large first tick when a shot cuts in.
   const delta=Math.max(0,time-lastPose)
@@ -91,12 +110,18 @@ function capture(actor,role){
    puppet.motion?.step?.(delta/steps,input)
    puppet.perform983?.step(delta/steps,input,null)
   }
-  puppet.pose(time,null)
+  if(launch?.frame!=null&&puppet.actor.junk930)puppet.pose(time,launch.frame/30,'Summon')
+  else puppet.pose(time,null)
+  }
   body.updateWorldMatrix(true,true)
-  for(const {mesh,geo,matrix} of tracks){
+  for(const {mesh,geo,matrix,first} of tracks){
    matrix.multiplyMatrices(inv,mesh.matrixWorld)
    const src=mesh.geometry.attributes,dst=geo.attributes
    dst.position.copyArray(src.position.array).applyMatrix4(matrix)
+   if(!runner&&first&&launch&&launch.blend<1&&first.count===dst.position.count){
+    const out=dst.position.array
+    for(let k=0;k<out.length;k++)out[k]=T.MathUtils.lerp(first.array[k],out[k],launch.blend)
+   }
    dst.position.needsUpdate=true
    if(src.normal){
     dst.normal.copyArray(src.normal.array).applyNormalMatrix(normalMatrix.getNormalMatrix(matrix))
@@ -105,19 +130,21 @@ function capture(actor,role){
   }
  }
  const normalMatrix=new T.Matrix3()
- function show(time,w,h,rot,fade,gate,shine,mode,charge=0){
-  if(fade>.001&&root.parent.visible)pose(time,charge)
+ function show(time,w,h,rot,fade,gate,shine,mode,charge=0,launch){
+  if(fade>.001&&root.parent.visible)pose(time,charge,launch)
   root.visible=fade>.001
-  root.scale.setScalar(Math.min(w/(size.x*Math.abs(Math.cos(rot))+size.z*Math.abs(Math.sin(rot))),h/size.y))
-  root.rotation.y=rot
+  if(launch?.fieldScale)root.scale.copy(launch.fieldScale)
+  else root.scale.setScalar(Math.min(w/(size.x*Math.abs(Math.cos(rot))+size.z*Math.abs(Math.sin(rot))),h/size.y))
+  if(jump&&role)root.rotation.set(0,rot,0)
+  else root.rotation.y=rot
   for(const m of group.children)for(const [key,v] of Object.entries({fade,gate,shine,mode}))m.material.uniforms[key].value=v
  }
  function dispose(){
-  puppet?.dispose();root.removeFromParent();copy.removeFromParent()
+  runner?.dispose();puppet?.dispose();root.removeFromParent();copy.removeFromParent()
   for(const m of group.children){m.geometry.dispose();m.material.dispose()}
   for(const m of copy.children)m.material.dispose()
  }
- return {root,show,pose,group:copy,nativeScale:scale,origin,yaw,half:(size.x+.34*size.z)*scale*.5,radius:.53*scale*Math.max(size.y,size.z)+.085,dispose}
+ return {core,size,root,show,pose,centre,group:copy,nativeScale:scale,origin,yaw,half:(size.x+.34*size.z)*scale*.5,radius:.53*scale*Math.max(size.y,size.z)+.085,dispose}
 }
 function studio(){
  const bounds=new T.Box3()
@@ -188,6 +215,8 @@ export function makeStage(scene){
  let stage
  return {
   begin(...args){stage??=createStage(scene);return stage.begin(...args)},
+  get ownsCamera(){return !!stage?.ownsCamera},
+  get insertCamera(){return stage?.insertCamera},
   reset(){stage?.reset()},
   tick(...args){stage?.tick(...args)},
   overlay(renderer){stage?.overlay(renderer)}
@@ -223,6 +252,36 @@ const lights=Array.from({length:12},()=>{
  root.add(star);star.renderOrder=8;return star
 })
 
+const jumpFX=[]
+function jumpEffect(){
+const foot=effect(new T.RingGeometry(.83,1,56),0x63ffbd)
+foot.rotation.x=-Math.PI/2
+const sparks=Array.from({length:16},()=>{
+ const o=new T.Sprite(new T.SpriteMaterial({map,transparent:true,blending:T.AdditiveBlending,depthWrite:false,color:0x66ffca}))
+ root.add(o);return o
+})
+return {foot,sparks}
+}
+function drawJump(j,from,to,age,hit,u,coil){
+ const {foot,sparks}=jumpFX[j]??=jumpEffect()
+ const k=coil*(1-ss(age,.45,.66))
+ foot.visible=k>.001
+ foot.position.copy(from);foot.position.y+=.045
+ foot.scale.setScalar(.28+.77*coil+.55*u);foot.material.opacity=.7*k
+ for(const [i,o] of sparks.entries()){
+  const flash=i===0
+  const p=i/sparks.length
+  const v=Math.max(0,u-p*.41)
+  o.visible=age<hit+.17
+  o.position.copy(from).lerp(to,flash?1:u?v/u:0)
+  if(!flash){
+   o.position.y+=.18+.17*Math.sin(i*3.4+age*7)
+   o.position.x+=.28*Math.sin(i*4.2)
+  }
+  o.scale.setScalar(flash?4.8:.45+.38*(1-p))
+  o.material.opacity=flash?ss(age,hit-.14,hit)*(1-ss(age,hit,hit+.16)):(.36*k+.67*ss(u,0,.3))*(1-p)*(1-ss(age,hit-.13,hit+.14))
+ }
+}
 const slices=184
 const beam=[0xfffdee,0x7cffff,0x448bff].map((color,j)=>{
  const o=effect(new T.CylinderGeometry(1,1,1,48,slices,true),color)
@@ -238,7 +297,7 @@ const trails=Array.from({length:26},(_,i)=>effect(new T.CylinderGeometry(.009,.0
 const up=new T.Vector3(0,1,0)
 const lamp=new T.PointLight(0x70ffef,0,19)
 root.add(lamp)
-let cutSide=1,inShot=false
+let cutSide=1,inShot=false,shotCamera
 
  root.visible=false
  const drawFormula=equation($('app'),{checked:true})
@@ -285,21 +344,36 @@ let cutSide=1,inShot=false
   const {tuners,others,choice}=e.stage20
   const refs=[...tuners,...others].map(m=>[...previous].find(o=>o.userData.i===m.j&&o.userData.p===e.p))
   if(refs.some(o=>!o))return false
-  const list=refs.map((o,j)=>capture(o,j<tuners.length?0:1))
+  const list=refs.map((o,j)=>capture(o,j<tuners.length?0:1,e.stage20.lead,s.models?.[o.userData.id]??o.userData.id))
   if(list.some(o=>!o)){list.forEach(o=>o?.dispose());return false}
   for(const a of list)root.add(a.root)
   returning=e
-  active={e,list,choice}
+  const starts=e.stage20.lead?refs.map(o=>({at:o.position.clone(),q:o.quaternion.clone(),scale:o.scale.clone()})):null
+  active={e,list,choice,starts}
+  // The on-summon marker belongs to the resulting monster, not the jumper.
+  if(starts){
+   // The result slot is still empty. Its resolve star would precede take-off.
+   if(s.cues)for(let i=s.cues.length-1;i>=0;i--){
+    const c=s.cues[i]
+    if(c.kind==='resolve'&&c.code===e.stage20.result&&c.key===10*e.p+e.i)s.cues.splice(i,1)
+   }
+   const cue=s.cues?.find(c=>c.kind==='on'&&c.code===e.stage20.result&&c.key===10*e.p+e.i)
+   if(cue){active.marker=cue;s.cues.splice(s.cues.indexOf(cue),1)}
+  }
   s.skip20=false
   e.portal.dispose();e.portal=null;e.closed=true
   return true
  }
+ let device
  function tick(s,xAt,cam,me,foe){
+  const renderer=device
   fitReturn(cam,s)
   if(!active)return
   const {e,list}=active
   const {tuners,others,seconds}=e.stage20
-  const time=frame20(e.age,e.stage20.anime)
+  const jump=active.starts,age=Math.max(0,e.age),lead=e.stage20.lead||0
+  const hit=lead+1.78/2.7
+  const time=jump&&age<hit?1.78*age/hit:frame20(age-lead,e.stage20.anime)
   if(s.phase==='ready'||time>=8.73||e.cancelled||e.o.parent==null||s.interrupt20){reset();return}
   if(s.driving20||s.skip20){active.choice='ride';e.stage20.choice='ride'}
   const pilot=e.p?foe:me
@@ -310,74 +384,204 @@ let cutSide=1,inShot=false
   const a=list[0],b=list[tuners.length]
   const n=others.reduce((v,m)=>v+m.level,0),ringCount=tuners.reduce((v,m)=>v+m.level,0)
   const starTime=i=>4.97+i*Math.min(.23,1.37/Math.max(1,n-1))
-  const slot=e.o.followX??-3.85,offset=Math.abs(slot)<1.9?0:slot>0?4.25:-3.85
-  const height=offset===0?5.86:offset>0?5.58:4.53
+  const slot=active.slot??=e.o.followX??-3.85,offset=Math.abs(slot)<1.9?0:slot>0?4.25:-3.85
+  const ordinaryHeight=offset===0?5.86:offset>0?5.58:4.53
+  let height=ordinaryHeight
   root.position.set(pilot.position.x+offset,0,z0)
+  if(jump&&!active.local){
+   for(const p of jump)p.at.sub(pilot.position)
+   active.local=true
+  }
+  if(active.marker&&age>=e.start){
+   ;(s.cues??=[]).push(active.marker)
+   active.marker=null
+  }
   const blue=active.choice==='blue'&&time>=.48&&time<7.88
   active.blue=blue;active.time=time;active.n=n;active.r=ringCount;active.b=b
   $('skip20').hidden=active.choice==='ride'||time>=7.88
   $('app').toggleAttribute('data-studio',blue)
   $('flash20').style.opacity=active.choice==='blue'?f(7.49,7.81)*(1-f(7.95,8.61)):0
   root.visible=!blue
+  if(jump&&renderer&&age<e.start&&e.o.actor){
+   const body=e.o.children[0]
+   if(!active.warm){
+    const mats=new Set()
+    body.traverse(m=>{if(m.isMesh&&m.material?.uniforms?.albedo)mats.add(m.material)})
+    active.warm={mats:[...mats],maps:[...new Set([...mats].map(m=>m.uniforms.albedo.value))],step:0}
+   }
+   const w=active.warm
+   if(w.mats.length&&w.step<2){
+    const state=w.mats.map(m=>m.transparent)
+    try{
+     const translucent=w.step++===0
+     for(const m of w.mats)m.transparent=translucent
+     renderer.compileAsync(body,cam,scene).catch(err=>console.warn('模型预编译失败',err))
+    }finally{w.mats.forEach((m,i)=>m.transparent=state[i])}
+   }else if(w.maps.length){
+    const map=w.maps.pop()
+    if(map?.image?.width)renderer.initTexture(map)
+   }
+  }
+  for(const {foot,sparks} of jumpFX){foot.visible=false;for(const o of sparks)o.visible=false}
  const sweep=f(3.05,5.16),blast=f(6.94,7.48),clear=f(7.91,8.65),settle=f(10.1,12.66)
  const path=(o,z,y=height)=>o.position.set(curve(z),y,z)
  // Anticipate, spring up, then dive onto the ring axis without side drift.
  const coil=f(.02,.49)*(1-f(.5,.99)),launch=f(.41,1.65)
+ if(!jump){
  path(a.root,-2+.33*coil-6*launch,height+.64*(1-launch)-.46*coil+.83*Math.sin(Math.PI*launch))
  a.show(time*.66,3.1,2.9,-2.82,1-f(1.38,1.88),0,f(.95,1.46),0,.78*coil)
  a.root.rotation.x=.17*coil-.63*f(.48,1.23)
  a.root.rotation.z=.12*Math.sin(launch*Math.PI)
+ }
  const crouch=f(1.18,2.07)*(1-f(2.1,3.19))
  const lift=f(2.06,3.78),thrust=f(2.68,4.03)*(1-f(4.47,5.52))
- const middle=dual?9:8
+ // Work in rider coordinates. Keep a runway behind the first ring even for the foremost material.
+ if(jump&&!active.layout){
+  const starts=jump.map((p,j)=>{
+   const at=p.at.clone().add(list[j].centre.clone().multiply(p.scale).applyQuaternion(p.q))
+   at.x-=offset
+   return at
+  })
+  const runners=starts.slice(tuners.length)
+  const order=runners.map((_,j)=>j).sort((a,b)=>runners[a].z-runners[b].z)
+  // Size once from all non-tuners in their field scale so wing beats cannot pump the rings.
+  const spans=runners.map((_,j)=>{
+   const k=tuners.length+j,dim=list[k].size.clone().multiply(jump[k].scale)
+   return Math.max(dim.x,dim.y)
+  })
+  const largest=Math.max(...spans)
+  const weight=ss(largest,6,18)
+  const request=Math.max(.88,...order.map((j,rank)=>{
+   const lane=split?Math.abs(rank/(order.length-1)-.5):0
+   const extent=list[tuners.length+j].core
+   return (extent+lane*Math.hypot(1.6,2.25))/.945
+  }))
+  const oldNear=Math.max(4,...runners.map(p=>3.6-p.z),...starts.slice(0,tuners.length).map(p=>-p.z-2.6))
+  const lead=Math.max(...runners.map(p=>-p.z))
+  const middle=lerp(oldNear+4,Math.max(10,lead+1.7),weight)
+  const near=lerp(oldNear,middle-1.7,weight)
+  const impact=tuners.map((_,j)=>middle+3.55*weight+(j-(tuners.length-1)/2)*3.5)
+  const births=tuners.flatMap((m,j)=>Array(m.level).fill(j))
+  // Keep the entrance on the approach, independent of rim size.
+  // Use the live rider camera once, before any optional cut-in.
+  cam.updateMatrixWorld()
+  const vp=new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
+  const project=(d,x,y)=>{
+   const yaw=Math.PI+Math.atan((curve(-d+1)-curve(-d-1))*.5)
+   return new T.Vector4(root.position.x+curve(-d)+x*Math.cos(yaw),y,z0-d-x*Math.sin(yaw),1).applyMatrix4(vp)
+  }
+  const {radius,axisHeight}=fitRadius(request,ordinaryHeight,[near,middle,...impact],project)
+  active.layout={axisHeight,oldNear,weight,radius,spans,runners,order,near,middle,impact,births}
+ }
+ const {near,middle,impact,births,runners,order}=active.layout??{middle:dual?9:8}
+ const {oldNear,weight=0,radius=2.8,spans}=active.layout??{}
+ height=active.layout?.axisHeight??ordinaryHeight
  const end=split?middle-1.85:middle
+ const spread=j=>dual?3.25*(j/(tuners.length-1)-.5):0
  const hoopDepth=i=>{
+  if(jump){
+   const lane=ringCount===1?near:ringCount===3?[near,middle,middle+9.1][i]:
+    near+(ringCount===2?8:13.1)*i/(ringCount-1)
+   const fraction=i/Math.max(1,ringCount-1)
+   const fan=near+fraction*(middle-near+7)
+   const opening=lerp(f(1.78,2.91),f(2.67,5.14),weight)
+   return lerp(impact[births[i]],lerp(lane,fan,weight),opening)+12*f(6.56,8)
+  }
   const lane=ringCount===3?[3,8,15][i]:ringCount===4?[3,7,11,16][i]:middle+12*(i/Math.max(1,ringCount-1)-(ringCount===1?0:.5))
   const depth=middle+1.30*(lane-middle)
   const entrance=i===0?Math.max(1.5,depth)-Math.max(0,Math.max(1.5,depth)-middle+4)*f(3.95,4.97):depth
   return lerp(i===3?16:8,entrance,f(1.44,2.54))+12*f(6.56,8)
  }
  const gate=z0-hoopDepth(0)
- const z=lerp(1.05+.39*crouch-1.1*lift,-end,sweep)
+ let z=lerp(1.05+.39*crouch-1.1*lift,-end,sweep)
+ if(jump){
+  for(let j=0;j<tuners.length;j++){
+  const a=list[j],start=jump[j],from=start.at.clone(),run=jump[tuners.length].at.clone()
+  from.x-=offset;run.x-=offset
+  const target=new T.Vector3(curve(-impact[j])+spread(j),height+.36*spread(j),-impact[j])
+  const turn=ss(age,0,.22),coil=ss(age,.17,.46),push=ss(age,.43,.58)
+  const u=T.MathUtils.clamp((age-.46)/(hit-.46),0,1)
+  const rise=u*(1.65-.65*u),travel=u*(1.25-.25*u)
+  const face=new T.Quaternion().setFromAxisAngle(up,Math.atan2(target.x-from.x,target.z-from.z))
+  const frame=22+4*coil+10*push+17*u
+  a.show(age,3,3,0,1-ss(age,hit-.025,hit+.105),0,.17*coil+.83*ss(age,hit-.18,hit),0,0,{frame,blend:ss(age,.09,.42)})
+  a.root.scale.copy(start.scale).multiplyScalar(1+.23*ss(u,0,.74))
+  // Pivot into a side-on wind-up, unwind into the take-off heading.
+  const side=new T.Quaternion().setFromAxisAngle(up,Math.atan2(run.x-from.x,run.z-from.z))
+  a.root.quaternion.copy(start.q).slerp(side,turn*.73).slerp(face,ss(age,.30,.61))
+  a.root.rotateX(.14*coil-.42*push+.33*u)
+  a.root.rotateZ(-.13*Math.sin(turn*Math.PI)+.1*Math.sin(u*Math.PI))
+  const anchor=a.centre.clone().multiply(start.scale).applyQuaternion(a.root.quaternion)
+  a.root.position.copy(from).add(anchor)
+  a.root.position.x=lerp(a.root.position.x,target.x,travel)
+  a.root.position.z=lerp(a.root.position.z,target.z,travel)
+  a.root.position.y=lerp(a.root.position.y,target.y,rise)+3.35*u*(1-u)
+  drawJump(j,from,a.root.position,age,hit,u,coil)
+  }
+  for(const [rank,j] of order.entries()){
+   const b=list[tuners.length+j],runner=jump[tuners.length+j],origin=runners[j]
+   const lane=split?rank/(order.length-1)-.5:0
+   const delay=split?.42*(lane+.5):0
+   const t=time-delay
+   const u=T.MathUtils.clamp((t-1.78)/1.25,0,1),align=lerp(ss(t,1.78,3.03),ss(t,.12,2.72),weight)
+   const span=2.13-delay*.55
+   const v=T.MathUtils.clamp((t-3.03)/span,0,1)
+   const join=oldNear-2.25,runup=join+origin.z,goal=oldNear+4-3.1*lane
+   // Limit join velocity so a long approach cannot overshoot and come back.
+   const speed=Math.min(2*runup/1.25,2.5*(goal-join)/span)
+   const forward=t<3.03?-origin.z+runup*u*u*(3-2*u)-speed*1.25*u*u*(1-u):
+    join+(goal-join)*v*v*(3-2*v)+speed*span*v*(1-v)*(1-v)
+   const glide=Math.max(-origin.z,Math.max(10,Math.max(...runners.map(p=>-p.z))+1.7)-3.1*lane)
+   const depth=lerp(forward,lerp(-origin.z,glide,ss(t,.38,5.16)),weight)
+   const dz=-depth
+   if(!j)z=dz
+   const yaw=Math.PI+Math.atan((curve(dz+1)-curve(dz-1))*.5)
+   // Before alignment a large wing can extend beyond the entrance plane from outside the ring.
+   const inside=weight>0?t>2.08:align>=1
+   const sweepGate=gate-weight*radius*1.32*(1-ss(t,2.18,4.22))
+   b.show(age,0,0,yaw,1-f(6.22,6.94),sweepGate,0,inside?1:0,.4*crouch,{blend:ss(age,0,.35),fieldScale:runner.scale})
+   b.root.quaternion.slerp(runner.q,1-align)
+   b.root.rotateX(-.14*Math.sin(Math.PI*u)-.19*thrust)
+   b.root.rotateZ(-.17*Math.sin(Math.PI*u)*Math.sign(origin.x))
+   const x=curve(dz)+lane*(offset>0?1.6:-1.6),y=height-lane*2.25
+   b.root.position.set(lerp(origin.x,x,align),lerp(origin.y,y,align)+.55*Math.sin(align*Math.PI),dz)
+  }
+ }else{
  path(b.root,z,height-1.16*(1-lift)-.46*crouch+.56*Math.sin(lift*Math.PI)-.12*Math.sin(sweep*Math.PI*2))
  b.show(time*.5+.48*lift,4.55,3.64,-2.82,1-f(6.22,6.94),gate,0,1,.85*crouch)
  b.root.rotation.x=.16*crouch+.18*Math.sin(Math.PI*lift)-.79*thrust
  b.root.rotation.z=.09*crouch-.16*thrust*Math.cos(sweep*Math.PI)
+ }
 
- for(let j=1;j<tuners.length;j++){
+ if(!jump)for(let j=1;j<tuners.length;j++){
   const o=list[j];o.show(time,2.8,2.8,-2.82,1-f(1.45,2.15),0,f(1,1.55),0)
   path(o.root,-5.7-10.3*launch,height+1.36*(1-launch))
  }
- for(let j=1;j<others.length;j++){
+ if(!jump)for(let j=1;j<others.length;j++){
   const o=list[j+tuners.length];o.show(time,3.48,2.78,-2.82,1-f(5.61,6.35),gate,0,1)
   path(o.root,lerp(-1.85,-middle-1.85-(j-1)*3,f(2.2,4.13)),height+.68*(1-lift))
  }
  const insert=active.choice==='close'&&time>=2.74&&time<6.37
  document.body.dataset.view=insert?'close':'ride'
  if(insert){
+  shotCamera=cam
   if(!inShot)cutSide=root.position.x>0?-1:1
-  const side=cutSide,travel=f(2.74,6.37)
-  const focus=split?lerp(z,list[tuners.length+1].root.position.z,.5):z
-  const aim=focus-(split?-.38:1.18)*(1-sweep)
-  const x=root.position.x+curve(aim)
-  const y=height+(b.root.position.y-height)*.66
-  const distance=split?10.45:dual?9.25:8.12
-  const angle=Math.min(lerp(.87,1.31,travel),Math.asin(T.MathUtils.clamp((7.35-side*root.position.x)/distance,.25,1)))
-  cam.position.set(x+side*distance*Math.sin(angle),y-.82+.45*travel,z0+aim+distance*Math.cos(angle))
-  cam.lookAt(x,y,z0+aim)
-  cam.fov=split?lerp(49,42,travel):dual?lerp(34,45,travel):lerp(38,42,travel)
-  cam.updateProjectionMatrix()
-  cam.updateMatrixWorld()
+  passCamera(cam,active,root,list.slice(tuners.length),cutSide,f(2.74,6.37),radius,curve,age-(active.lastShot??age))
+  active.lastShot=age
  }
  inShot=insert
  hoops.forEach((h,i)=>{
  if(i>=ringCount){h.visible=false;return}
  const depth=hoopDepth(i)
  path(h,-depth)
+ if(jump&&dual){
+  const dx=spread(births[i])*(1-f(1.78,2.91))
+  h.position.x+=dx;h.position.y+=.36*dx
+ }
  h.rotation.y=Math.PI+Math.atan((curve(-depth+1)-curve(-depth-1))*.5)
- h.scale.setScalar(.001+2.8*f(1.78+i*.17,2.52+i*.17))
+ h.scale.setScalar(.001+radius*f(1.78+i*.17,2.52+i*.17))
  h.visible=time>1.78&&time<8.33
- h.children.forEach((o,j)=>{o.material.blending=j===2?T.AdditiveBlending:T.NormalBlending;o.material.opacity=[.99,.84,.29][j]*(1-f(7.35,8.05))})
+ h.children.forEach((o,j)=>{o.material.blending=j===2?T.AdditiveBlending:T.NormalBlending;o.material.opacity=[.99,.84,.29][j]*(1-f(7.35,8.05))*(1-weight*(j===2?.56:.12))})
  })
  document.body.dataset.depth=[-z,...(split?[-list[tuners.length+1].root.position.z]:[])].map(d=>d.toFixed(2)).join(',')
  let lit=0
@@ -405,11 +609,13 @@ let cutSide=1,inShot=false
  o.visible=power>.001
  if(!o.visible)return
  const pos=o.geometry.attributes.position
- const radius=(.13+blast*(1.59+.31*(1-f(7.48,7.99))))*[1,1.17,1.36][j]
+ const baseWidth=(.13+blast*(1.59+.31*(1-f(7.48,7.99))))*[1,1.17,1.36][j]
  for(let i=0;i<=slices;i++){
  const travel=i<56?i*.5:28+(i-56)*2.5
  const depth=lerp(-15,10,f(6.38,6.89))-travel*f(6.38,6.99)
- const x=curve(depth),width=radius*(1-(offset<0?0:offset>0?.72:.49)*ss(depth,-14,12))
+ // Keep the near end clear of the rider, spread the expansion along the course to avoid a bulge.
+ const gain=1+(radius/2.8-1)*T.MathUtils.clamp((12-depth)/42,0,1)
+ const x=curve(depth),width=baseWidth*gain*(1-(offset<0?0:offset>0?.72:.49)*ss(depth,-14,12))
  for(let k=0;k<=48;k++){
  const angle=k*Math.PI/24
  pos.setXYZ(i*49+k,x+Math.sin(angle)*width,height+Math.cos(angle)*width,depth)
@@ -434,9 +640,13 @@ let cutSide=1,inShot=false
  $('app').dataset.sync20=blue?'blue':insert?'close':time>=7.88?'return':'ride'
  }
  function overlay(renderer){
+  device=renderer
   if(!active?.blue)return
   renderBlue??=studio()
   renderBlue(renderer,active.list,active.time,active.r,active.n,active.e.stage20.tuners.length)
  }
- return {begin,tick,overlay,reset,get ownsCamera(){return !!active&&active.choice!=='ride'}}
+ return {begin,tick,overlay,reset,
+  get ownsCamera(){return !!active&&active.choice!=='ride'},
+  get insertCamera(){return inShot?shotCamera:null}
+ }
 }

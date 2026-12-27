@@ -1128,7 +1128,9 @@ function tick(now){
  s.readyBack70=aim.readyBacks()
  s.hoverSlot=aim.hoverSlot
  s.driving20=manual
- s.interrupt20=!!(game?.prompt&&game.prompt.kind!=='SELECT_IDLECMD'&&!game.summoning&&game.prompt.kind!=='SELECT_BATTLECMD')||!!s.fall||!!s.closeup||s.action>=0
+ // The next decision can arrive with the summon. It cannot interrupt the
+ // current presentation until the controls actually accept a response.
+ s.interrupt20=!!(!busy&&game?.prompt&&game.prompt.kind!=='SELECT_IDLECMD'&&!game.summoning&&game.prompt.kind!=='SELECT_BATTLECMD')||!!s.fall||!!s.closeup||s.action>=0
  const speed=String(road(dt,s))
  if(audio)mix.roadside(moving&&!s.fall?roadsideView():null)
  aim.draw(now)

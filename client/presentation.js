@@ -547,8 +547,10 @@ export function createPresentation({seat,names,assets,view,sound,current,
       if(tuners.length&&others.length){
        const allow=!p||document.getElementById('op20').getAttribute('aria-checked')==='true'
        const choice=allow?document.getElementById('sync20').value:'ride'
-       const anime=choice==='blue',seconds=elapsed(8,anime)
-       plan.stage20={tuners,others,choice,seconds,anime}
+       const anime=choice==='blue'
+       const jump=choice==='ride'||choice==='close'
+       const lead=jump?.36:0,seconds=elapsed(8,anime)+lead
+       plan.stage20={result:c.code,tuners,others,choice,seconds,anime,lead}
        plan.start=seconds;plan.title=seconds*1000;plan.voice=seconds*1000-310
        plan.duration=Math.max(plan.duration,seconds*1000+260)
       }

@@ -373,9 +373,25 @@ export function formation(scene,renderer){
  }
  const labelLayout=placeLabels(),_roadTurn=new T.Quaternion()
  let packed={goals:new Map()},watch=null
+ // The cut-in has its own material copies. Keep unrelated followers out of
+ // that lens only, restoring the formation before other render passes.
+ const hiddenForShot=[]
+ const afterField=scene.onAfterRender
+ scene.onAfterRender=function(renderer,world,cam,...args){
+  if(hiddenForShot.length&&cam===theatre.insertCamera){
+   for(const o of hiddenForShot)o.visible=true
+   hiddenForShot.length=0
+  }
+  afterField?.call(this,renderer,world,cam,...args)
+ }
  const beforeField=scene.onBeforeRender
  scene.onBeforeRender=function(renderer,world,cam,...args){
   beforeField?.call(this,renderer,world,cam,...args)
+  if(cam===theatre.insertCamera){
+   for(const o of cards.children)if(o.visible&&o.userData.i<5){
+    hiddenForShot.push(o);o.visible=false
+   }
+  }
   if(cam.isPerspectiveCamera)groupView(cam,cards,theatre.ownsCamera)
   if(cam.isPerspectiveCamera&&packed.slots?.size)labelLayout(cards,cam)
   if(watch&&cam.isPerspectiveCamera)watchField(cam,watch.o,watch.player)
@@ -640,6 +656,7 @@ export function formation(scene,renderer){
       t-lastPose.time<.024&&((i+p+poseFrame)&1)===0
      if(!reuse&&!entering&&(!active||s.strike?.echo!=null)){
       o.pose(t+i*.63,null)
+      o.materialPhase=t+i*.63
       if(passive){
        const stamp=lastPose??{}
        stamp.time=t;stamp.frame=poseFrame;stamp.guard=o.guard
@@ -652,7 +669,10 @@ export function formation(scene,renderer){
       if(s.duelWindow70&&s.action!==10*p+i&&s.target!==10*p+i)o.visible=false
      }
      o.children[2].material.opacity=.24
-    }else if(!events.some(e=>e.o===o&&e.type==='in'))o.pose(t+i*.63,active?k:null)
+    }else if(!events.some(e=>e.o===o&&e.type==='in')){
+     o.pose(t+i*.63,active?k:null)
+     o.materialPhase=t+i*.63
+    }
    }else{
     const turning=s.flip?.p===p&&s.flip.i===i
     if(turning){
