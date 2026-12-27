@@ -1,5 +1,5 @@
 // Usage: node tools/check-actors.mjs <pack> [overlay]
-import {readFileSync,readdirSync} from 'node:fs'
+import {readFileSync,readdirSync,existsSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {gunzipSync} from 'node:zlib'
 import {actorFiles,readProfiles} from '../server/actor-files.mjs'
@@ -38,4 +38,11 @@ console.log('可解码模型',valid.size,'/',actors.size)
 for(const deck of presets){
  const list=new Set([...deck.main,...deck.extra].filter(c=>catalog[c]?.type&1))
  console.log(deck.name,[...list].filter(c=>valid.has(c)).length,'/',list.size)
+}
+
+// Development delivery gate. Legacy packs can still be opened by the game.
+const registry=dirs.map(dir=>resolve(dir,'local/size69')).reverse().find(d=>existsSync(d))
+if(registry||process.env.RD_SIZE_LEDGER){
+ const {verify}=await import('./size-gate.mjs')
+ await verify(dirs,registry||process.env.RD_SIZE_LEDGER)
 }

@@ -70,3 +70,12 @@ const rows=[row,{...row,slot:0,enemy:true},{...row,slot:1,zone:4},{...row,slot:5
 assert.equal(availableBacks({kind:'SELECT_CHAIN',rows}),4)
 assert.equal(availableBacks({kind:'SELECT_CARD',rows}),0)
 console.log('escort regression passed')
+
+// Dedicated and legacy shared Accel rigs have different neutral mesh units.
+{
+ const dragon={actor:{code:30983281,rig983:{wii60:{}},span:8.25,height:.554},perform983:{spec:{majestic:true}}}
+ assert.equal(bodySize(dragon),8.25*(1+.68*(1-.554)))
+ dragon.actor.parts=[[null,[0,0]]]
+ dragon.actor.bodyLayouts={30983281:{length:.15,target:4.06,count:1},44508094:{length:.15,target:3.86,count:1}}
+ assert.equal(bodySize(dragon),4.06/.15)
+}
