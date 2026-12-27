@@ -33,7 +33,8 @@ function join(p){
 try{
  join(0);join(1)
  await until(()=>messages[0]?.online[1]&&messages[1]?.online[0])
- send(0,'ready');send(1,'ready');send(0,'keys',{gas:true})
+ for(const p of [0,1])send(p,'ready',messages[p].track.revision==null?{}:{trackHash:messages[p].track.hash})
+ send(0,'keys',{gas:true})
  await until(()=>messages.every(m=>m.stage==='duel'))
  assert.equal(messages[0].game.first,0)
  send(1,'keys',{manual:true,gas:true})
