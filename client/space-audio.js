@@ -19,6 +19,10 @@ export function spans(track){
     start=null;low=12
    }
   }
+ }else if(track.id==='wrgp-anime'){
+  // Stadium roof sections and overhead gantries in track metres.
+  for(const [a,b] of [[104,130],[167,187],[230,250]])add(a,b,'bridge')
+  for(const m of [545,1220,2190,3140,4510,5380])add(m,m,'arch')
  }else if(track.id==='wrgp-circuit'||track.id==='earthbound-condor'){
   // Same station conversion as the district renderer, including module rounding.
   const gp=track.id==='wrgp-circuit',unit=L/(128*Math.round(L*1.85/128))
@@ -108,6 +112,7 @@ export function acoustics(ctx,drive,master,shots,pressure=drive){
   const peak=(kind==='arch'?.32:.44)*amount*Math.pow(power,1.35)
   g.gain.setValueAtTime(0,t)
   g.gain.linearRampToValueAtTime(peak,t+duration*.18)
+  g.gain.linearRampToValueAtTime(peak*.48,t+duration*.49)
   g.gain.exponentialRampToValueAtTime(.0001,t+duration)
   src.connect(filter).connect(g).connect(pressure)
   shots.add(src);src.onended=()=>shots.delete(src)

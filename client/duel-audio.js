@@ -157,7 +157,7 @@ export function ride(on,r,w,brake,duel=false,manual=false,fall=null,track=null,m
  if(!live||!r||fall)space.clear()
  if(fall){follow(drive.gain,0,.016);prev={};return}
  if(!live||!r){follow(drive.gain,0,live&&duel?.32:.04);prev={};wall=false;return}
- const focus=duel?(manual||Math.abs(r.x||0)>5.4?.82:.46):1
+ const focus=duel?(manual||Math.abs(r.x||0)>5.4?.90:.64):1
  const target=focus*(dialog?.64:1)*(t<dip?.78:1)
  follow(drive.gain,target,target<drive.gain.value?.074:duel?.38:.14)
  const v=r.speed||0,x=r.x||0,u=clamp(v/220),ax=Math.abs(x),side=Math.sign(x)

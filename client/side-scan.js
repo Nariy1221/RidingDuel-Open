@@ -125,7 +125,15 @@ export function sideScan(){
  }
  return function scan(view,step){
   for(const row of bins)row.fill(100)
-  if(view.model){
+  if(view.track?.id==='wrgp-anime'){
+   // Pairs of light posts outside the arena. Gantries replace five pairs.
+   const m=view.m%view.track.route.length
+   const station=502+47*Math.round((m-502)/47)
+   if(station>=502&&station<=5343&&![549,1207,2194,3134,4497].includes(station)){
+    const z=m-station
+    for(const x of [-8.94,8.94])emit(x,z-.22,z+.22)
+   }
+  }else if(view.model){
    let grid=models.get(view.model)
    if(!grid){grid=gridFor(view.model);models.set(view.model,grid)}
    grid.advance();grid.sample(emit)

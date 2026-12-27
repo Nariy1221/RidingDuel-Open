@@ -147,3 +147,16 @@ import {spaceAt,spans,acoustics} from '../client/space-audio.js'
   assert.equal(starts,v===45?0:3)
  }
 }
+
+{
+ const track={id:'wrgp-anime',route:{length:5698.878}}
+ const scan=sideScan()
+ const sample=m=>scan({track,m,x:-6,speed:180},2)
+ const [left,right]=sample(500)
+ assert(left.lamp>.8&&right.lamp<.1)
+ assert(sample(547).every(s=>s.lamp===0))
+ assert(spaceAt(track,110,108).room>0)
+ assert.equal(spaceAt(track,546,544).entry.kind,'arch')
+ assert.equal(spaceAt(track,track.route.length+546,track.route.length+544).entry.kind,'arch')
+ assert.equal(spaceAt(track,546,420).entry,null)
+}
