@@ -4,7 +4,7 @@
 
 Race for the first turn, then duel while you ride. Play against the computer or share a screen with a friend. Choose from six starter decks or build your own.
 
-This source tree is **0.12.0**. The download table lists published versions.
+This source tree is **0.13.0-rc.1**. The download table lists published versions.
 
 ## Download
 
@@ -51,6 +51,13 @@ Still seeing one track? Check that `Pack/maps/` contains matching copies of `rou
 - **Build decks** by opening `/decks` on the local multiplayer address. Import or export YDK files there. Export your decks before switching browsers or ports.
 
 ## Major updates
+
+### 0.13.0-rc.1 · Riding, presentation and local replays (local candidate)
+
+- Switch between four chase distances. The overview camera uses a stable pose to reduce movement from wing beats.
+- Support two WRGP routes and refine starts, lane changes, braking, passing sounds and echoes.
+- Improve Synchro framing and keep unrelated monsters at their usual size. Set cards use 80% opacity until hovered or playable. Playable cards glow gold.
+- Review key moments from either seat in local replays. Add a separate debugging console, diagnostics export and validation of monster scale and model selection.
 
 ### 0.12.0 · Animations for 52 monsters and a wider camera view
 
