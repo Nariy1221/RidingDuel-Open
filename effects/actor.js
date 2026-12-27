@@ -537,6 +537,7 @@ export function animatedActor(data,env={}){
   bounds.union(geometry.boundingBox)
   geometry.boundingBox=null
  }
+ root.overviewBounds=bounds.clone()
  root.dimensions=bounds.getSize(new T.Vector3())
  if(cfg?.aura&&!data.fixed){
   root.aura=createAura(halo,root,tracks,cfg)

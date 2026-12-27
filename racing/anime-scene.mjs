@@ -942,7 +942,15 @@ function draw(c,game,me,cheap){
   }
   game.userData.prepareRoadView?.(c)
   place(c,cam)
+  // The overview can rise above the stadium roof. Cut foreground structures
+  // only in the map pass. The separate actor pass keeps its own depth.
+  const overhead=c.userData.monsterOverview&&c.position.y>12
+  if(overhead){
+   cam.near=Math.max(cam.near,c.position.y*.76)
+   cam.updateProjectionMatrix()
+  }
   sky.position.copy(cam.position);r.render(scene,cam)
+  if(overhead)r.clearDepth()
  }finally{
   globe.visible=rings.visible=true
   r.setRenderTarget(rt);r.autoClear=auto

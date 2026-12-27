@@ -58,6 +58,8 @@ export function riderView(cam,me,state,wii,curve){
  if(wide&&(lobby||!field))panorama(false)
  if(overview.hidden!==(lobby||!field))overview.hidden=lobby||!field
  active=wide&&!lobby&&!state.fall&&!state.closeup
+ cam.userData.monsterOverview=false
+ overviewCamera=active?cam:null
  if(active)return
  if(lobby&&!state.closeup){
   if(index)select(0)
@@ -137,18 +139,20 @@ function protectLens(cam,me,state,wii,curve){
 }
 
 // Only fit the skinned bodies, never attack particles, scenery or HUD sprites.
-// Use a low sampling rate and damp shrinking to avoid tracking every wingbeat.
+// Hold the framing between changes of formation.
 const bounds=new Box3(),part=new Box3(),centre=new Vector3(),target=new Vector3()
 const from=new Vector3(),to=new Vector3()
 const corner=new Vector3(),right=new Vector3(),up=new Vector3(),back=new Vector3()
 const bodies=Array.from({length:10},()=>new Box3())
-let last=0,scan=0,side=1
+let last=0,scan=0,side=1,overviewCamera,roster=''
+const fixedAim=new Vector3(),fixedEye=new Vector3()
 export function groupView(cam,cards,paused=false){
+ if(active&&cam!==overviewCamera)return
  if(paused||!active){last=0;return}
  const now=performance.now()
  if(!last||now>=scan){
   scan=now+100
-  let count=0,teams=0
+  let count=0,teams=0,key=String(cam.aspect)
   bounds.makeEmpty()
   for(const o of cards.children){
    if(!o.visible||o.fixed||o.userData.i>=5||o.position.z>10||o.position.z< -110)continue
@@ -156,7 +160,11 @@ export function groupView(cam,cards,paused=false){
    if(!body)continue
    const hull=bodies[count]?.makeEmpty()
    if(!hull)break
-   if(!o.actor)hull.expandByObject(body)
+   key+=':'+o.id
+   // Use the neutral pose, never a moving wing, spell or exhaust trail.
+   if(o.overviewBounds&&!o.overviewBounds.isEmpty()){
+    hull.copy(o.overviewBounds).applyMatrix4(body.matrixWorld)
+   }else if(!o.actor)hull.expandByObject(body)
    else for(const mesh of body.children){
     if(!mesh.visible||!mesh.geometry)continue
     mesh.geometry.computeBoundingBox()
@@ -168,12 +176,15 @@ export function groupView(cam,cards,paused=false){
   if(bounds.isEmpty()){last=0;return}
   bounds.getCenter(target)
   // Fit each rank separately from across the track, leaving room for HUD.
+  const changed=!last||key!==roster
   if(!last)side=target.x>0?-1:1
   // Keep the eye inside the road corridor instead of behind buildings.
   const height=bounds.max.y-bounds.min.y
   const tilt=MathUtils.smoothstep(Math.max(height,(bounds.max.z-bounds.min.z)*.46),5,14)
-  if(teams===3&&bounds.max.x-bounds.min.x>bounds.max.z-bounds.min.z)back.set(0,.44,.9).normalize()
-  else back.set(side*MathUtils.lerp(.68,.38,tilt),MathUtils.lerp(.68,.92,tilt),.115).normalize()
+  if(changed){
+   if(teams===3&&bounds.max.x-bounds.min.x>bounds.max.z-bounds.min.z)back.set(0,.44,.9).normalize()
+   else back.set(side*MathUtils.lerp(.68,.38,tilt),MathUtils.lerp(.68,.92,tilt),.115).normalize()
+  }
   right.set(back.z,0,-back.x).normalize()
   up.crossVectors(back,right)
   let distance=7
@@ -193,11 +204,18 @@ export function groupView(cam,cards,paused=false){
    to.y+=excess*.55
   }
   target.y-=distance*.012
+  // Keep a still frame inside the safe area. Reframe only for a new lineup
+  // or a sustained move beyond the margin, never for idle sway.
+  const margin=Math.max(.55,distance*.045)
+  if(changed||target.distanceTo(fixedAim)>margin||to.distanceTo(fixedEye)>margin*1.6){
+   fixedAim.copy(target);fixedEye.copy(to);roster=key
+  }
  }
- const alpha=last?1-Math.exp(-5*(now-last)/1000):1
+ const alpha=last?1-Math.exp(-2.6*Math.min(now-last,80)/1000):1
  last=now
- from.lerp(to,alpha)
- centre.lerp(target,alpha)
+ from.lerp(fixedEye,alpha)
+ centre.lerp(fixedAim,alpha)
+ cam.userData.monsterOverview=true
  cam.position.copy(from)
  cam.lookAt(centre)
  cam.fov=56
