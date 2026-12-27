@@ -1,3 +1,4 @@
+import {measure} from './cruise.js'
 import {Vector3} from 'three'
 export function layout(o){
  const entry=o.actor?.bodyLayouts?.[o.actor.code]
@@ -8,8 +9,13 @@ export function layout(o){
 export function bodySize(o){
  const l=layout(o)
  if(l)return l.target/l.length
- // Native ground rigs without a body mask still need a dedicated road slot.
- return o.perform983?.spec.ground?o.actor.span:null
+ // New rigs without body masks must share the same lane allocator as older
+ // models. Keep the existing on-road scale, including wide-wing compensation.
+ const spec=o.perform983?.spec
+ if(!spec?.majestic&&!spec?.ground)return null
+ const a=o.actor
+ const factor=a.span>=5.5?Math.min(1.42,1+.68*Math.max(0,1-a.height)):1
+ return measure(a,a.span*factor)
 }
 export function order58(cards,resolveSize){
  const map=new Map()
@@ -19,8 +25,9 @@ export function order58(cards,resolveSize){
   const sorted=team.filter(o=>resolveSize?.(o)).sort((a,b)=>height(b)-height(a)||a.userData.i-b.userData.i)
   let sky=0,ground=0
   for(const o of sorted){
-   const h=height(o),air=h>=4.4
-   map.set(o,{air,row:air?sky++:ground++,goal:new Vector3(),size:resolveSize?.(o)??h/o.dimensions.y,h})
+   const h=height(o),spec=o.perform983?.spec
+   const air=!spec?.ground&&(h>=4.4||o.dimensions.x*resolveSize(o)>6)
+   map.set(o,{air,ground:!!spec?.ground,hover:!air&&spec?.majestic&&!spec.ground,row:air?sky++:ground++,goal:new Vector3(),size:resolveSize?.(o)??h/o.dimensions.y,h})
   }
  }
  return map

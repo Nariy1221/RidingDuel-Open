@@ -347,6 +347,7 @@
   "majestic": true
  },
  "42810973": {
+  "ground": true,
   "secs": 2.22,
   "hit": 0.64,
   "y": 0.51,
@@ -372,6 +373,7 @@
   "dive": 0.03
  },
  "37993923": {
+  "ground": true,
   "secs": 1.95,
   "hit": 0.61,
   "y": 0.51,
@@ -397,6 +399,7 @@
   "dive": 0.226
  },
  "59771339": {
+  "ground": true,
   "secs": 2.37,
   "hit": 0.62,
   "y": 0.51,
@@ -422,6 +425,7 @@
   "dive": 0.196
  },
  "80321197": {
+  "ground": true,
   "secs": 2.09,
   "hit": 0.596,
   "y": 0.51,
@@ -447,6 +451,7 @@
   "dive": 0.18
  },
  "97792247": {
+  "ground": true,
   "secs": 2.26,
   "hit": 0.622,
   "y": 0.51,
@@ -473,6 +478,7 @@
   "unit76": true
  },
  "80457744": {
+  "ground": true,
   "secs": 1.78,
   "hit": 0.598,
   "y": 0.51,
@@ -499,6 +505,7 @@
   "unit76": true
  },
  "3431737": {
+  "ground": true,
   "secs": 2.22,
   "hit": 0.636,
   "y": 0.51,
@@ -525,6 +532,7 @@
   "unit76": true
  },
  "8487449": {
+  "ground": true,
   "secs": 1.91,
   "hit": 0.61,
   "y": 0.51,
@@ -551,6 +559,7 @@
   "unit76": true
  },
  "3429238": {
+  "ground": true,
   "secs": 2.31,
   "hit": 0.634,
   "y": 0.51,
@@ -605,6 +614,7 @@
   "noEffect": false
  },
  "23693634": {
+  "ground": true,
   "secs": 2.27,
   "hit": 0.61,
   "y": 0.51,
@@ -632,6 +642,7 @@
   "noEffect": true
  },
  "97204936": {
+  "ground": true,
   "secs": 2.48,
   "hit": 0.64,
   "y": 0.51,
@@ -685,6 +696,7 @@
   "unit98": true
  },
  "67809530": {
+  "ground": true,
   "secs": 2.47,
   "hit": 0.633,
   "y": 0.51,
@@ -711,6 +723,7 @@
   "unit98": true
  },
  "19299793": {
+  "ground": true,
   "secs": 1.87,
   "hit": 0.584,
   "y": 0.51,
@@ -737,6 +750,7 @@
   "unit98": true
  },
  "3294539": {
+  "ground": true,
   "secs": 2.29,
   "hit": 0.626,
   "y": 0.51,
@@ -763,6 +777,7 @@
   "unit98": true
  },
  "56838842": {
+  "ground": true,
   "secs": 1.99,
   "hit": 0.612,
   "y": 0.51,
@@ -789,6 +804,7 @@
   "unit07": true
  },
  "74644400": {
+  "ground": true,
   "secs": 1.79,
   "hit": 0.575,
   "y": 0.51,
@@ -815,6 +831,7 @@
   "unit07": true
  },
  "83445539": {
+  "ground": true,
   "secs": 1.86,
   "hit": 0.59,
   "y": 0.51,
@@ -889,6 +906,7 @@
   "unit13": true
  },
  "15341821": {
+  "ground": true,
   "secs": 1.82,
   "hit": 0.6,
   "y": 0.51,
@@ -941,6 +959,7 @@
   "unit13": true
  },
  "36643046": {
+  "ground": true,
   "secs": 1.93,
   "hit": 0.621,
   "y": 0.51,
@@ -967,6 +986,7 @@
   "unit13": true
  },
  "13708425": {
+  "ground": true,
   "secs": 1.89,
   "hit": 0.6,
   "y": 0.51,
@@ -994,6 +1014,7 @@
   "noEffect": false
  },
  "40583194": {
+  "ground": true,
   "secs": 1.81,
   "hit": 0.577,
   "y": 0.51,
@@ -1021,6 +1042,7 @@
   "noEffect": false
  },
  "77087109": {
+  "ground": true,
   "secs": 2.02,
   "hit": 0.621,
   "y": 0.51,
@@ -1075,6 +1097,7 @@
   "noEffect": false
  },
  "74093656": {
+  "ground": true,
   "secs": 1.95,
   "hit": 0.603,
   "y": 0.51,
@@ -1180,6 +1203,7 @@
   ]
  },
  "74860293": {
+  "ground": true,
   "unit26": true,
   "majestic": true,
   "native": true,
@@ -1206,6 +1230,7 @@
   ]
  },
  "7391448": {
+  "ground": true,
   "unit32": true,
   "majestic": true,
   "native": true,
@@ -3352,6 +3377,7 @@
   ]
  },
  "97021916": {
+  "ground": true,
   "unit32": true,
   "majestic": true,
   "native": true,
@@ -3390,6 +3416,7 @@
   ]
  },
  "36472900": {
+  "ground": true,
   "unit32": true,
   "majestic": true,
   "native": true,

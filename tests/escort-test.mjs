@@ -33,6 +33,26 @@ const revived=mixed.get(speedWarrior)
 assert.equal(revived.air,false)
 assert.ok(revived.goal.y<1 && revived.goal.y>=0)
 assert.notEqual(revived.row,mixed.get(children[1]).row)
+
+// Missing body masks previously put every new unit into the legacy high lane.
+const withoutMask=(code,x,y,i)=>({
+ actor:{code,span:1,height:1},dimensions:new Vector3(x,y,1),
+ userData:{p:0,i},perform983:{spec:spec983[code]}
+})
+const trio=[withoutMask(7391448,3,3,0),withoutMask(36472900,1,1,1),withoutMask(97021916,1,1,2)]
+const dragon=withoutMask(7841112,16,11,3),hover=withoutMask(11747708,1,1,4)
+const group=order58({children:[...trio,dragon,hover]},bodySize)
+assert.equal(group.size,5)
+for(const seat of [0,1])for(const gap of [-9,0,9]){
+ plan70(group,{position:new Vector3(-2,0,0)},{position:new Vector3(2,0,gap)},road,{...s,seat},30,7,.04)
+ assert.ok(group.get(dragon).big)
+ assert.equal(group.get(hover).hover,true)
+ assert.equal(new Set(trio.map(o=>group.get(o).row)).size,3)
+ for(const o of trio){
+  const r=group.get(o)
+  assert.ok(r.ground&&!r.big&&r.goal.y<.5)
+ }
+}
 const aperture={set(_,v){this.value=v}}
 for(const [action,target] of [[0,11],[1,10],[0,-1],[0,10]]){
  Object.assign(s,{action,target,strike:{impact:.8}})

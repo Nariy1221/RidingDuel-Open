@@ -12,7 +12,7 @@ export function plan70(lines,me,foe,road,s,roof,width,dt){
  for(const [o,r] of lines){
   const p=o.userData.p
   const w=o.dimensions.x*r.size,d=o.dimensions.z*r.size
-  r.big=r.air||w>6
+  r.big=r.air||(!r.ground&&w>6)
   r.w=w;r.d=d
   if(r.big)groups[p].push(r)
  }
@@ -80,7 +80,8 @@ export function plan70(lines,me,foe,road,s,roof,width,dt){
    const near=[4.65,1.35,5.14,2.45,4.7][j]
    const fore=[5.7,8.25,11.6,14.6,17.3][j]
    const x=M.clamp(near+.36*lane+close*(j%2?.2:.4)+sign*roll*.2,1.3,outside-r.w*.46-.28)
-   const lift=Math.max(.15,Math.min(cap-.35-r.h,(r.h<=1.3?.85:.24)+(j===2?1.05:j===4?1.8:0)))
+   const base=r.ground?.18:r.hover?1.35:r.h<=1.3?.85:.24
+   const lift=Math.max(.15,Math.min(cap-.35-r.h,base+(r.ground?0:j===2?1.05:j===4?1.8:0)))
    r.goal.set(sign*x,lift,-fore-lag-(p?1:0)*close-.012*(speed-40))
    slot.cap=Infinity;slot.tuck=0
   }
