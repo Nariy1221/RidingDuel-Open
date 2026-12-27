@@ -1,3 +1,4 @@
+import {groupView} from '../racing/rider-view.js'
 import {relay921} from './quasar921.js'
 import {vortex919} from './nova919.js'
 import {clearBikes915} from './runner915.js'
@@ -360,6 +361,7 @@ export function formation(scene){
  const beforeField=scene.onBeforeRender
  scene.onBeforeRender=function(renderer,world,cam,...args){
   beforeField?.call(this,renderer,world,cam,...args)
+  if(cam.isPerspectiveCamera)groupView(cam,cards)
   if(cam.isPerspectiveCamera&&packed.slots?.size)labelLayout(cards,cam)
   if(watch&&cam.isPerspectiveCamera)watchField(cam,watch.o,watch.player)
  }
