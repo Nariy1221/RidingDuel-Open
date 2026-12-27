@@ -136,26 +136,26 @@ function ensureModel(code){
  if(!pendingActors.has(code)){
   const slot=codes.indexOf(code)
   const model=+code===80666118?
-   load940(+code).catch(()=>loadActor(code)):+code===77075360?
-   load938(+code).catch(()=>loadActor(code)):[9742784,37799519].includes(+code)?
-   load936(+code).catch(()=>loadActor(code)):[13764881,89127526].includes(+code)?
-   load934(+code).catch(()=>loadActor(code)):+code===66141736?
-   load932().catch(()=>loadActor(code)):[63977008,53855409].includes(+code)?
-   load930(+code,decode930).catch(()=>loadActor(code)):[62991792,34761841].includes(+code)?
-   load928(+code).catch(()=>loadActor(code)):+code===50091196?
-   load925().catch(()=>loadActor(code)):+code===60800381?
-   refined(923).catch(()=>loadActor(code)):+code===35952884?
-   refined(921).catch(()=>loadActor(code)):+code===97489701?
-   refined(919).catch(()=>loadActor(code)):+code===70902743?
-   refined(true).catch(()=>loadActor(code)):+code===11069680?
-   load915().catch(()=>loadActor(code)):+code===24696097?
+   load940(+code).catch(()=>{diag.record('detail-fallback',+code);return loadActor(code)}):+code===77075360?
+   load938(+code).catch(()=>{diag.record('detail-fallback',+code);return loadActor(code)}):[9742784,37799519].includes(+code)?
+   load936(+code).catch(()=>{diag.record('detail-fallback',+code);return loadActor(code)}):[13764881,89127526].includes(+code)?
+   load934(+code).catch(()=>{diag.record('detail-fallback',+code);return loadActor(code)}):+code===66141736?
+   load932().catch(()=>{diag.record('detail-fallback',+code);return loadActor(code)}):[63977008,53855409].includes(+code)?
+   load930(+code,decode930).catch(()=>{diag.record('detail-fallback',+code);return loadActor(code)}):[62991792,34761841].includes(+code)?
+   load928(+code).catch(()=>{diag.record('detail-fallback',+code);return loadActor(code)}):+code===50091196?
+   load925().catch(()=>{diag.record('detail-fallback',+code);return loadActor(code)}):+code===60800381?
+   refined(923).catch(()=>{diag.record('detail-fallback',+code);return loadActor(code)}):+code===35952884?
+   refined(921).catch(()=>{diag.record('detail-fallback',+code);return loadActor(code)}):+code===97489701?
+   refined(919).catch(()=>{diag.record('detail-fallback',+code);return loadActor(code)}):+code===70902743?
+   refined(true).catch(()=>{diag.record('detail-fallback',+code);return loadActor(code)}):+code===11069680?
+   load915().catch(()=>{diag.record('detail-fallback',+code);return loadActor(code)}):+code===24696097?
    shooting913().catch(error=>{console.warn('流星龙使用旧版',error);return loadActor(code)}):star909&&+code===44508094?refined().catch(error=>{console.warn('精修回退',error);return loadActor(code)}):loadActor(code)
   const task=model.then(async actor=>{
    if(!actor.refined)
    await loadMotion(actor,{nova902,star905})
    actors[slot]=actor
   }).catch(error=>{
-   console.warn('扩展模型不可用，保留基础外观',code,error.message)
+   diag.record('actor-fallback',+code);console.warn('扩展模型不可用，保留基础外观',code,error.message)
   })
   pendingActors.set(code,task)
  }
@@ -167,7 +167,7 @@ function ensureLegacy(code){
  const slot=codes.indexOf(+code)
  if(models[slot]===n+10)return
  if(!pendingModels.has(n)){
-  pendingModels.set(n,loadModel(n,finishIds.has(+code)?+code:null).catch(error=>{console.warn('模型不可用，使用通用外观',n,error);return null}))
+  pendingModels.set(n,loadModel(n,finishIds.has(+code)?+code:null).catch(error=>{diag.record('model-fallback',+code);console.warn('模型不可用，使用通用外观',n,error);return null}))
  }
  return pendingModels.get(n).then(id=>{
   if(id!=null)models[slot]=id
@@ -185,7 +185,10 @@ function setDB(data,index){
  }
  deck[5]=['未公开怪兽',0,0,0];models[5]=5
 }
-const diag=diagnostics(BUILD_INFO)
+import {lab} from './lab.js'
+import {zipSync,strToU8} from 'three/addons/libs/fflate.module.js'
+const testing=typeof RD_LAB!=='undefined'&&RD_LAB&&location.pathname==='/dev'
+const diag=diagnostics(BUILD_INFO,zipSync,strToU8,testing)
 const connection=roomConnection({
  seat,solo,say,record:diag.record,track:()=>tracks.payload(),state:()=>msg,receive,
  occupied:()=>{globalThis.stageCurtain?.hide();$('start').hidden=true},
@@ -232,6 +235,7 @@ function receive(a){
  if(a.type==='pace'){stream.add(a,performance.now());if(a.pass&&!busy)voice(a.pass,true);return}
  if(a.stage)window.parent?.ridingMusic?.countdown?.(a.stage==='count'||(a.stage==='wait'&&!!a.ready?.some(Boolean)))
  if(a.type==='race'){
+  if(msg.stage!==a.stage)diag.record('race-stage',a.stamp,a.left)
   if(a.stage==='count'&&settings.open)settings.close()
   msg.stage=a.stage;track(a);if(a.stage==='race')stream.add(a,performance.now());s.phase=a.stage==='race'?'race':'ready'
   $('app').dataset.phase=s.phase
@@ -247,6 +251,7 @@ function receive(a){
  tracks.update(a.stage)
  const change=a.seq!==seq||(!game&&a.game)
  if(!msg||!msg.online[seat])$('go').disabled=!a.online[seat]
+ diag.state?.(a,seat)
  connection.sync(a,change)
  msg=a;seq=a.seq
  if(a.stage==='wait'){
@@ -451,7 +456,7 @@ const presentation=createPresentation({
    render()
   },
   failed(error){
-   diag.record('presentation-error',seq)
+   diag.failure?.(error);diag.record('presentation-error',seq)
    console.error('演出中断',error)
    say('演出已中断，请核对场面。若无法操作请点重开')
   },
@@ -1058,7 +1063,7 @@ function showRecovery(){
 }
 let firstScene=true
 function tick(now){
- diag.frame(now)
+ diag.frame(now,s.motion??s.race)
  meter.begin()
  s.frameSeconds=Math.max(0,(now-last)/1000);last=now
  const dt=Math.min(.12,s.frameSeconds)
@@ -1108,9 +1113,10 @@ say('连接本机房间…');Promise.all([loadCards([511600373,511600374]),fetch
   if(!data.actors.includes(id))data.actors.push(id)
   profiles[id]={attack:'jab',material:'plain',tint:id===53855410?'#a4dcff':'#c0bbff'}
  }
-}installProfiles(data.actors??[],data.profiles);setDB(data.catalog,data.models);for(const id of data.actors??[])actorIds.add(id);for(const code of data.finishes??[])finishIds.add(code);kits.init(data);return loadCards(data.presets.flatMap(d=>[...d.main,...d.extra])).then(connect)}).catch(e=>{window.stageCurtain.hide();say('卡池载入失败 · '+e.message)})
+}installProfiles(data.actors??[],data.profiles);setDB(data.catalog,data.models);for(const id of data.actors??[])actorIds.add(id);for(const code of data.finishes??[])finishIds.add(code);if(testing)return lab({initial,draw,codes,models,actors,db,actorIds,available,ensureModel,loadCards,road,setTrack,showCards,strike,diag})
+ kits.init(data);return loadCards(data.presets.flatMap(d=>[...d.main,...d.extra])).then(connect)}).catch(e=>{window.stageCurtain.hide();say('卡池载入失败 · '+e.message)})
 function startFrames(){guardedFrames(tick,(error,count)=>{
- diag.record('render-error',count,seq)
+ diag.failure?.(error);diag.record('render-error',count,seq)
  console.error('绘制中断',error)
  if(count===3){
   showRecovery()
@@ -1121,7 +1127,7 @@ function startFrames(){guardedFrames(tick,(error,count)=>{
   $('tools').append(retry)
  }
 })}
-startFrames()
+if(!testing)startFrames()
 
 // Vehicle movement remains available with silent or asset-free clients.
 function skidReaction(owner,fatal){

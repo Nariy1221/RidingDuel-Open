@@ -8,6 +8,7 @@ if "%~1"=="--pack" (
  set "RD_PACK=%~dp0Pack"
  if not "%~2"=="" set "RD_PACK=%~f2"
 )
+if "%RD_DEV%"=="1" set "PORT=21142"
 echo [1/4] Checking Node.js...
 set "ARCH=x64"
 if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "ARCH=arm64"

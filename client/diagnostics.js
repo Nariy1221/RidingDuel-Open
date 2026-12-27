@@ -6,7 +6,7 @@ export function eventLog(limit=400,now=Date.now){
   if(entries.length>=limit)entries.shift()
   entries.push({at:now(),event,data:data.slice(0,6).map(n=>Number.isFinite(n)?n:null)})
  }
- return {record,snapshot:()=>entries.slice()}
+ return {record,reset:()=>{entries.length=0},snapshot:()=>entries.slice()}
 }
 
 export function guardedFrames(draw,report,request=requestAnimationFrame){
@@ -23,10 +23,15 @@ export function guardedFrames(draw,report,request=requestAnimationFrame){
  request(frame)
 }
 
-export function diagnostics(build){
- const {record,snapshot}=eventLog()
+export function diagnostics(build,zip,bytes,dev){
+ const {record,snapshot,reset}=eventLog()
  let last=0,sampled=0
- function frame(now){
+ function frame(now,motion){
+  if(scene&&!dev&&motion){
+   if(Number.isFinite(motion.meters))scene.meters=Math.round(motion.meters)
+   const v=motion.v??motion.speed
+   if(Number.isFinite(v))scene.speed=Math.round(v)
+  }
   if(last&&now-last>2000)record('frame-gap',Math.round(now-last))
   last=now
   if(now-sampled<15000)return
@@ -39,19 +44,85 @@ export function diagnostics(build){
  for(const type of ['webglcontextlost','webglcontextrestored'])document.addEventListener(type,()=>record(type),true)
  window.addEventListener('error',e=>record('script-error',e.lineno,e.colno))
  window.addEventListener('unhandledrejection',()=>record('promise-error'))
- document.getElementById('diagnostics').onclick=()=>{
-  const data={schema:1,build,events:snapshot()}
+ const key='rd.diag.2.'+(dev?'dev':document.documentElement.dataset.seat)
+ const errors=[],server=[],actions=[]
+ let previous,scene,track,lastSeq,lastStage
+ const push=(list,row,max=120)=>{list.push(row);if(list.length>max)list.shift()}
+ const report=()=>({schema:2,build,mode:dev?'lab':'play',at:Date.now(),track,events:snapshot(),server,errors,actions,scene})
+ try{
+  const prev=JSON.parse(localStorage.getItem(key))
+  if(prev?.schema===2&&Date.now()-prev.at<7*86400000)previous=prev
+ }catch{}
+ const save=()=>{try{localStorage.setItem(key,JSON.stringify(report()))}catch{}}
+ const failure=error=>{
+  const frames=String(error?.stack??'').split('\n').slice(1,9).map(s=>s.match(/client\.js:(\d+):(\d+)/)?.slice(1).map(Number)).filter(Boolean)
+  push(errors,{at:Date.now(),name:['TypeError','RangeError','SyntaxError','ReferenceError'].includes(error?.name)?error.name:'Error',frames},24)
+  save()
+ }
+ function state(a,seat){
+  if(a.seq===lastSeq&&a.stage===lastStage&&!a.reply)return
+  lastSeq=a.seq;lastStage=a.stage
+  track=/^[a-z0-9-]{1,40}$/.test(a.track?.id)?a.track.id:'custom'
+  const g=a.game
+  // Only visible monster positions, with the reporting seat on the bottom row.
+  const board=g?.sides&&[seat,1-seat].flatMap(p=>Array.from({length:5},(_,i)=>{
+   const c=g.sides[p].field[i]
+   return c?.position&5&&Number.isSafeInteger(c.code)?c.code*(c.position&12?-1:1):0
+  }))
+  if(board&&track!=='custom'){
+   const slot=Math.max(0,board.findIndex(Boolean))
+   scene={version:1,track,slots:board,meters:scene?.meters??0,speed:scene?.speed??0,slot,rate:1,target:board.findIndex((c,i)=>c&&(i<5)!==(slot<5))}
+  }
+  const f=window.__rdStats?.().formation
+  if(f)record('formation',a.seq,f.activeCards,f.activeEvents,f.cachedObjects,f.disposedObjects)
+  push(server,{board,at:Date.now(),sent:a.serverAt,seat,seq:a.seq,stage:a.stage,turn:g?.turn,phase:g?.phase,active:g?.active,online:a.online?.map(Boolean),reply:a.reply?.status,
+   events:g?.events?.slice(-40).map(e=>[e.kind,...[e.p,e.i,e.j].map(n=>Number.isInteger(n)?n:null)])})
+  if(a.stage==='end'||a.reply)save()
+ }
+ const button=document.getElementById('diagnostics')
+ function download(){
+  save()
+  const current=report(),files={}
+  const add=(name,obj)=>files[name]=bytes(JSON.stringify(obj,null,2))
+  add('summary.json',{schema:2,build,at:current.at,track,mode:current.mode,display:[innerWidth,innerHeight,devicePixelRatio]})
+  add('client.json',{events:current.events,errors,actions})
+  add('server-state.json',server)
+  if(previous){
+   add('previous.json',previous)
+   if(previous.scene)add('previous-scene.json',previous.scene)
+  }
+  if(scene)add('scene.json',scene)
   const a=document.createElement('a')
-  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
-  a.download='riding-diagnostics-'+Date.now()+'.json'
+  a.href=URL.createObjectURL(new Blob([zip(files)],{type:'application/zip'}))
+  a.download='RidingDuel-Diagnostic-'+Date.now()+'.zip'
   a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),10000)
  }
+ button.onclick=download
+ const clear=document.createElement('button')
+ clear.textContent='清除记录'
+ clear.onclick=()=>{
+  previous=undefined;server.length=errors.length=actions.length=0;reset()
+  try{localStorage.removeItem(key)}catch{}
+  clear.textContent='已清除'
+ }
+ button.after(clear)
+ window.addEventListener('pagehide',save)
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)save()})
+ setInterval(save,5000)
+ document.addEventListener('click',e=>{
+  const b=e.target.closest?.('button')
+  if(!b||b===clear||b===button)return
+  const id=b.id||b.parentElement?.id||''
+  push(actions,[Date.now(),/^[a-zA-Z-]{1,28}$/.test(id)?id:'button',lastSeq])
+ },true)
+ window.addEventListener('error',e=>failure(e.error))
+ window.addEventListener('unhandledrejection',e=>failure(e.reason))
  if(build.skipped?.length){
   const note=document.createElement('small')
-  note.textContent='部分素材不可用，已使用默认资源 · '+build.skipped.join('、')
+  note.textContent='部分素材不可用，已使用默认资源 · '+build.skipped.join('、')+(build.missingVoice?' · 缺少 '+build.missingVoice+'，请合并素材包后重启':'')
   document.getElementById('diagnostics').parentElement.after(note)
  }
  record('startup')
- return {record,frame}
+ return {record,frame,state,failure,download,clear:clear.onclick,scene:v=>{scene=v;track=v.track}}
 }

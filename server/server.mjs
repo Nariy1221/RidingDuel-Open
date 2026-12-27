@@ -26,7 +26,8 @@ process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const read=f=>readFileSync(f,'utf8')
 const prints=cardFiles(catalog,pack.files)
 const {lobbyMedia}=pack
-const bundle=(await build({plugins:[pack.plugin],absWorkingDir:process.cwd(),define:{LOBBY_MEDIA:JSON.stringify(lobbyMedia),BUILD_INFO:JSON.stringify({rules:rulesVersion.slice(0,12),version:JSON.parse(read('../package.json')).version,started:Date.now(),packFiles:pack.files.size,skipped:pack.skipped,models:pack.embeddedCount}),PACK_NAMES:JSON.stringify(pack.names),PACK_VOICE:JSON.stringify(pack.voices.client),PACK_SOUNDS:JSON.stringify(pack.sounds),CARD_SOURCES:JSON.stringify(prints.sources)},entryPoints:['../client/client.js'],bundle:true,write:false,minify:true})).outputFiles[0].contents
+const dev=process.env.RD_DEV==='1'
+const bundle=(await build({plugins:[pack.plugin],absWorkingDir:process.cwd(),define:{RD_LAB:JSON.stringify(dev),LOBBY_MEDIA:JSON.stringify(lobbyMedia),BUILD_INFO:JSON.stringify({rules:rulesVersion.slice(0,12),version:JSON.parse(read('../package.json')).version,started:Date.now(),packFiles:pack.files.size,missingVoice:pack.voices.missing,skipped:pack.skipped,models:pack.embeddedCount}),PACK_NAMES:JSON.stringify(pack.names),PACK_VOICE:JSON.stringify(pack.voices.client),PACK_SOUNDS:JSON.stringify(pack.sounds),CARD_SOURCES:JSON.stringify(prints.sources)},entryPoints:['../client/client.js'],bundle:true,write:false,minify:true})).outputFiles[0].contents
 const assets=new Set(readdirSync('../assets/media').filter(n=>/^[a-zA-Z0-9]+[.](json|png|wav)$/.test(n)).map(n=>'/assets/'+n))
 for(const name of pack.files.keys())if(name.startsWith('assets/'))assets.add('/'+name)
 const page=()=>read('../client/page.html').replace('<!--lobby-->',()=>read('../client/lobby.html')).replace('<!--curtain-->',()=>read('../client/curtain.html')).replace('</style>',read('../client/local.css')+read('../client/hud.css')+read('../client/v8.css')+read('../client/lobby.css')+'</style>').replace('逐光环道 · 双车对决','骑乘决斗 · 本地双人')
@@ -196,7 +197,7 @@ const http=createServer((req,res)=>{
    return res.end(bytes)
   }catch{return res.writeHead(404).end()}
  }
- const data={'/':read('../client/index.html').replaceAll('左侧',pack.names[0]).replaceAll('右侧',pack.names[1]),'/play':page(),'/client.js':bundle}[url]
+ const data={...(dev&&url==='/dev'?{'/dev':page()}:{}),'/':read('../client/index.html').replaceAll('左侧',pack.names[0]).replaceAll('右侧',pack.names[1]),'/play':page(),'/client.js':bundle}[url]
  if(!data){res.writeHead(404);return res.end()}
  res.writeHead(200,{'Content-Type':url.endsWith('.js')?'text/javascript':'text/html; charset=utf-8','Cache-Control':'no-store'})
  res.end(data)
@@ -295,7 +296,7 @@ function sync(replay=false,reply=null){
   if(game?.prompt)attackMenu(duel,game)
 
   if(game){game.events=replay?visibleEvents(duel):[];game.history=history;game.lines=lines}
-  send(p,{type:'state',reply:reply?.seat===p?{id:reply.id,status:reply.status}:undefined,cpu,leader,stage,seq,ready,world,track:wireTrackSpec(trackSpec),left,reset,stamp,online:players.map(Boolean),game,notice,race:riderFrame()})
+  send(p,{type:'state',serverAt:Date.now(),reply:reply?.seat===p?{id:reply.id,status:reply.status}:undefined,cpu,leader,stage,seq,ready,world,track:wireTrackSpec(trackSpec),left,reset,stamp,online:players.map(Boolean),game,notice,race:riderFrame()})
   if(game?.prompt&&stage==='duel'&&players.every(Boolean)){
    const version=seq,origin=duel.prompt
    watchTiming(duel,p,hit=>{
@@ -504,6 +505,7 @@ wss.on('connection',(ws,req)=>{
 })
 if(preferred&&preferred!==port)console.log('端口 '+preferred+' 已被占用，本次改用 '+port+'。请使用下方新链接。')
 const base='http://127.0.0.1:'+port
+if(dev)console.log('开发调试台 '+base+'/dev')
 console.log('游戏已就绪，请保留此窗口，按 Ctrl+C 退出。')
 console.log('单人游玩  '+base+'/play?seat=0&solo')
 console.log('本机双人  '+base+'/')
