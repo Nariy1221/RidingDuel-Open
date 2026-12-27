@@ -14,7 +14,7 @@ import {loadout} from './loadout.js'
 import {loadCards,fillLater,decodedPrint,printedCard,frameFallback} from './card-textures.js'
 import {graveUI} from './grave.js'
 import {timeline,closingLabel,collisionVoice} from '../racing/motion.mjs'
-import {prepareReadout,preload,announce,paySP,display,callout,playDraw,playBump,silence} from './hud.js'
+import {prepareReadout,preload,announce,paySP,display,callout,playDraw,playBump,silence,stopWave} from './hud.js'
 import {installProfiles} from '../effects/profiles.js'
 import {loadActor} from '../effects/actor.js'
 import {loadModel} from '../effects/monster.js'
@@ -69,7 +69,7 @@ function voice(key,optional=false,onStart,valid){
  if(!enabled||!key)return onStart?.(0)
  audio??=new AudioContext()
  if(audio.state==='suspended')audio.resume()
- callout(audio,key,optional,onStart,1,valid)
+ return callout(audio,key,optional,onStart,1,valid)
 }
 
 function tone(f=550){
@@ -409,7 +409,7 @@ const presentation=createPresentation({
  assets:{loadCards,ensureModel,name,codes,draw,synchro:code=>!!(db[code]?.type&8192),tuner:code=>!!(db[code]?.type&4096),level:code=>db[code]?.level,
   strike:(id,blocked)=>strike(models[id],blocked)},
  sound:{
-  voice,tone,cue:mix.supported?(...args)=>enabled&&mix.cue(...args):null,
+  voice,tone,stopWave,cue:mix.supported?(...args)=>enabled&&mix.cue(...args):null,
   prepare(cue,create=false){
    if(!enabled)return
    if(create)audio??=new AudioContext()
@@ -1007,7 +1007,7 @@ $('go').onclick=async()=>{
 }
 syncPreferences()
 $('reset').onclick=()=>{$('modal').hidden=true;send('reset')}
-$('sound').onclick=()=>{enabled=!enabled;mix.mute(!enabled);if(!enabled){silence()}else{audio??=new AudioContext();audio.resume();mix.prepare(audio)};syncPreferences();tone()}
+$('sound').onclick=()=>{enabled=!enabled;mix.mute(!enabled);if(!enabled){presentation.cancelWave();silence()}else{audio??=new AudioContext();audio.resume();mix.prepare(audio)};syncPreferences();tone()}
 $('auto').onclick=()=>{manual=false;fold=!fold;window.clearDrive();render()}
 const arrows={ArrowUp:'KeyW',ArrowDown:'KeyS',ArrowLeft:'KeyA',ArrowRight:'KeyD'}
 function transmit(){

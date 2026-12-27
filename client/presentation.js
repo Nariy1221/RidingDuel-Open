@@ -14,7 +14,50 @@ export function createPresentation({seat,names,assets,view,sound,current,
  let materials=null,depth=0
  const denied=new Set(),genericAt=new Map()
 
+ // Area choices arrive as separate states. Share only the live effect's
+ // speech tail. It must never hold the board lock or the next action.
+ let batch
+ function cancelWave(){
+  if(batch)sound.stopWave?.()
+  batch=null
+ }
+ function speakWave(g,old,lines,wave,done){
+  const id=[wave.p,wave.i,wave.link].join('/')
+  if(batch?.id!==id||batch.done){
+   cancelWave()
+   batch={id,p:wave.p,seen:new Set(),tail:Promise.resolve()}
+  }
+  const b=batch
+  b.done=done
+  for(const e of g.events){
+   if(e.kind!=='arrival'||!e.visual?.speedWave?.length||e.p!==wave.p||e.i>=5)continue
+   const c=g.sides[e.p].field[e.i]
+   if(!(c?.position&5)||old?.sides[e.p].field[e.i]||b.seen.has(e.i))continue
+   b.seen.add(e.i)
+   let key=lines?.field?.[e.p]?.[e.i]
+   if(!key)continue
+   if(voiceGroups.summon.includes(key)){
+    if(b.generic)continue
+    b.generic=true
+   }
+   if(typeof PACK_SOUNDS!=='undefined'&&PACK_SOUNDS.includes(key+'Wave'))key+='Wave'
+   sound.prepare?.(key)
+   // Auto-placement can advance seq during model loading or audio decode.
+   // Only a different action or a reset invalidates an accepted arrival.
+   const live=()=>batch===b
+   b.tail=b.tail.then(()=>live()&&voice(key,'wave',undefined,live))
+  }
+ }
  async function present(s,old,g,version){
+  if(batch&&!g.events.some(e=>e.visual?.speedWave?.length)){
+   // The optional trigger of a just-arrived tuner belongs to the entrance.
+   // Keep the controls live and defer only that explanation, never a new action.
+   const trigger=batch.done&&!batch.trigger&&old?.prompt?.kind==='SELECT_EFFECTYN'&&
+    g.events.find(e=>e.kind==='chain'&&e.monster&&e.link===1&&e.p===batch.p&&
+     batch.seen.has(e.i)&&old.sides[e.p].field[e.i]?.code===e.code)
+   if(trigger)batch.trigger=trigger
+   else cancelWave()
+  }
   try{
    if(!g.frames?.length||!old||!g.events.length){await run(s,old,g,version);return}
    let start=0
@@ -235,6 +278,9 @@ export function createPresentation({seat,names,assets,view,sound,current,
      if(ms>lead)await wait(Math.min(5000,ms-lead))
      if(!valid())return
      step=clock(now,wait)
+    }else if(e===batch?.trigger){
+     const b=batch
+     b.tail.then(()=>{if(batch===b&&valid())voice(cue,'effect',undefined,valid)})
     }else if(e.kind==='chain')voice(cue,'effect',undefined,valid)
     else voice(cue,reaction?'reaction':routine?'routine':false)
    }
@@ -453,7 +499,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
      const plan=entrance(mode,sync,s.actors?.[codes.indexOf(c.code)]?.red)
      const squad=arrival?.visual?.speedWave?.length
      const shadow=arrival?.special&&s.actors?.[codes.indexOf(c.code)]?.token930
-     let cue=shadow||squad&&!waveDone?undefined:lines?.field?.[p^seat]?.[i]
+     let cue=shadow||squad?undefined:lines?.field?.[p^seat]?.[i]
      // One call per simultaneous group. Never queue a row of stale card names.
      const group=c.position&5?entrances:setOwners
      if(cue&&!sync){
@@ -496,6 +542,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
     }
    })
   }
+  if(wave&&old)speakWave(g,old,lines,wave,waveDone)
   if(sets.length)fx(sets.length>1?'pair':'set',980)
   cueChanges(s,old,g,seat)
   view.commit(final?source:g)
@@ -524,5 +571,5 @@ export function createPresentation({seat,names,assets,view,sound,current,
   if(final&&(g.phase===256||g.phase===512||g.winner!=null))s.stars=null
   s.cast=null;s.action=-1;s.drawTime=-1;if(final)view.lock(false)
  }
- return {present,reset(){materials=null;depth=0;denied.clear();genericAt.clear()}}
+ return {present,cancelWave,reset(){cancelWave();materials=null;depth=0;denied.clear();genericAt.clear()}}
 }

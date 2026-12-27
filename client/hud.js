@@ -180,11 +180,15 @@ export function silence(){
  current=null
  queue=Promise.resolve()
 }
+export function stopWave(){
+ if(interruptible?.wave)interruptible.cancel()
+}
 export function callout(ctx,key,optional=false,onStart,volume=1,valid,start){
  if(!ctx||!key)return
  // An effect describes the current action. Keep at most one, even when
  // it is still decoding or waiting for a protected summon to finish.
- const effect=optional==='effect'||optional==='explain'
+ const wave=optional==='wave'
+ const effect=wave||optional==='effect'||optional==='explain'
  const priority=optional===true?0:optional==='reaction'?1:optional==='routine'?2:effect?3:4
  if(priority===0&&ctx.currentTime-lastEnd<8)return
  const previous=interruptible
@@ -199,7 +203,7 @@ export function callout(ctx,key,optional=false,onStart,volume=1,valid,start){
  // A slow optional download must not hold up a chant or a named card.
  let ticket
  const ready=optional?Promise.race([clip,new Promise(resolve=>{
-  ticket=interruptible={priority,effect,cancel(){
+  ticket=interruptible={priority,effect,wave,cancel(){
    if(ticket.cancelled)return
    ticket.cancelled=true
    if(ticket.timer){clearTimeout(ticket.timer);ticket.release()}
@@ -224,7 +228,8 @@ export function callout(ctx,key,optional=false,onStart,volume=1,valid,start){
   if(grace)await grace
   const buffer=await ready
   if(!buffer||ticket?.cancelled||version!==generation||valid&&!valid())return
-  if(optional&&ctx.currentTime-requested>.6)return
+  if(wave&&buffer.duration<=.2)return // Missing media yields a synthetic beep.
+  if(optional&&!wave&&ctx.currentTime-requested>.6)return
   const late=start==null?0:Math.max(0,ctx.currentTime-start)
   if(late>=buffer.duration||late>.12)return
   const source=current=ctx.createBufferSource()
