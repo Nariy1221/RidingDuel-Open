@@ -995,6 +995,7 @@ function panel(title,body){
 }
 $('help').onclick=()=>panel('本地双人 · 骑乘决斗','<p>单人可选场地，双人由左侧玩家选择场地，两人各点准备。倒计时后按住加速，率先通过黑白格先攻线的一方先攻。双屏左侧用 WASD，右侧用方向键。随时按住 WASD 或方向键接管，松开自动驾驶。过线后，SPC、过弯线路、油门和受击会改变车距。追近后可借尾流超车，顺位不改变回合。<br><br>快捷模式　点手牌，在牌旁选择召唤、盖放或发动。有多种操作时点选其一。点场上怪兽或盖卡即可操作。召唤为表侧攻击，守备召唤为表侧守备。可将手牌拖到相应动作上松手。玩家可放弃复活。点额外卡组选择同调怪兽，快捷模式下唯一素材自动确认，有多组时自行选。先攻可以再盖放攻击无力化。<br><br>从第二回合起，双方每个准备阶段各 +1 SPC，上限 12。发动非高速魔法卡时，发动者受到2000点伤害。盖放或仅发动已表侧魔法的效果不受此伤害。Ⅰ每次受伤每满千扣 1 点。Ⅱ支付 4 展示全部高速魔法，每张造成 800 伤害，7 抽 1 张，10 破坏 1 张。<br>双方各有 40 张测试预组。每局双方重新洗牌。双方点重开重新比赛。</p>')
 
+import {settingsUI} from './settings-ui.js'
 const settings=$('settings')
 function syncPreferences(){
  for(const [id,value,label] of [['airflow',looks.environment===2||looks.environment===3&&looks.airflow,'气流线'],['trail',looks.environment>=2&&looks.trail,'速度尾迹'],['customLook',looks.custom,'专属材质'],['entryFollow',showPrefs.follow,'登场跟拍'],['impactLight',showPrefs.impact,'命中冲击光'],['quick',quick,'快捷出牌'],['sound',enabled,'语音与音效']]){
@@ -1038,7 +1039,8 @@ $('entryFollow').onclick=()=>{
 }
 $('quick').onclick=()=>{quick=!quick;try{localStorage.ridingQuick=quick?'on':'off'}catch{say('偏好仅本次生效')}syncPreferences()}
 const tracks=trackPicker({$,seat,solo,setTrack,send,say,getStage:()=>msg?.stage})
-$('settingsOpen').onclick=()=>{window.clearDrive();ui.hideMenu();settings.showModal()}
+const refreshSettings=settingsUI(settings)
+$('settingsOpen').onclick=()=>{window.clearDrive();ui.hideMenu();refreshSettings();settings.showModal()}
 $('settingsClose').onclick=()=>settings.close()
 settings.onclick=e=>{
  if(e.target!==settings)return

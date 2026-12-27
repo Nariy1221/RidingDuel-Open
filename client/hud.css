@@ -135,12 +135,7 @@ header .player.r{flex-direction:row}
 #large,#hand,#speedbox{will-change:transform}
 
 #tools.lobby button:not(#settingsOpen):not(#retryRender),#settings [hidden]{display:none}
-#settings .musicLevel:not([hidden]){display:flex;align-items:center;gap:7px;padding:0 10px;background:#0e2030d9;color:var(--ice);font:16px Arial}
-#settings .musicLevel output{width:42px;text-align:right;font-variant-numeric:tabular-nums}
 #musicVolume{width:110px;cursor:pointer;accent-color:var(--ice)}
-#settings .graphics{display:flex;align-items:center;padding-left:12px;background:#0e2030d9;color:#99eaf9;font:16px "Microsoft YaHei",sans-serif}
-#quality{background:#102437;color:#eefaff;border:none;padding:6px 4px;margin-left:6px;font:inherit;cursor:pointer;color-scheme:dark}
-#quality:focus-visible{outline:2px solid var(--ice)}
 
 /* Keep phase changes and confirmations reachable independently of list length. */
 #app #ops:is(.commands,.decision){display:flex;flex-direction:column;gap:10px;min-height:0;max-height:460px;overflow:hidden;border-top:3px solid var(--ice);background:linear-gradient(120deg,#122b40f7,#061322f7)}
@@ -155,18 +150,72 @@ header .player.r{flex-direction:row}
 #app #ops.decision button{font-size:20px;text-align:center}
 #app #ops .actionBar button:disabled{opacity:.48}
 
-#settings{margin:auto;width:min(420px,88vw);max-height:88vh;overflow:auto;padding:0 24px;border:1px solid #46778b;border-top:3px solid var(--ice);border-radius:8px;background:linear-gradient(135deg,#132f44,#071423 75%);box-shadow:0 24px 80px #0009;color:#edfaff;font:16px "Microsoft YaHei",sans-serif}
-#settings::backdrop{background:#020a16a8}
-#settings .settingsHead,#settings .pref,#settings .graphics,#settings .musicLevel:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:0;background:none;color:inherit;border-bottom:1px solid #95dffe22}
-#settings .settingsHead{font-size:22px;color:var(--ice);min-height:64px}
 #matchLinks span{margin-right:auto}
-#settings footer,#settings small{font-size:13px;color:#a5bacf}
-#settings footer{padding:16px 0}
-#app #settings button{font:inherit;padding:6px 14px;border-radius:5px}
-#app #settings button[role=switch]{min-width:66px;background:#385065;color:white}
-#app #settings button[aria-checked=true]{color:#062328;background:var(--ice)}
-#app #settings button:hover{filter:brightness(1.15);outline:1px solid white}
-#settings .graphics select{padding:7px 10px;background:#203d53;border-radius:5px;color:#eefaff;border:none;font:inherit;cursor:pointer;color-scheme:dark}
-#settings #track:focus-visible{outline:2px solid var(--ice)}
-#settings #musicVolume{width:0;flex:1;min-width:0}
 #app .pref[hidden]{display:none}
+
+/* In-race settings */
+#app #settings{margin:auto;width:min(960px,96vw);max-width:none;max-height:94dvh;overflow:hidden;padding:0;border:1px solid #436476;border-top:2px solid #74eedf;border-radius:12px;background:linear-gradient(125deg,#132d40,#0b1a2b 53%,#0b1d2d);box-shadow:0 22px 90px #000a;color:#e2edf8;font:14px/1.5 "Microsoft YaHei",sans-serif}
+#settings[open]{display:flex;flex-direction:column}
+#settings::backdrop{background:#020916b5}
+#settings [hidden]{display:none!important}
+#settings .settingsHead,#settings footer{display:flex;align-items:center;justify-content:space-between;padding:12px 24px;flex:none;background:#03132644}
+#settings .settingsHead{border-bottom:1px solid #aacfe31f;font-size:19px;letter-spacing:2px}
+#settingsTitle:before{content:"";display:inline-block;width:5px;height:15px;transform:skew(-22deg);background:#6cf0df;box-shadow:8px 0 #6cf0df66;margin-right:20px}
+#settings .settingsPane,#settingsList{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#417482 transparent}
+#settings .settingsCols,#settings .settingsUtils{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#settings .settingsCols>div{padding:16px 24px}
+#settings .settingsCols>div+div{border-left:1px solid #aacfe31f}
+#settings h3{display:flex;gap:9px;align-items:center;margin:0 0 7px;color:#81efdf;font-size:15px;letter-spacing:1px}
+#settings h3:after{content:"";height:1px;background:linear-gradient(90deg,#70ccda44,transparent);flex:1}
+#settings h3 svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+#settings section+section{margin-top:16px}
+#settings .graphics,#settings .pref,#settings .musicLevel{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px;padding:4px 0}
+#settings .graphics{display:grid;grid-template-columns:72px minmax(0,1fr)}
+#settings .pair{display:grid;grid-template-columns:1fr 1fr;gap:30px}
+#settings small,#settings footer{font-size:12px;color:#a2bbcf}
+#settings #tempoHint{display:block;line-height:1.6;margin:0 0 5px 82px}
+#settings .settingsUtils{border-block:1px solid #aacfe322;padding:6px 24px;gap:0 48px}
+#settings .settingsUtils .pref{flex-wrap:wrap;font-size:13px}
+#settings footer{padding-block:9px}
+#settings #musicVolume{width:0;flex:1;min-width:0}
+#settings output{width:42px;text-align:right;font-variant-numeric:tabular-nums}
+#app #settings button,#settings .settingOptions,#settingsList{border:1px solid #789cb752;background:#071627;border-radius:6px;font:inherit;color:#e1eefb;padding:5px 11px}
+#app #settings button:hover:not(:disabled){border-color:#67d6cc;background-color:#163b50}
+#app #settings #settingsClose{font:23px/28px Arial;width:30px;height:30px;padding:0;color:#c2d9e4;background:transparent;border-color:transparent}
+#app #settings :focus-visible,#settings .settingOptions label:has(:focus-visible){outline:2px solid #88fff1;outline-offset:2px}
+#app #settings button[role=switch]{display:flex;align-items:center;justify-content:space-between;gap:5px;border-radius:20px;font-size:12px;line-height:16px;padding:3px 7px 3px 4px;min-width:52px;background:#30465b}
+#settings [role=switch]:before{content:"";width:14px;height:14px;border-radius:50%;background:#d2e4f0}
+#app #settings button[aria-checked=true]{flex-direction:row-reverse;padding:3px 4px 3px 7px;background:#14655f;color:#dcfffa;border-color:#3baba0}
+#settings [aria-checked=true]:before{background:#84ffea}
+#settings .settingOptions{padding:2px;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;font-size:13px}
+#settings :is(#environment,#artStyle)+.settingOptions{grid-template-columns:1fr 1fr;grid-auto-flow:row}
+#settings .settingOptions label{display:grid;place-items:center;text-align:center;position:relative;cursor:pointer;min-height:27px;border-radius:4px;color:#b5c9db}
+#settings .settingOptions label:hover{background:#163549;color:white}
+#settings .settingOptions label:has(:checked){color:#92fff1;background:#164445;box-shadow:inset 0 0 0 1px #4ccabe99;font-weight:bold}
+#settings .settingOptions input{position:absolute;opacity:0;width:1px;height:1px}
+#settings .settingOptions label:has(:disabled){opacity:.5;cursor:default}
+#app #settings .settingChoice{position:relative;padding-right:44px;text-align:left;white-space:normal;overflow-wrap:anywhere}
+#app #settings .settingChoice[aria-expanded=true]{border-color:#60dcce}
+#settings .settingChoice:after{content:"";position:absolute;right:17px;top:50%;width:7px;height:7px;border:solid #9dc6d4;border-width:0 1.5px 1.5px 0;transform:translateY(-75%) rotate(45deg)}
+#settings .settingChoice[aria-expanded=true]:after{transform:translateY(-25%) rotate(225deg)}
+#app #settings #settingsList{position:absolute;z-index:5;box-sizing:border-box;margin:0;padding:4px;background:#102638;border-color:#42637a;box-shadow:0 8px 28px #0009}
+#settingsList [role=option]{cursor:pointer;border-radius:4px;position:relative;padding:7px 32px 7px 9px;overflow-wrap:anywhere}
+#settingsList .current,#settingsList [role=option]:hover{background:#25445a}
+#settingsList [aria-selected=true]{color:#7bf8e6;font-weight:bold}
+#settingsList [aria-selected=true]:after{content:"✓";position:absolute;right:10px}
+#settingsList [aria-disabled=true]{opacity:.5;cursor:default}
+@media(max-width:840px){
+ #app #settings{width:min(540px,96vw)}
+ #settings .settingsCols,#settings .settingsUtils{grid-template-columns:1fr}
+ #settings .settingsCols>div,#settings .settingsUtils,#settings .settingsHead,#settings footer{padding-inline:16px}
+ #settings .settingsCols>div+div{border:0;padding-top:0}
+}
+@media(max-width:450px){
+ #settings .graphics{grid-template-columns:1fr;gap:4px}
+ #settings #tempoHint{margin-left:0}
+ #settings .pair{gap:12px}
+ #settings .pref{flex-wrap:wrap}
+}
+#settings .pref:has(#exportTrack){gap:8px}
+#settings #exportTrack{margin-left:auto}
+#settings .settingsUtils>small{grid-column:1/-1;order:1;overflow-wrap:anywhere}

@@ -106,3 +106,4 @@
 #app #start .riderTile.editing .chooseDeck{outline:2px solid var(--ice);outline-offset:-2px;color:var(--ice)}
 #app:has(#kitShade:not([hidden])) #tools.lobby{pointer-events:none}
 #app #start .kitRow button small{display:block;font-size:14px}
+#prepQuality{appearance:none;padding-right:44px;cursor:pointer;background:#10213a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%239dc6d4' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 16px center}

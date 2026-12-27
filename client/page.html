@@ -91,39 +91,45 @@ article{max-height:825px;overflow:auto}
 <div id="msg"></div><div id="tools"><button id="settingsOpen" aria-haspopup="dialog">⚙ 设置</button><button id="help">规则</button><button id="reset">重开</button></div>
 <dialog id="settings" aria-labelledby="settingsTitle">
 <div class="settingsHead"><strong id="settingsTitle">设置</strong><button id="settingsClose" aria-label="关闭设置" autofocus>×</button></div>
-<label class="graphics">美术风格<select id="artStyle"><option value="3">C 半写实</option><option value="0">O 原版</option><option value="1">A 动画还原</option><option value="2">B 现代动画</option></select></label>
-<label class="graphics">画质<select id="quality" aria-label="画质">
+<div class="settingsPane"><div class="settingsCols"><div>
+<section><h3><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 4h20v13H2z M8 21h8 M12 17v4"/></svg>画面与赛道</h3>
+<div class="graphics">美术风格<select id="artStyle"><option value="3">C 半写实</option><option value="0">O 原版</option><option value="1">A 动画还原</option><option value="2">B 现代动画</option></select></div>
+<div class="graphics">画质<select id="quality" aria-label="画质">
 <option value="auto">自动</option><option value="low">流畅 · 540p</option><option value="medium">均衡 · 720p</option>
 <option value="high">高清 · 900p</option><option value="fullhd">全高清 · 1080p</option>
 <option value="ultra">超清 · 1440p</option><option value="max">4K · 2160p</option>
-</select></label>
-<label class="graphics">赛道<select id="track" aria-label="赛道"></select></label>
+</select></div>
+<div class="graphics">赛道<select id="track" aria-label="赛道"></select></div>
 <div class="pref" hidden>自定义路线<button type="button" id="exportTrack">导出</button><button id="importTrack" type="button">导入 JSON</button></div>
-<label class="graphics">怪兽演出<select id="showTempo" aria-label="怪兽演出" aria-describedby="tempoHint">
-<option value="full">完整</option><option value="standard" selected>标准</option><option value="fast">快速</option>
-</select></label>
-<small id="tempoHint">普通登场时长约为完整 2.0 秒、标准 1.5 秒、快速 1.0 秒。三档都保留动作，同调镜头在下方选择。</small>
-<label class="graphics">同调演出<select id="sync20"><option value="ride">骑行原视角</option><option value="close">赛道穿环特写</option><option value="blue">动画专场</option></select></label>
-<div class="pref">对方同调特写<button id="op20" role="switch"></button></div>
-<label class="graphics">战斗震屏<select id="battleShake" aria-label="战斗震屏"><option value="0">关闭</option><option value="0.26">轻微</option><option value="1">标准</option><option value="1.65">强烈</option></select></label>
-<div class="pref">命中冲击光<button id="impactLight" role="switch"></button></div>
-<div class="pref">登场跟拍<button id="entryFollow" role="switch"></button></div>
-<label class="graphics">怪兽风格<select id="look" aria-label="怪兽风格">
+<div class="graphics">赛道光影<select id="environment" aria-label="赛道光影">
+<option value="0">关闭</option><option value="1">仅环境融合</option><option value="3" selected>环境融合与战斗光照</option><option value="2">完整增强</option>
+</select></div>
+<div class="pair"><div class="pref">气流线<button id="airflow" role="switch"></button></div><div class="pref">速度尾迹<button id="trail" role="switch"></button></div></div>
+</section>
+<section><h3><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7z M3 7l9 5 9-5 M12 12v10"/></svg>怪兽外观</h3>
+<div class="graphics">怪兽风格<select id="look" aria-label="怪兽风格">
 <option value="0">原始材质</option><option value="1">统一精致</option><option value="2">统一幻彩</option>
 <option value="3" selected>精致 × 幻彩</option><option value="4">赛璐璐</option><option value="5">全息投影</option>
-</select></label>
+</select></div>
 <div class="pref">专属材质<button id="customLook" role="switch"></button></div>
-<label class="graphics">赛道光影<select id="environment" aria-label="赛道光影">
-<option value="0">关闭</option><option value="1">仅环境融合</option><option value="3" selected>环境融合与战斗光照</option><option value="2">完整增强</option>
-</select></label>
-<div class="pref">气流线<button id="airflow" role="switch"></button></div>
-<div class="pref">速度尾迹<button id="trail" role="switch"></button></div>
-<div class="pref">快捷出牌<button id="quick" role="switch"></button></div>
-<div class="pref">语音与音效<button id="sound" role="switch"></button></div>
+</section>
+</div><div>
+<section><h3><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 3l4 1 12 12-4 4L4 8z M13 21l8-8 M18 18l4 4 M15 7l4-4 3-1-1 4-4 4 M3 21l6-6 M3 14l7 7"/></svg>战斗演出</h3>
+<div class="graphics">怪兽演出<select id="showTempo" aria-label="怪兽演出" aria-describedby="tempoHint">
+<option value="full">完整</option><option value="standard" selected>标准</option><option value="fast">快速</option>
+</select></div>
+<small id="tempoHint">普通登场时长约为完整 2.0 秒、标准 1.5 秒、快速 1.0 秒。三档都保留动作，同调镜头在下方选择。</small>
+<div class="graphics">同调演出<select id="sync20"><option value="ride">骑行原视角</option><option value="close">赛道穿环特写</option><option value="blue">动画专场</option></select></div>
+<div class="pref">对方同调特写<button id="op20" role="switch"></button></div>
+<div class="graphics">战斗震屏<select id="battleShake" aria-label="战斗震屏"><option value="0">关闭</option><option value="0.26">轻微</option><option value="1">标准</option><option value="1.65">强烈</option></select></div>
+<div class="pair"><div class="pref">命中冲击光<button id="impactLight" role="switch"></button></div><div class="pref">登场跟拍<button id="entryFollow" role="switch"></button></div></div>
+</section>
+<section><h3><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10v4h4l6 5V5l-6 5z M16 8q4 4 0 8 M19 5q7 7 0 14"/></svg>操作与声音</h3>
+<div class="pair"><div class="pref">快捷出牌<button id="quick" role="switch"></button></div><div class="pref">语音与音效<button id="sound" role="switch"></button></div></div>
 <div class="pref">背景音乐<small id="noMusic">未找到 MP3</small><button id="music" role="switch" hidden>开</button></div>
 <label class="musicLevel" hidden>音乐音量<input type="range" id="musicVolume" aria-label="背景音乐音量" min="0" max="100" value="30"><output for="musicVolume">30%</output></label>
-<div class="pref">本机诊断<small>本机保留近期记录，不含手牌</small><button id="diagnostics">导出诊断包</button></div>
-<div id="matchLinks" class="pref" hidden><span>对局</span><a href="/replays" target="_blank" rel="noopener" style="color:#78eee2">本地录像 ↗</a><button id="viewBoard" hidden>查看场况</button></div>
+</section>
+</div></div><div class="settingsUtils"><div class="pref">本机诊断<small>本机保留近期记录，不含手牌</small><button id="diagnostics">导出诊断包</button></div><div id="matchLinks" class="pref" hidden><span>对局</span><a href="/replays" target="_blank" rel="noopener" style="color:#78eee2">本地录像 ↗</a><button id="viewBoard" hidden>查看场况</button></div></div></div>
 <footer>同调镜头从下次召唤起生效。打开设置时对局仍在进行。</footer>
 </dialog>
 <div id="field" hidden></div><div id="foe"></div>
