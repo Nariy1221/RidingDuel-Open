@@ -40,6 +40,16 @@ export function bendStrength(route,meters){
  return Math.sign(c)*norm
 }
 
+const gateStations=Object.freeze({
+ 'earthbound-condor':230,
+ 'earthbound-giant':260,
+ 'earthbound-lizard':310,
+ 'earthbound-monkey':320,
+ 'earthbound-spider':310,
+ 'wii-mountain-rev':182,
+ 'wii-city-rev':250
+})
+
 // Deterministic first-bend / sprint gate specification derived purely from route geometry.
 // Avoids instant finish (< 180m) and overly long waits (> 320m), with clean straight fallback.
 export function computeSprintSpec(route){
@@ -84,7 +94,10 @@ export function computeSprintSpec(route){
   }
  }
  const turnDir=peakC>0?1:-1
- const gateMeters=Math.round(clamp(Math.max(peakM+24,entry+56),180,320)/2)*2
+ // Keep a usable inside-lane run. On long tightening bends place the line
+ // before the apex, on opening bends move it toward the exit.
+ const tuned=BUILTIN_TRACKS.some(tr=>tr.route===route)?gateStations[route.id]:null
+ const gateMeters=tuned??Math.round(clamp(Math.max(peakM+24,entry+56),180,320)/2)*2
  const bonusStart=Math.max(85,Math.min(gateMeters-50,entry-20))
  return {
   gateMeters,

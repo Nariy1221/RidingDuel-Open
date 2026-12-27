@@ -99,6 +99,21 @@ export function loadCourses(get,skipped,art=new Map()){
    .replace('*(anime?state.duelMix:1)','*state.duelMix')
    .replace('*(anime?Math.max(panelMix,state.duelMix):1)','*Math.max(panelMix,state.duelMix)'))
   else if(modules.has(roadKey))modules.set(roadKey,modules.get(roadKey).toString().replace('if(farBehind)for(const o of cards.children)if(o.userData.p===1)o.visible=false','if(farBehind)for(const o of cards.children)if(o.userData.p===1&&(!state.staged58||rearGap>25||o.position.z>10+(o.dimensions?.z||0)*o.scale.z))o.visible=false'))
+  // Only transform the two digest-verified road variants, before bundling.
+  if(modules.has(roadKey)){
+   const road=modules.get(roadKey).toString()
+   const start=road.indexOf('const arch=group(scene)')
+   const end=road.indexOf('const step=',start)
+   const update=road.indexOf('const z=(dist-gateMeters)*visScale',end)
+   const gate='if(wii.enabled)wii.gate(arch,z)'
+   const finish=road.indexOf(gate,update)
+   if(start<0||end<0||update<0||finish<0)throw Error('Unknown sprint gate layout')
+   modules.set(roadKey,road.slice(0,start)+
+    "import {sprintGate} from './sprint-gate.js'\nconst {arch,place:placeGate}=sprintGate(scene,cube,part)\n"+
+    road.slice(end,update)+
+    "placeGate(dist-gateMeters,visScale,curve,typeof district!=='undefined'&&district,wii,"+
+    (anime?'anime&&world':'null')+",dist)"+road.slice(finish+gate.length))
+  }
   if(modules.has(sceneKey))modules.set(sceneKey,modules.get(sceneKey).toString().replace(
    'place,surface,heightAt:z','place,surface,get model70(){return active?.model},get courseNumber(){return active?.path.number},heightAt:z'))
   return {scenes,data,anime,install(build){

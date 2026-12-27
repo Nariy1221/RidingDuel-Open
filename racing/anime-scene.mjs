@@ -950,5 +950,14 @@ function forwardPitch(){
  const ahead=guidePoint(station+25).sub(pos).applyQuaternion(inv)
  return Math.atan2(ahead.y,Math.hypot(ahead.x,ahead.z))
 }
-return {update,draw,ground,forwardPitch}
+function gatePose(z,out){
+ const s=station-z
+ const center=guidePoint(s).sub(pos).applyQuaternion(inv)
+ const forward=guidePoint(s+2).sub(guidePoint(s-2)).normalize()
+ const across=V().crossVectors(forward,Z).normalize()
+ const vertical=V().crossVectors(across,forward)
+ out.makeBasis(across.applyQuaternion(inv),vertical.applyQuaternion(inv),forward.negate().applyQuaternion(inv))
+ out.setPosition(center)
+}
+return {update,draw,ground,forwardPitch,gatePose}
 }
