@@ -4,7 +4,7 @@
 
 Race for the first turn, then duel while you ride. Play against the computer or share a screen with a friend. Choose from six starter decks or build your own.
 
-This source tree is **0.10.0**. The download table lists published versions.
+This source tree is **0.11.0**. The download table lists published versions.
 
 ## Download
 
@@ -47,6 +47,12 @@ Still seeing one track? Check that `Pack/maps/` contains matching copies of `rou
 - **Build decks** by opening `/decks` on the local multiplayer address. Import or export YDK files there. Export your decks before switching browsers or ports.
 
 ## Major updates
+
+### 0.11.0 · Individual animations for 28 monsters
+
+- **Full-body movement**　28 monsters across the two enhanced decks now have individual animations. Stardust Warrior turns its hips and drives its shoulder into a punch. Quickdraw Synchron takes aim and recoils after firing. Bodies, wings and tails respond as riders accelerate, brake and turn.
+- **Attack contact**　Melee effects follow the striking fist, claw or wrist blade. Ranged effects start at the muzzle, palm or other firing point. Attackers adjust for height differences while defenders stay in formation.
+- **Transitions**　When a monster takes a hit, is destroyed or becomes Synchro Material during an attack, the next animation starts from its current pose. Cancelled attacks ease back into idle.
 
 ### 0.10.0 · Monster movement and group summons
 

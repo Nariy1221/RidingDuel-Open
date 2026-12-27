@@ -296,7 +296,7 @@ export function formation(scene){
     if(old)o.transfer={origin:old.position.clone(),age:0}
    }
    if(i>=5&&!previous.has(o))o.placed70=null
-   if(!previous.has(o)){o.motion?.reset(p*5+i);o.lane915=null;o.dust?.reset()}
+   if(!previous.has(o)){o.motion?.reset(p*5+i);o.perform983?.reset();o.lane915=null;o.dust?.reset()}
    o.userData={p,i,id,def}
    if(i<5){
     o.status(p,def)
@@ -583,6 +583,10 @@ export function formation(scene){
       }
       if(o.redFlight){o.redFlight.step(dt,o.input,s.redSkills?.get(10*p+i));s.redSkills?.delete(10*p+i)}
      }else cruise(o,speed,dt,!active&&!entering,air)
+     if(o.perform983){
+      const signal=Object.values(s.layers??{}).find(l=>l?.key===10*p+i&&l.code===o.actor.code&&!l.denied)
+      o.perform983.step(dt,flightInput(s,p,road,dynamics[p],o),signal)
+     }
 
 
      const power=s.dustStart?.get(p*10+i)
@@ -805,6 +809,10 @@ export function formation(scene){
     }
     if(dissolve)o.fade(1)
     else o.fade(1-ease((k-.44)/.56),k*.88)
+    if(o.perform983&&!dissolve){
+     o.perform983.step(dt,flightInput(s,p,road,dynamics[p],o),null)
+     o.pose(t,k,absorb?'Material':'Away')
+    }
     if(absorb&&o.rise){
      o.rise.step(dt,flightInput(s,p,road,dynamics[p],o))
      o.pose(t,k,'Material')
@@ -871,7 +879,7 @@ export function formation(scene){
      if(v>0){
       o.pose(t+i*.63,v,'Summon')
       o.fade(ease(v*6),.98*(1-ease(v*2.4)))
-      
+
      }
      e.portal.run(o,gateAge,e.source,o.position.y+gateLift(o,e.sync,clearance))
      if(!e.sync&&!e.sounded&&gateAge>=.64){e.sounded=true;s.onRing?.(p,i)}

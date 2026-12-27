@@ -1,3 +1,4 @@
+import {shot983} from './shot983.js'
 import {tracers} from './pair930.js'
 import {surface} from './warrior923.js'
 import {aim921} from './quasar921.js'
@@ -57,7 +58,7 @@ export function pursuit(scene,shell,contacts,ranged,beams){
   return cache.get(o)
  }
 function plan(a,d,at){
- const length=s=>s.id===170?2.86:s.id===162?1.84:s.ranged?2.05:1.86
+ const length=s=>s.g.perform983?s.g.perform983.spec.secs:s.id===170?2.86:s.id===162?1.84:s.ranged?2.05:1.86
  const span=length(a),volley=a.id===162,wind=a.hit
  const launch=at-span*wind,start=launch-.69,hit=at,finish=launch+span
  const lastHit=volley?launch+span*times[3]:hit
@@ -105,7 +106,7 @@ function strike(cross,radius70,anchor70,state){
  }
  if((g.junk||g.formula||g.punch||g.resonator)&&!blocked){
   // Find the moving surface during approach so its height is settled before extension.
-  const settle=(g.scar||g.rise)&&t<-.026
+  const settle=(g.scar||g.rise||g.perform983?.melee)&&t<-.026
   surface(D.g,goal,settle?Math.min(-.026,(t+.57)*.68-.21):t,state)
  }
  const intercept=D.g.velocity?.clone().multiplyScalar(.16*(1-S(-.45,0,t)))??V()
@@ -138,7 +139,7 @@ function strike(cross,radius70,anchor70,state){
   g.rotation.z+=side*.31*Math.sin(Math.PI*progress)
  }else if(A.refine)pursuitRoute(A,stage,first,time,true)
  const thrust=S(-.245,0,t)*(1-S(.068,.37,t))
- if(!A.ranged&&thrust&&!g.scar&&!g.rise){
+ if(!A.ranged&&thrust&&!g.scar&&!g.rise&&!g.perform983?.melee){
   const reach=A.reach.clone().multiplyScalar(A.c.size).applyQuaternion(g.quaternion)
   const contact=goal.clone().sub(reach)
   contact.y=Math.max(.01,contact.y)
@@ -153,6 +154,7 @@ function strike(cross,radius70,anchor70,state){
   if(g.tuner936)g.tuner936.rebound=exchange.fromHit?S(.021,.13,t)*(1-S(.173,.48,t)):0
   if(g.actor?.res934)g.resonator.rebound=exchange.fromHit?S(.015,.13,t)*(1-S(.175,.49,t)):0
   if(g.rise)g.rise.rebound=exchange.fromHit?S(.027,.15,t)*(1-S(.19,.53,t)):0
+  g.perform983?.target(a.goal)
   attackPose(A,u)
   g.resonator?.contact(goal,t)
   g.punch?.contact(goal,t)
@@ -167,9 +169,16 @@ function strike(cross,radius70,anchor70,state){
  }
  if(!g.scar&&!g.speeder&&!g.tuner936&&!g.rise&&!g.actor?.res934&&exchange.fromHit&&time>=first.lastHit+(g.dual?.065:g.runner||g.junk||g.formula||g.punch||g.resonator ? .033 : 0)&&time<first.lastHit+.5)
   A.a.pose('Impact',clamp(((time-first.lastHit)*1.8+.15)/1.32))
+ const oldY=g.position.y
  clearRoad(A)
+ if(g.perform983?.axis&&g.position.y!==oldY&&u>=0&&u<=1){
+  g.updateMatrixWorld(true)
+  g.perform983.target(g.worldToLocal(goal.clone()))
+  attackPose(A,u)
+ }
  const col=accent(A.code,beams[A.id]??(blocked?0x72eaff:0xffb83a))
  if(g.dual)tracers(g,goal,t,light)
+ else if(g.perform983?.axis)shot983(light,g,goal,t)
  else if(g.muzzle&&Math.abs(t)<.37){
   const p=g.muzzle()
   const strength=S(-.18,-.024,t)*(1-S(.105,.31,t)),q=p.clone().lerp(goal,S(-.15,0,t))
@@ -219,7 +228,7 @@ function strike(cross,radius70,anchor70,state){
   // Lock the path for the exchange so idle bobbing cannot switch routes.
   const cross=d.verticalExchange??=(!!d.cross70||Math.abs(center(A).y-center(D).y)>1.5)
   strike(cross,d.guardRadius70,d.guardAnchor70,d)
-  if(!d.hit||!d.contact||(A.g.junk||A.g.formula||A.g.dual||A.g.punch||A.g.resonator)&&Math.abs(time-hit)<.02)d.contact=goal
+  if(!d.hit||!d.contact||(A.g.perform983||A.g.junk||A.g.formula||A.g.dual||A.g.punch||A.g.resonator)&&Math.abs(time-hit)<.02)d.contact=goal
   d.beats=first.volley?times.map(u=>d.impact-lead+(launch+u*span-start)/(last-start)*lead):[d.impact]
   d.returnTime=returned-last
  }

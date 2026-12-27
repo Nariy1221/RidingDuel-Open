@@ -1,3 +1,4 @@
+import {shot983} from './shot983.js'
 import {tracers} from './pair930.js'
 import {aim921} from './quasar921.js'
 import {line919} from './nova919.js'
@@ -110,7 +111,8 @@ export function combat(scene){
   o.position.y=Math.max(.035,o.position.y)
   if(o.actor){
    const strikeAt=profile(o.actor.code)?.contact??contacts[style]??.51
-   const phase=style===162?Math.min(1,t/impact*.848):t<impact?strikeAt*t/impact:strikeAt+(1-strikeAt)*S(0,.75,age)
+   if(o.perform983?.axis)o.perform983.target(o.worldToLocal(goal.clone()))
+   const phase=o.perform983?.axis?T.MathUtils.clamp(strikeAt+age/o.perform983.spec.secs,0,1):style===162?Math.min(1,t/impact*.848):t<impact?strikeAt*t/impact:strikeAt+(1-strikeAt)*S(0,.75,age)
    if(o.quasar)aim921(o,goal,phase)
    if(o.actor.nova919)line919(o,goal,phase)
    if(o.flight){
@@ -127,7 +129,8 @@ export function combat(scene){
     tip.y=Math.max(.025,tip.y)
     o.position.lerp(tip,S(-.22,0,age)*(1-S(.045,.29,age)))
    }
-   if(!o.dual&&o.muzzle&&Math.abs(age)<.38)breath(light,o.muzzle(),goal,age,accent(o.actor.code,beams[style]),!d.exchange?.pair,d.exchange?.fromHit)
+   if(o.perform983?.axis)shot983(light,o,goal,age)
+   else if(!o.dual&&o.muzzle&&Math.abs(age)<.38)breath(light,o.muzzle(),goal,age,accent(o.actor.code,beams[style]),!d.exchange?.pair,d.exchange?.fromHit)
    if(o.project)o.project(o.worldToLocal(goal.clone()),Math.min(.18,(other?.currentSpan??1)*.13/o.currentSpan),phase)
    if(age>0&&(d.exchange?.fromHit))recoil(o,age,turn.time)
   }
@@ -174,7 +177,7 @@ function bodyBox(b){
    bendRoute(o,styles[o.actor.code],-side,go,back,age,d.time,{launch:0,span:1.84})
   }
   o.tag.visible=turn<.05
-  const style=styles[o.actor.code],u=(profile(o.actor.code)?.contact??contacts[style])+age/1.84
+  const style=styles[o.actor.code],u=(profile(o.actor.code)?.contact??contacts[style])+age/(o.perform983?.spec.secs??1.84)
   if(u>=0&&u<=1){
    o.pose(d.time,u,'Attack',poseWeight(style,u))
    o.project?.(o.worldToLocal(goal.clone()),.04,u)
@@ -202,7 +205,7 @@ function bodyBox(b){
   const cross=(1-S(0,1.15+3.65*clear,zGap))*(1-S(0,.95+1.2*clear,xGap))
   // A spread wing can span the rider in plan while flying well above it.
   let bottom=box.min.y
-  if(o.scar&&cross){
+  if((o.scar||o.perform983?.melee)&&cross){
    const v=V(),pad=.24+clear
    let near=Infinity
    for(const mesh of o.children[0].children){

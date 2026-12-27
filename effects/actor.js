@@ -1,3 +1,5 @@
+import {rig983} from './rig983.js'
+import {spec983} from './spec983.js'
 import {doppel930,fist930} from './pair930.js'
 import {rising932} from './rising932.js'
 import {scar940} from './scar940.js'
@@ -33,6 +35,23 @@ import * as T from 'three'
 
 const valid=(ok)=>{if(!ok)throw Error('模型增量数据无效')}
 const finite=(v,max=100)=>Number.isFinite(v)&&Math.abs(v)<=max
+
+function validRig(r,count,spec){
+ const {names,parents,center,j,w,anchors}=r
+ const n=names.length
+ valid(Array.isArray(names)&&n>0&&n<=100&&new Set(names).size===n&&names.every(x=>typeof x==='string'))
+ valid(parents.length===n&&parents.every((v,i)=>Number.isInteger(v)&&v<i&&v>=-1))
+ const vector=p=>Array.isArray(p)&&p.length===3&&p.every(x=>finite(x,30))
+ valid(center.length===n&&center.every(vector)&&j.length===count&&w.length===count)
+ for(let i=0;i<count;i++){
+  valid(j[i].length===4&&j[i].every(x=>Number.isInteger(x)&&x>=0&&x<n))
+  valid(w[i].length===4&&w[i].every(x=>Number.isFinite(x)&&x>=0&&x<=1)&&Math.abs(w[i].reduce((a,b)=>a+b,0)-1)<.001)
+ }
+ for(const key of [spec.lead,spec.back].filter(Boolean)){
+  const ids=anchors.indices[key],mark=anchors.points[key]
+  valid(ids?.length?ids.every(x=>Number.isInteger(x)&&x>=0&&x<count):mark&&names.includes(mark.bone)&&vector(mark.p))
+ }
+}
 
 // Indexed, fixed-topology meshes. Quantization is per frame so a long
 // approach does not reduce the precision of the idle or attack pose.
@@ -89,6 +108,13 @@ export function decodeActor(data,code){
  if(clips.transition){
   const stride=data.transitionStride??20
   valid(!fixed&&[20,50].includes(stride)&&clips.transition.length>=2*stride&&clips.transition.length%stride===0)
+ }
+ if(data.rig983){
+  valid(Object.hasOwn(spec983,code)&&parts.length===1)
+  validRig(data.rig983,count,spec983[code])
+  // Only decode the neutral mesh. Keep the old entry duration for the event scheduler.
+  const neutral=clips.idle[0]
+  for(const k of ['idle','guard','attack','hit','enter'])clips[k]=Array.from({length:k==='enter'?3:2},()=>neutral.slice())
  }
  for(const key of fixed?['idle']:['idle','guard','enter','attack','hit',...(data.junk930?['death']:[]),...(clips.guardHit?['guardHit']:[]),...(clips.transition?['transition']:[])]){
   const frames=clips[key]
@@ -228,7 +254,9 @@ export function animatedActor(data,env={}){
   mesh.frustumCulled=false;body.add(mesh)
   return {geometry,pos,material}
  })
+ if(data.rig983)root.perform983=rig983(root,tracks[0])
  if(data.flow)updateActorNormals(tracks[0].geometry)
+ if(root.perform983?.melee)root.punch=root.perform983
  if(data.rise932)root.rise=root.punch=rising932(root,tracks)
  if(data.dual930)root.dual=doppel930(root,tracks)
  if(data.junk930)root.punch=fist930(root,tracks)
@@ -256,6 +284,7 @@ export function animatedActor(data,env={}){
   for(const [j,k] of data.mouth)p.add(v.fromBufferAttribute(tracks[j].pos,k))
   return root.localToWorld(p.divideScalar(data.mouth.length))
  }
+ if(root.perform983&&!root.perform983.melee)root.muzzle=()=>root.localToWorld(root.perform983.point())
  function sample(frames,frame,blend=1){
   if(rig)return rig.sample(frames,frame,blend)
   const i=Math.floor(frame),a=frames[i],b=frames[Math.min(i+1,frames.length-1)],u=frame-i
@@ -362,11 +391,11 @@ export function animatedActor(data,env={}){
     }
     offset+=out.length;pos.needsUpdate=true
    }
-   if(dying&&root.punch)sample(clips.death,u*63,T.MathUtils.smoothstep(u,.1,.36))
+   if(dying&&root.punch&&!root.perform983)sample(clips.death,u*63,T.MathUtils.smoothstep(u,.1,.36))
    return
   }
   if(clip==='Attack'){
-   if(root.punch)u=u<=.68?u/.68*52/77:(52+(u-.68)/.32*25)/77
+   if(root.punch&&!root.perform983)u=u<=.68?u/.68*52/77:(52+(u-.68)/.32*25)/77
    if(root.junk)u=root.junk.map(u)
    if(transition(sat(u),phase))return
    if(weight<1)idle()
@@ -400,7 +429,7 @@ export function animatedActor(data,env={}){
   emit?.(contact.fade15.value,j>0&&j<.42?j/.42:0)
   if(root.quasar){
    const fade=root.quasar.draw(t,u,clip)
-   if(root.slot70&&u==null)tuck70(root,tracks)
+   if(!root.perform983&&root.slot70&&u==null)tuck70(root,tracks)
    return fade
   }
   if(root.scar)return root.scar.pose(u,clip)
@@ -413,10 +442,10 @@ export function animatedActor(data,env={}){
   if(root.runner)return root.runner.pose(u,clip,weight)
   if(root.comet){
    const mix=root.comet.pose(u,clip)
-   if(root.slot70&&u==null)tuck70(root,tracks)
+   if(!root.perform983&&root.slot70&&u==null)tuck70(root,tracks)
    return mix
   }
-  const fade=pose(t,u,clip,weight,tail)
+  const fade=root.perform983?root.perform983.pose(t,u,clip,tail):pose(t,u,clip,weight,tail)
   if(data.chain61){
    root.tailChain??=tailChain(root,tracks[0].pos.array,data.chain61)
    root.tailChain.update(t,u,clip)
@@ -428,8 +457,8 @@ export function animatedActor(data,env={}){
   }
   if(rig)rig.draw(root.star?.apply(null,root.guard,u,clip,fade),clip,root.junk??root.redFlight,root.guard,u,fade)
   else if(root.star)root.star.apply(tracks,root.guard,u,clip,fade)
-  else if(u==null&&root.glide>0)for(const track of tracks)wind(root,data,track)
-  if(root.slot70&&u==null)tuck70(root,tracks)
+  else if(!root.perform983&&u==null&&root.glide>0)for(const track of tracks)wind(root,data,track)
+  if(!root.perform983&&root.slot70&&u==null)tuck70(root,tracks)
   for(const {geometry} of tracks){
    if(!rig)updateActorNormals(geometry)
    if(data.smooth){
