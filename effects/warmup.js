@@ -54,7 +54,7 @@ export function warmEffects(renderer,scene){
  const sample=geometry.clone()
  for(const k of ['occlusion','zoneAttr','dustRank'])sample.setAttribute(k,new T.Float32BufferAttribute([1,1,1,1],1))
  const variants=new Set()
- for(const code of [14778250,63977008,97021916,44508094,70902743,9365703,37799519,24696097]){
+ for(const code of [14778250,63977008,97021916,44508094,70902743,9365703,37799519,24696097,60800381,97489701,80666118,62991792,66141736]){
   const probe=surface(map,code,env,{value:0},{},1)
   if(variants.has(probe.fragmentShader)){probe.dispose();continue}
   variants.add(probe.fragmentShader)

@@ -380,6 +380,30 @@ function watchTrack(track) {
   assert.equal(form.stats().activeEvents,0)
   form.showCards(makeState('ready',line,line),mockDraw)
   assert.equal(form.stats().cachedObjects,0)
+  // Six idle actors alternate only after an initial full pose. Never skip a
+  // second frame, a slow frame, or a frame with a chain or damage.
+  const row=[0,0,0,...line.slice(3)]
+  const crowd=makeState('duel',row,row)
+  crowd.actors=initial.actors
+  form.showCards(crowd,mockDraw)
+  const posed=new Set()
+  for(const o of form.cards.children){
+   const pose=o.pose
+   o.pose=(...args)=>{posed.add(o);return pose(...args)}
+  }
+  const ride=(t,dt)=>{posed.clear();form.ride(me,foe,t,crowd,dt);return new Set(posed)}
+  assert.equal(ride(3,.01).size,6)
+  const even=ride(3.01,.01),odd=ride(3.02,.01)
+  assert.equal(even.size,3)
+  assert.equal(odd.size,3)
+  assert.equal(new Set([...even,...odd]).size,6)
+  assert.equal(ride(3.07,.05).size,6)
+  crowd.layers={1:{key:0,code:42}}
+  assert.equal(ride(3.08,.01).size,6)
+  delete crowd.layers
+  crowd.hits=[{age:0},null]
+  assert.equal(ride(3.09,.01).size,6)
+  form.showCards(makeState('ready',line,line),mockDraw)
   decoded.images[0].dispose()
  }
  // 5a. Same monster summon -> destroy -> resummon reuses cached object

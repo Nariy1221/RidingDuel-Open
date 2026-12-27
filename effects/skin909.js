@@ -1,11 +1,8 @@
+import {decodeBuffer} from './decode-buffer.mjs'
 import * as T from 'three'
 
 const standard=42*12
-function floats(encoded){
- const bytes=atob(encoded),array=new Uint8Array(bytes.length)
- for(let i=0;i<bytes.length;i++)array[i]=bytes.charCodeAt(i)
- return new Float32Array(array.buffer)
-}
+const floats=encoded=>new Float32Array(decodeBuffer(encoded))
 export async function refined(red=false){
  const width=red===923?360:red===919?39*12:red?41*12:standard
  const response=await fetch(red===923?'/junk923.json':red===921?'/quasar921.json':red===919?'/nova919.json':red?'/red918.json':'/stardust909.json',{signal:AbortSignal.timeout(7000)})

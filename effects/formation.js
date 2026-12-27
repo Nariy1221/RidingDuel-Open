@@ -89,6 +89,8 @@ const MAX_OFF_FIELD=16
 const MAX_FACES=64
 export function formation(scene,renderer){
  const primed=new WeakSet()
+ let poseFrame=0
+ const idlePoses=new WeakMap()
  const lights=lighting(scene)
  const gray=new T.Color(.36,.39,.45)
  const layer=effectLayer(scene)
@@ -403,6 +405,11 @@ export function formation(scene,renderer){
   const aces=teams.map(team=>team.some(c=>isDragon(c.id,s)))
   const flight=aces.some(Boolean)
   const count=Math.max(...teams.map(team=>team.length))
+  const crowd=teams[0].length+teams[1].length>=6
+  poseFrame++
+  const cues=crowd?[s.scarCues,s.riseCues,s.speedCues,s.tunerCues,s.resCues,s.formulaCues,
+   s.junkGains,s.redSkills,s.cometCues,s.qCues,s.dustStart].filter(c=>c?.size):[]
+  const chaining=crowd&&s.layers&&Object.keys(s.layers).length>0
   s.flight=T.MathUtils.damp(s.flight??0,flight?1:0,4,dt)
   s.rackMix=T.MathUtils.damp(s.rackMix??0,Math.min(1,loaded*.22),5,dt)
   const mid=s.seat==null?(me.position.x+foe.position.x)*.5:T.MathUtils.lerp((me.position.x+foe.position.x)*.5,me.position.x,T.MathUtils.smoothstep(Math.abs(foe.position.z),4,12))
@@ -414,9 +421,9 @@ export function formation(scene,renderer){
    const {p,i,def,id}=o.userData,b=p?foe:me
    const h=Math.sin(t*2.6+i)*.067
    o.visible=true
+   const changing=i<5&&events.find(e=>e.o===o&&e.type==='shift')
    if(i<5){
     const moving=events.some(e=>e.p===p&&e.type!=='exit'&&e.age>.44&&e.age<1.12)
-    const changing=events.find(e=>e.o===o&&e.type==='shift')
     const blend=changing?ease((changing.age+dt-.18)/.49):1
     const guard=def?blend:1-blend
     o.guard=guard
@@ -534,6 +541,8 @@ export function formation(scene,renderer){
      o.tag.scale.multiplyScalar(line&&line.air?.88:.87)
     }
     if(o.actor){
+     const key=p*10+i
+     const signalled=crowd&&cues.some(c=>c.has(key))
      const entering=events.find(e=>e.o===o&&e.type==='in')
      if(entering&&active)entering.cancelled=true
      o.entering=!!entering&&!active
@@ -600,7 +609,22 @@ export function formation(scene,renderer){
        o.dust.release((performance.now()-power.start)/(power.len*1000),t)
       }else{o.star.gesture(u,0);o.dust.draw(-.12,u,t)}
      }
-     if(!entering&&(!active||s.strike?.echo!=null))o.pose(t+i*.63,null)
+     // Stagger only passive skinning. Flight, lane tracking, contacts and
+     // gameplay timers above keep the render clock. Never reuse two frames.
+     const passive=crowd&&!entering&&!active&&!changing&&!power&&!o.pendingEntry&&
+      !o.nova&&!s.cast&&!s.flip&&!(s.action>=0&&s.target===key)&&!chaining&&
+      !signalled&&!o.perform983&&!s.hits?.some(Boolean)&&!o.slot70?.tight
+     const lastPose=idlePoses.get(o)
+     const reuse=passive&&lastPose?.frame===poseFrame-1&&lastPose.guard===o.guard&&
+      t-lastPose.time<.024&&((i+p+poseFrame)&1)===0
+     if(!reuse&&!entering&&(!active||s.strike?.echo!=null)){
+      o.pose(t+i*.63,null)
+      if(passive){
+       const stamp=lastPose??{}
+       stamp.time=t;stamp.frame=poseFrame;stamp.guard=o.guard
+       if(!lastPose)idlePoses.set(o,stamp)
+      }
+     }
      if(!air&&!active&&!entering&&!(slot&&course?.surface))o.clearRoad()
      if(o.slot70?.rise>.3&&s.wiiHeight<11.85){
       o.tag.visible=false
