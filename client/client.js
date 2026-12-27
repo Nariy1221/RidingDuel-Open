@@ -21,7 +21,7 @@ import {loadModel} from '../effects/monster.js'
 import {interaction} from './interaction.js'
 import {fieldAim} from './field-aim.js'
 import {battleGuide} from './battle-guide.js'
-import {prepared,meter,riderAnchor,fieldAnchor,pickField,aimPoints,highlightField,road,showCards,setTrack} from '../racing/road.js'
+import {roadsideView,prepared,meter,riderAnchor,fieldAnchor,pickField,aimPoints,highlightField,road,showCards,setTrack} from '../racing/road.js'
 import {trackPicker} from './track-picker.js'
 import {strike} from '../effects/strike.js'
 import {deck} from '../engine/field.mjs'
@@ -1081,7 +1081,8 @@ function tick(now){
   mix.init(audio)
   const m=s.motion
   const r=moving&&m?{...m.own,enemySpeed:m.otherV,enemyMeters:m.other.meters,foeX:m.other.x}:moving||msg?.stage==='count'?{...s.race,foeX:s.foeX}:null
-  mix.ride(enabled,r,keys.has('KeyW')||!!(s.countdown!=null&&s.rev>.3),keys.has('KeyS'),!!game,manual,s.fall)
+  mix.ride(enabled,r,keys.has('KeyW')||!!(s.countdown!=null&&s.rev>.3),keys.has('KeyS'),!!game,manual,s.fall,tracks.room,moving?(m?.meters??r?.meters):undefined,
+   s.tierHeight>8||(s.action>=0&&s.strike?.flightGoal)||Object.values(s.stars??{}).some(g=>g.count>1&&(g.spent??0)<g.count))
  }
  s.focusDuel=!!(game&&(game.prompt?.kind==='SELECT_BATTLECMD'||game.events.some(e=>e.kind==='declare')||aim.active||picks.live||game.prompt?.rows.some(r=>r.zone===8&&r.slot<5)||s.action>=0||s.flip?.p===1||s.cast?.p===1||game.prompt?.rows.some(r=>r.enemy&&[4,8].includes(r.zone))))
  s.theme=tracks.room?.theme
@@ -1093,6 +1094,7 @@ function tick(now){
  s.readyBack70=aim.readyBacks()
  s.hoverSlot=aim.hoverSlot
  const speed=String(road(dt,s))
+ if(audio)mix.roadside(moving&&!s.fall?roadsideView():null)
  aim.draw(now)
  drag.draw()
  if($('speed').textContent!==speed)$('speed').textContent=speed
