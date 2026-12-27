@@ -147,7 +147,7 @@ for(const b of [me,foe]){
  shadow.rotation.x=-Math.PI/2;shadow.position.y=.052;shadow.scale.set(.73,2.3,1);b.add(shadow);b.shadow=shadow
 }
 const classicArt=batches.map(b=>b.obj)
-const {ride,showCards,cards,stats:formationStats}=formation(scene)
+const {ride,showCards,cards,stats:formationStats}=formation(scene,renderer)
 import {mode as mode861,upgraded as up861} from './art-style.js'
 import {finish861} from './scene-light.js'
 const finishPass=finish861(renderer,scene,mode861,up861,software)

@@ -298,6 +298,24 @@ function watchTrack(track) {
  }
 }
 
+// A simultaneous reveal must not retire the other projection's face texture.
+{
+ const scene=new T.Scene(),map=new T.Texture(),ids=[]
+ let disposed=0
+ map.addEventListener('dispose',()=>disposed++)
+ const borrow=id=>{ids.push(id);return map}
+ const fx=[false,false,true].map(back=>projection(scene,mockDraw,3,back,false,false,false,true,borrow))
+ assert.deepEqual(ids,[3,3,-1])
+ for(const o of fx){
+  assert.equal(o.cardMap,map)
+  o.dispose()
+  assert.equal(disposed,0)
+ }
+ assert.equal(scene.children.length,0)
+ map.dispose()
+ assert.equal(disposed,1)
+}
+
 // 4. Projection shared unitQuad & safe disposal
 {
  const scene = new T.Scene()

@@ -5,7 +5,7 @@ import {redGate} from './red-gate.js'
 import {projection,preloadProjection} from './project.js'
 import {surface} from './surface.js'
 import {lighting,basicFinish} from './environment.js'
-import {passage} from './passage.js'
+import {passage,preloadPassage} from './passage.js'
 
 // Prepare real program variants against the main framebuffer before the first duel.
 // The small batch stays alive so disposing a short-lived effect cannot evict a program.
@@ -73,7 +73,7 @@ export function warmEffects(renderer,scene){
  }
  stage.traverse(o=>{o.frustumCulled=false;o.visible=true})
  async function prepare(){
-  const maps=[...new Set([...preloadMonsters(),...preloadProjection()])]
+  const maps=[...new Set([...preloadMonsters(),...preloadProjection(),...preloadPassage()])]
   await renderer.compileAsync(stage,camera)
   for(const texture of maps)if(texture.image?.width)renderer.initTexture(texture)
   const rect=renderer.getScissor(new T.Vector4()),test=renderer.getScissorTest()

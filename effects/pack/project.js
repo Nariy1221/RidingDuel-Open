@@ -5,6 +5,7 @@ import * as T from 'three'
 import tiles from './tiles.json'
 const sat=x=>Math.max(0,Math.min(x,1))
 export const ease=x=>sat(x)**2*(3-2*sat(x))
+const unitQuad=new T.PlaneGeometry()
 const maps={}
 function tile(k){
  if(!maps[k]){
@@ -15,12 +16,12 @@ function tile(k){
 export function preloadProjection(){
  return ['normal','seal','flare','column','break'].map(tile)
 }
-export function projection(scene,draw,id,back,sync,def,broken=false,monster=false){
+export function projection(scene,draw,id,back,sync,def,broken=false,monster=false,texture=null){
  const obj=new T.Group();scene.add(obj)
  const tint=broken?0xff8245:def?0x459aff:sync?0x88ffdf:back?0xd28bff:id>=7?0x55ffba:0xffd573
  function plane(map,add=true){
   const mat=new T.MeshBasicMaterial({map,color:add?tint:0xffffff,transparent:true,depthWrite:false,side:T.DoubleSide,blending:add?T.AdditiveBlending:T.NormalBlending})
-  const m=new T.Mesh(new T.PlaneGeometry(),mat);obj.add(m);return m
+  const m=new T.Mesh(unitQuad,mat);obj.add(m);return m
  }
  const summon=!broken&&monster
  const seal=plane(tile(broken?'break':sync?'seal':'normal'))
@@ -28,7 +29,9 @@ export function projection(scene,draw,id,back,sync,def,broken=false,monster=fals
  const bars=Array.from({length:sync?18:10},()=>plane(tile('column')))
  let card,frame
  if(!broken){
-  const map=printMap(draw(back?-1:id));map.colorSpace=T.SRGBColorSpace
+  const face=back?-1:id
+  const map=texture?texture(face,draw):printMap(draw(face))
+  if(texture)obj.cardMap=map
   card=plane(map,false);stock864(card.material);card.renderOrder=2;frame=plane(null,false);frame.renderOrder=1;frame.material.color.setHex(tint)
  }
  obj.finish=(air,p)=>{
@@ -36,8 +39,8 @@ export function projection(scene,draw,id,back,sync,def,broken=false,monster=fals
   if(p){card.scale.multiplyScalar(1.23);frame.scale.multiplyScalar(1.23)}
  }
  obj.dispose=()=>{
-  if(card)card.material.map.dispose()
-  for(const m of obj.children){m.material.dispose();m.geometry.dispose()}
+  if(card&&!texture)card.material.map.dispose()
+  for(const m of obj.children)m.material.dispose()
   scene.remove(obj)
  }
  obj.run=(pos,u,origin,air)=>{

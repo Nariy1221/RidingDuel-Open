@@ -32,6 +32,7 @@ function stamp(kind){
  }
  const tex=new T.CanvasTexture(c);stamps.set(kind,tex);return tex
 }
+export const preloadPassage=()=>['glow','star','ring'].map(stamp)
 const quad=new T.PlaneGeometry(),tube=new T.CylinderGeometry(1,1,1,48,1,false)
 tube.rotateX(Math.PI/2)
 function radiusOf(o,sync){

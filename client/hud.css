@@ -25,7 +25,9 @@ header .player.r{flex-direction:row}
 .r .dial{transform-origin:top left}
 .rolling .dial{animation:lpFocus 1.45s both}
 .rolling .dial:before{animation:rotateRing .86s linear}
-@keyframes lpFocus{0%,100%{transform:none}15%,78%{transform:scale(1.18);filter:drop-shadow(0 0 8px #c6f5ff)}}
+.rolling .dial:after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 16px #c6f5ff;animation:lpHalo 1.45s both;pointer-events:none}
+@keyframes lpHalo{0%,100%{opacity:0}15%,78%{opacity:1}}
+@keyframes lpFocus{0%,100%{transform:none}15%,78%{transform:scale(1.18)}}
 @keyframes rotateRing{to{transform:rotate(180deg)}}
 #center,#msg{background:linear-gradient(90deg,transparent,#080f1dcf 20% 80%,transparent);text-align:center;border:0;border-radius:0;clip-path:none;text-shadow:0 1px 4px black}
 #center{margin-top:6px;padding:9px 44px}
@@ -55,7 +57,7 @@ header .player.r{flex-direction:row}
 #hand .card.legal{box-shadow:0 3px var(--ice)}
 .summon-readout{--size:182px;position:absolute;left:50%;bottom:36px;margin-left:-200px;width:400px;pointer-events:none;display:grid;justify-items:center;perspective:700px;gap:12px}
 .caption{width:100%;font:700 26px/1.6 "Microsoft YaHei";text-align:center;letter-spacing:3px;text-shadow:0 2px 4px #021323;background:linear-gradient(90deg,transparent,#07121dd9 28% 72%,transparent)}
-@media(prefers-reduced-motion:reduce){.rolling .dial,.rolling .dial:before{animation:none}}
+@media(prefers-reduced-motion:reduce){.rolling .dial:after{display:none}.rolling .dial,.rolling .dial:before{animation:none}}
 #world{pointer-events:auto}
 #app #logTab{position:absolute;right:0;top:37%;writing-mode:vertical-rl;background:#071321eb;border-left:2px solid var(--ice);padding:16px 8px;letter-spacing:5px;font-size:17px}
 #log,#context,#large{position:absolute;background:#071321f5;border:1px solid #96b9cd4a;color:#f1f7ff;box-shadow:0 7px 28px #0005;z-index:5}

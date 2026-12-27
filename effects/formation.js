@@ -87,7 +87,8 @@ function card(draw,texture){
 }
 const MAX_OFF_FIELD=16
 const MAX_FACES=64
-export function formation(scene){
+export function formation(scene,renderer){
+ const primed=new WeakSet()
  const lights=lighting(scene)
  const gray=new T.Color(.36,.39,.45)
  const layer=effectLayer(scene)
@@ -128,6 +129,7 @@ export function formation(scene){
   }
   if(faces.size>MAX_FACES){
    const usedMaps=new Set()
+   for(const e of events)if(e.fx?.cardMap)usedMaps.add(e.fx.cardMap)
    for(const o of cache.values()){
     o.traverse(m=>{if(m.material?.map)usedMaps.add(m.material.map)})
    }
@@ -196,7 +198,7 @@ export function formation(scene){
     if(!arrival?.ticket)(state.entryEnds??=new Map()).set(p*10+i,performance.now()+(delay+len)*1000)
     o.nova.start(arrival?.returned?'back':'summon',performance.now()/1000+delay)
    }
-   const fx=o?.nova||type==='exit'||sync&&i<5?null:projection(scene,draw,id,i>=5&&id===8,false,def,type==='exit',i<5)
+   const fx=o?.nova||type==='exit'||sync&&i<5?null:projection(scene,draw,id,i>=5&&id===8,false,def,false,i<5,texture)
    const source=sync&&portal?events.filter(e=>e.p===p&&e.type==='exit'&&e.o.userData.absorb).map(e=>e.o.position.clone()):null
    events.push({o,p,i,id,type,age:-delay,len,portal,sync,fx,source,start,rate,rise,tail,playback,after:plan.after,started:portal?performance.now()+delay*1000:null})
   }
@@ -691,11 +693,23 @@ export function formation(scene){
    o.nova.update(s,dt,o.input,findCard(s.action),s.action>=0?findCard(s.target):null,o.userData.p?me:foe,false)
   }
   echoes(cards,s,t,me,foe)
+  let uploaded=false
   for(const e of events){
    const {p,i,id,o,type,len}=e,b=p?foe:me
    // Match the wall clock used by presentation even if the riding timestep is clamped.
    e.age=e.started!=null?Math.max(e.age,(performance.now()-e.started)/1000):e.age+dt
    const a=e.age
+   // Stage a revealed actor during its portal. Even a group summon gets only
+   // one upload per frame. The normal render path handles late arrivals.
+   if(!uploaded&&renderer?.initTexture&&e.portal&&!e.cancelled&&a>.08&&a<e.start-.05&&o.actor?.images){
+    for(const map of o.actor.images){
+     if(!map?.isTexture||primed.has(map)||!map.image?.width)continue
+     primed.add(map)
+     uploaded=true
+     try{renderer.initTexture(map)}catch{/* Optional. Never delay or cancel an entrance. */}
+     break
+    }
+   }
    if(e.onBreak&&e.age>=len*.4){e.onBreak();e.onBreak=null}
    if(e.cancelled){
     e.age=len
