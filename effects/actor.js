@@ -148,6 +148,8 @@ export function decodeActor(data,code){
   if(style===170)valid(parts.length===1&&clips.enter.length>=49)
   if([48,171,159,111,139,124].includes(style))valid(data.anchors)
   if(cfg?.span!=null)data.span=cfg.span
+  // A ground rig may carry a raised origin from its native entrance clip.
+  if(data.rig983&&spec983[code]?.ground)data.lift=0
   if(cfg?.lift!=null)data.lift=cfg.lift
   if(cfg?.reach)data.reach=cfg.reach
   if(cfg?.entry)data.red=cfg.entry==='red'

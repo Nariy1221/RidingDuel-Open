@@ -5,7 +5,12 @@ export function layout(o){
  const scale=entry.target/entry.length
  return Number.isFinite(scale)&&scale>0&&scale<500&&entry.count===o.actor.parts.reduce((n,p)=>n+p[1].length/2,0)?entry:null
 }
-export const bodySize=o=>{const l=layout(o);return l?l.target/l.length:null}
+export function bodySize(o){
+ const l=layout(o)
+ if(l)return l.target/l.length
+ // Native ground rigs without a body mask still need a dedicated road slot.
+ return o.perform983?.spec.ground?o.actor.span:null
+}
 export function order58(cards,resolveSize){
  const map=new Map()
  for(const p of [0,1]){

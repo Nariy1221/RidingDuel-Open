@@ -1,3 +1,4 @@
+import {spec983} from '../effects/spec983.js'
 import assert from 'node:assert/strict'
 import {Vector3} from 'three'
 import {order58,bodySize} from '../effects/procession.js'
@@ -20,6 +21,18 @@ for(const gap of [-11,0,11]){
   assert.ok(r.goal.toArray().every(Number.isFinite))
  }
 }
+
+// Junk Synchron revives Speed Warrior in defense beside an existing flier.
+// The native Wii rig has no body mask, but must still take a ground slot.
+const speedWarrior={userData:{p:0,i:2,def:true},dimensions:new Vector3(.8,1.14,.65),
+ actor:{code:9365703,span:1.64},perform983:{spec:spec983[9365703]}}
+const mixed=order58({children:[children[0],children[1],speedWarrior]},bodySize)
+assert.equal(mixed.size,3)
+plan70(mixed,{position:new Vector3(-2,0,0)},{position:new Vector3(2,0,0)},road,s,5,7,.04)
+const revived=mixed.get(speedWarrior)
+assert.equal(revived.air,false)
+assert.ok(revived.goal.y<1 && revived.goal.y>=0)
+assert.notEqual(revived.row,mixed.get(children[1]).row)
 const aperture={set(_,v){this.value=v}}
 for(const [action,target] of [[0,11],[1,10],[0,-1],[0,10]]){
  Object.assign(s,{action,target,strike:{impact:.8}})
