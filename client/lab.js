@@ -31,7 +31,7 @@ export function lab({initial,draw,codes,models,actors,db,actorIds,available,ensu
  @media(max-height:830px){#lab aside{padding:9px 12px}#lab aside button,#lab aside input,#lab aside select{padding:4px;font-size:13px}#lab .row{margin:4px 0}#lab h3{margin:6px 0 2px;padding-top:5px}#lab aside>select,#lab aside>input{margin:2px 0}}
  @media(max-width:950px){#lab{font-size:12px}#lab output{font-size:11px}#lab header,#lab footer{gap:3px}#lab aside{width:255px}}
  </style>
- <header><b>骑乘决斗　/　调试台</b><output id="stats"></output><button id="dump">诊断包</button><button id="toggle">收起面板</button></header>
+ <header><b>骑乘决斗　/　调试台</b><output id="stats"></output><button id="movies">录像库</button><button id="dump">诊断包</button><button id="toggle">收起面板</button></header>
  <aside><b>01　赛道巡航</b><select id="labTrack"></select>
  <div class="row"><small>车速 km/h</small><input type="number" min="0" max="400" value="165" id="speedInput"></div>
  <input type="range" min="0" max="400" value="165" id="velocity">
@@ -176,6 +176,7 @@ export function lab({initial,draw,codes,models,actors,db,actorIds,available,ensu
   catch{note('场景文件无效，或当前素材包缺少赛道或模型')}
   e.target.value=''
  }
+ $('movies').onclick=()=>window.open('/replays','_blank','noopener')
  $('dump').onclick=()=>{diag.record('lab-position',Math.round(+$('timeline').value*1000),slot,+$('target').value);diag.scene(snapshot());diag.download()}
  tools=toolbox({root,$,note,options,db,snapshot,restore,place,play,state,dirty:()=>dirty=true,now,select,run,redraw,getSlots:()=>slots,getSlot:()=>slot,setSlots:v=>slots=v,jump,diag,simulate})
  route(track.id);select(0);redraw()

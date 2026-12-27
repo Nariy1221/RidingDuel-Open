@@ -132,7 +132,7 @@ const http=createServer((req,res)=>{
  if(url.startsWith('/api/replays'))return archive.api(req,res,url,port)
  if(url==='/replays'||url==='/watch'){
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'SAMEORIGIN'})
-  return res.end(url==='/watch'?page():read('../client/replays.html'))
+  return res.end(url==='/watch'?page():read('../client/replays.html').replace('<!--dev-link-->',dev?'<a id="devLink" target="_blank" rel="noopener">调试场景 ↗</a>':''))
  }
  if(dev&&url==='/dev/reload'&&process.send){
   if(req.method!=='POST'||req.headers['x-local-lab']!=='refresh'||!['127.0.0.1','localhost'].some(h=>req.headers.host===h+':'+port&&req.headers.origin==='http://'+req.headers.host))return res.writeHead(403).end()

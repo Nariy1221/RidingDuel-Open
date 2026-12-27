@@ -1,3 +1,4 @@
+import {decodeRide} from '../client/movie-motion.mjs'
 import {createHash} from 'node:crypto'
 import {parseArgs,isDeepStrictEqual} from 'node:util'
 import {existsSync,readFileSync,writeFileSync,statSync,mkdirSync} from 'node:fs'
@@ -17,7 +18,7 @@ async function diagnostic(file,previous){
  const {unzipSync}=await import('three/addons/libs/fflate.module.js')
  const seen=new Set()
  const entries=unzipSync(read(file,2097152),{filter:e=>{
-  if(!['summary.json','client.json','scene.json','review.json','previous-scene.json','previous.json'].includes(e.name))return false
+  if(!['summary.json','client.json','scene.json','review.json','movie.json','previous-scene.json','previous.json'].includes(e.name))return false
   check(!seen.has(e.name)&&e.originalSize<=524288,'诊断条目过大或重复')
   seen.add(e.name);return true
  }})
@@ -27,7 +28,7 @@ async function diagnostic(file,previous){
  const info=previous?get('previous.json'):get('client.json')
  check(info,'缺少诊断记录')
  const scene=get(previous?'previous-scene.json':'scene.json')
- return {version:(previous?info:s).build?.version,previous,scene,review:previous?undefined:get('review.json'),position:info.events?.findLast(e=>e.event==='lab-position')?.data,errors:info.errors?.length,errorFrames:info.errors?.slice(-4).map(e=>({name:e.name,frames:e.frames})),events:info.events?.slice(-12).map(e=>e.event),actions:info.actions?.slice(-8).map(a=>a[1])}
+ return {version:(previous?info:s).build?.version,previous,scene,movie:previous?info.movie:get('movie.json'),review:previous?undefined:get('review.json'),position:info.events?.findLast(e=>e.event==='lab-position')?.data,errors:info.errors?.length,errorFrames:info.errors?.slice(-4).map(e=>({name:e.name,frames:e.frames})),events:info.events?.slice(-12).map(e=>e.event),actions:info.actions?.slice(-8).map(a=>a[1])}
 }
 function compare(a,b){
  check(a?.schema===1&&b?.schema===1&&a.task&&a.samples?.length&&a.samples.length===b.samples?.length&&isDeepStrictEqual(a.task,b.task)&&isDeepStrictEqual(a.viewport,b.viewport),'任务、视口或采样不一致')
@@ -61,13 +62,35 @@ async function duel(input){
  }finally{d.destroy()}
 }
 async function main(){
- const options=Object.fromEntries(['ms','label','pack','port','out','code','target-code','track','action','camera','speed','meters','at','frames','max-calls','max-p95','rider','checks','find'].map(k=>[k,{type:'string'}]))
+ const options=Object.fromEntries(['step','seat','ms','label','pack','port','out','code','target-code','track','action','camera','speed','meters','at','frames','max-calls','max-p95','rider','checks','find'].map(k=>[k,{type:'string'}]))
  for(const k of ['review','browser','bare','previous','no-images','overlay','help'])options[k]={type:'boolean'}
  const {values:v,positionals:[cmd,...args]}=parseArgs({options,allowPositionals:true})
  const [file]=args
- if(!cmd||v.help||cmd==='help')return {commands:['link rig --port 21142 --ms 2490','link 诊断.zip --review --port 21142','list [--find 关键词]','presets','scene [预设] --track classic --code 44508094 --target-code 99585850 --action attack --at 0,500 --out ../task.json','validate 预设或文件 ...','run 预设或文件 ... --browser [--port 21142] [--out 新目录] [--no-images]','inspect 诊断.zip [--previous]','duel sample [--out ../trial.json] 或 duel 练习.json','compare 旧结果.json 新结果.json'],presets:Object.keys(presets),actions,checks,options:Object.keys(options)}
+ if(!cmd||v.help||cmd==='help')return {commands:['replay [诊断.zip 或录像编号] --port 21142 [--step 0 --seat 0]','link rig --port 21142 --ms 2490','link 诊断.zip --review --port 21142','list [--find 关键词]','presets','scene [预设] --track classic --code 44508094 --target-code 99585850 --action attack --at 0,500 --out ../task.json','validate 预设或文件 ...','run 预设或文件 ... --browser [--port 21142] [--out 新目录] [--no-images]','inspect 诊断.zip [--previous]','duel sample [--out ../trial.json] 或 duel 练习.json','compare 旧结果.json 新结果.json'],presets:Object.keys(presets),actions,checks,options:Object.keys(options)}
  if(cmd==='compare')return compare(...args.map(f=>parse(read(f,32*1024*1024))))
  if(cmd==='inspect')return diagnostic(file,!!v.previous)
+ if(cmd==='replay'){
+  check(/^\d+$/.test(v.port)&&+v.port>0&&+v.port<=65535,'请指定录像服务端口 --port')
+  const origin='http://127.0.0.1:'+Number(v.port)
+  async function api(path){
+   const response=await fetch(origin+'/api/replays'+path,{headers:{'X-Local-Replay':'1'},redirect:'error',signal:AbortSignal.timeout(12000)})
+   const data=await response.json()
+   check(response.ok,data.error)
+   return data
+  }
+  if(!file)return api('')
+  const ref=file.endsWith('.zip')?(await diagnostic(file,!!v.previous)).movie:{id:file}
+  check(/^[a-f0-9-]{36}$/.test(ref?.id),'没有可用的录像编号')
+  const seat=Number(v.seat??ref.seat??0)
+  check(seat===0||seat===1,'视角无效')
+  const {meta,frames}=await api('/'+ref.id+'/'+seat)
+  const step=Number(v.step??ref.step??(ref.seq==null?0:frames.findIndex(f=>f.seq===ref.seq)))
+  check(Number.isInteger(step)&&frames[step],'找不到对应的决斗步骤')
+  const ms=Number(v.ms??(v.step==null?ref.ms:0)??0)
+  check(Number.isInteger(ms)&&ms>=0&&ms<=60000,'时间超出范围')
+  const events=frames.map((f,i)=>({step:i,turn:f.game.turn,kinds:f.events.map(e=>e.kind)}))
+  return {meta,seat,step,ms,devUrl:origin+'/dev?scene=movie&id='+ref.id+'&seat='+seat+'&step='+step,url:origin+'/replays?id='+ref.id+'&seat='+seat+'&step='+step+'&ms='+ms+(step===ref.step&&decodeRide(ref.ride)?'&ride='+ref.ride:''),events:events.filter(e=>e.kinds.length)}
+ }
  if(cmd==='presets')return {presets}
  check(!v.bare||!v.pack,'素材参数冲突')
  const pack=v.bare?'':v.pack?resolve(v.pack):[process.env.RD_PACK,join(root,'Pack'),resolve(root,'../Pack')].find(p=>p&&existsSync(p))||''

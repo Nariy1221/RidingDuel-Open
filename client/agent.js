@@ -1,3 +1,4 @@
+import {movieScene} from './movie-scene.mjs'
 import {Vector3} from 'three'
 import {normalize,actions,presets,reviewTask} from './agent-task.mjs'
 export function installAgent({$,root,note,pool,tracks,db,state,tools,restore,simulate,play,snapshot,lock,diag}){
@@ -108,7 +109,18 @@ export function installAgent({$,root,note,pool,tracks,db,state,tools,restore,sim
   const time=params.get('ms')
   try{
    let input
-   if(key==='custom'){
+   if(key==='movie'){
+    const id=params.get('id'),seat=Number(params.get('seat')),step=Number(params.get('step'))
+    if(!/^[a-f0-9-]{36}$/.test(id)||![0,1].includes(seat)||!Number.isSafeInteger(step))throw Error('录像定位参数不正确')
+    const res=await fetch('/api/replays/'+id+'/'+seat,{headers:{'X-Local-Replay':'1'}})
+    if(!res.ok)throw Error('录像不可用，请检查本地录像库')
+    const data=await res.json()
+    input=movieScene(data,seat,step)
+    const t=tracks.find(t=>t.id===input.track)
+    if(!t||t.id==='custom')throw Error('当前调试台缺少对应赛道')
+    input.meters%=t.route.length
+    diag.movie({id,seat,step,turn:data.frames[step].game.turn})
+   }else if(key==='custom'){
     const payload=location.hash.slice(1)
     if(!/^[A-Za-z0-9_-]{1,4096}$/.test(payload))throw Error('场景数据缺失或过长')
     const bytes=Uint8Array.from(atob(payload.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))
