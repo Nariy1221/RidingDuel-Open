@@ -57,6 +57,13 @@ import {musicHandler} from './music.mjs'
 const music=musicHandler()
 const http=createServer((req,res)=>{
  const url=req.url.split('?')[0]
+ if(url.startsWith('/art/')){
+  const name=url.slice(5),data=pack.art.get(name)
+  if(data&&name.endsWith('.png'))return res.writeHead(200,{'Content-Type':'image/png'}).end(data)
+  if(data&&name.endsWith('.json'))return res.writeHead(200,{'Content-Type':'application/json'}).end(data)
+  if(!pack.art.size&&/^\/art\/(low|mid|high)\.json$/.test(url))return res.writeHead(204).end()
+  return res.writeHead(404).end()
+ }
  const actor=/^\/(actors|finishes)\/([1-9]\d{0,8})\.json$/.exec(url)
  if(actor){
   const path=(actor[1]==='actors'?actors:finishes).get(+actor[2])

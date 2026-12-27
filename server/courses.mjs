@@ -1,3 +1,4 @@
+import {supportsArt} from './art.mjs'
 import {readFileSync,statSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {dirname,resolve} from 'node:path'
@@ -29,7 +30,7 @@ const earlier={
 const previousClassic=[21889, "1d51c6b4c1339cf8dc8bd4f996fe176b2a5d7f2617b0a01afab6400cdd9427ca"]
 const base=fileURLToPath(new URL('../',import.meta.url))
 // Only exact reviewed browser modules, never resolve imports relative to the pack.
-export function loadCourses(get,skipped){
+export function loadCourses(get,skipped,art=new Map()){
  try{
   if(!get('maps/enhanced'))return
   const scenes=new Map(),modules=new Map(),data={}
@@ -59,7 +60,7 @@ export function loadCourses(get,skipped){
    // Formation handles roof clearance and shares the actor registry across tracks.
    else if(file==='racing/wii-scene.js'){
     const course=bytes.toString('utf8')
-    modules.set(resolve(base,file),course.replace('return {ready,select,update,place,widthAt:', 'return {ready,select,update,place,surface,get model70(){return active?.model},get courseNumber(){return active?.path.number},heightAt:z=>active.path.clearance(dist-z,true),widthAt:'))
+    modules.set(resolve(base,file),course.replace('return {ready,select,update,place,widthAt:', 'return {ready,select,update,place,surface,heightAt:z=>active.path.clearance(dist-z,true),widthAt:'))
    }
    else if(file==='racing/road.js'){
     // Adapt only the already verified road, keeping both camera clocks identical.
@@ -70,17 +71,24 @@ export function loadCourses(get,skipped){
      .replace('if(f.base==null){','if(f.base==null){crash.enter(f,state.motion);')
      .replace('tmp.multiplyMatrices(s.matrix,m)','roadInstance(state,s,m,tmp)')
      .replace('crash.render(f)','crash.render(f);cards.fallFrame(state,me,foe,t,dt)')
-     .replace('if(farBehind)for(const o of cards.children)if(o.userData.p===1)o.visible=false','if(farBehind)for(const o of cards.children)if(o.userData.p===1&&(!state.staged58||rearGap>25||o.position.z>10+(o.dimensions?.z||0)*o.scale.z))o.visible=false')
      .replace('ride(me,foe,t,state,dt)','crash.hurt(state.hits);ride(me,foe,t,state,dt,{xAt:curve,yawAt,turn:T.MathUtils.clamp(la.leanBend/.0019,-1,1),course:wii.enabled?wii:null})')
      .replace('=formation(scene)','=formation(scene)\nconst pass=mapPass(renderer,scene,()=>scenery?.root??batches)')
      .replaceAll('scenery.renderSky(renderer,cam)','scenery.renderSky(pass.sky,cam)')
      .replaceAll('district.sky(renderer,cam)','district.sky(pass.sky,cam)')
-     .replaceAll('renderer.render(scene,cam)','pass.draw(scene,cam)')
+     .replaceAll('renderer.render(scene,cam)','riderView(cam,me,state);pass.draw(scene,cam)')
      .replace('export function road(dt,state){','export function road(dt,state){\n pass.stats.removed=0')
-    modules.set(resolve(base,file),"import {focusMix,roadInstance} from '../effects/escort.js'\nimport {mapPass} from './visibility.js'\n"+adapted)
+    modules.set(resolve(base,file),"import {riderView} from './rider-view.js'\nimport {startArt} from './art-style.js'\nstartArt()\nimport {focusMix,roadInstance} from '../effects/escort.js'\nimport {mapPass} from './visibility.js'\n"+adapted)
    }
    else if(file!=='effects/formation.js')modules.set(resolve(base,file),bytes)
   }
+  if(supportsArt(get,art)){
+   for(const [name,bytes] of art)if(name.endsWith('.js'))modules.set(resolve(base,'racing',name),bytes)
+  }
+  // Both verified variants must expose the same tunnel and visibility hooks.
+  const roadKey=resolve(base,'racing/road.js'),sceneKey=resolve(base,'racing/wii-scene.js')
+  if(modules.has(roadKey))modules.set(roadKey,modules.get(roadKey).toString().replace('if(farBehind)for(const o of cards.children)if(o.userData.p===1)o.visible=false','if(farBehind)for(const o of cards.children)if(o.userData.p===1&&(!state.staged58||rearGap>25||o.position.z>10+(o.dimensions?.z||0)*o.scale.z))o.visible=false'))
+  if(modules.has(sceneKey))modules.set(sceneKey,modules.get(sceneKey).toString().replace(
+   'place,surface,heightAt:z','place,surface,get model70(){return active?.model},get courseNumber(){return active?.path.number},heightAt:z'))
   return {scenes,data,install(build){
    build.onResolve({filter:/[.]m?js$/},args=>{
     if(!args.path.startsWith('.'))return

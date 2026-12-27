@@ -1,3 +1,5 @@
+import {fx} from '../racing/scene-light.js'
+import {grade,syncArt} from '../racing/art-style.js'
 import {accent} from './profiles.js'
 import {styles} from './attack-paths.js'
 import * as T from 'three'
@@ -59,6 +61,7 @@ export function lighting(scene){
      #include <opaque_fragment>`)
    }
    mat.customProgramCacheKey=()=> 'road32'
+  if(base.userData.art)grade(mat,base.userData.art)
   const pair=[base,mat]
   materials.set(base,pair);materials.set(mat,pair)
   base.addEventListener('dispose',()=>mat.dispose())
@@ -75,6 +78,7 @@ export function lighting(scene){
    dir.fromArray(row[4]).normalize()
    env.night.value=map===2?.82:map===1?.23:0
   }
+  if(syncArt(env))last=-1
   const mode=s.phase==='ready'&&!s.fall?0:environment
   env.clock.value=t;env.style.value=look;env.special.value=+custom;env.environment.value=mode
   const d=!s.fall&&s.action>=0?s.strike:null
@@ -102,7 +106,7 @@ export function lighting(scene){
    }
   }
   env.pulse.value.copy(hue).multiplyScalar(c?power:0)
-  env.pulseAt.value.copy(p)
+  env.pulseAt.value.copy(p);fx.flash861.value.copy(env.pulse.value);fx.hit861.value.copy(p)
   for(const o of cards.children){
    if(s.fall||!b||o.fixed||!o.visible||o.userData.i>=5||o.userData.id===5||o.userData.p&&foe.position.z>8)continue
    const pos=o.position,size=o.currentSpan,air=o.actor?o.actor.lift>.5:size>=5
@@ -117,7 +121,7 @@ export function lighting(scene){
    }
   }
   for(const bike of [me,foe]){
-   bike.traverse(o=>{if(o.isMesh&&o.material.isMeshBasicMaterial)o.material=patch(o)[+b]})
+   bike.traverse(o=>{if(o.isMesh&&o.material.isMeshBasicMaterial){const pair=patch(o);if(pair[0].userData.art)pair[1].map=pair[0].map;o.material=pair[+b]}})
    if(s.fall||!b||!bike.visible)continue
    const q=bike.position
    cast(q,2.3,.08,false,0)

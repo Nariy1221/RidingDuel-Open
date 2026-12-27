@@ -59,8 +59,7 @@ export function combat(scene){
  group.name='guard-impact'
  const chase=pursuit(scene,group,contacts,ranged,beams)
  const a=vector(),b=vector(),hit=vector(),dir=vector(),stage=vector()
- const reverse={}
- function fly(o,home,goal,turn,d,s,second,other){
+ function fly(o,home,goal,turn,d,s,other){
   const style=styles[o.actor?.code],side=o.userData.p^(s.seat||0)?1:-1
   const t=s.attackTime,impact=d.impact,age=t-impact
   const distance=ranged.has(style)
@@ -89,11 +88,11 @@ export function combat(scene){
   bendRoute(o,style,side,go,back,age,t,{launch:0,span:style===162?impact/.848:impact})
   o.position.lerp(pos,1-blend)
   r.x=rot.x+(r.x-rot.x)*blend;r.y=rot.y+(r.y-rot.y)*blend;r.z=rot.z+(r.z-rot.z)*blend
-  if(d.cross70&&distance&&s.target<0){
+  if(distance&&(turn.verticalAim??=(!!d.cross70||Math.abs(home.y-goal.y)>1.5))){
    o.position.copy(home);o.position.y-=o.height*o.scale.x*.48
    const aim=Math.atan2(goal.x-o.position.x,goal.z-o.position.z)
    r.y=rot.y+Math.atan2(Math.sin(aim-rot.y),Math.cos(aim-rot.y))*blend
-   r.x=.29*blend
+   r.x=blend*Math.atan2(home.y-goal.y,Math.hypot(goal.x-home.x,goal.z-home.z))
   }
   if(close)o.position.lerp(stage,S(-.21,0,age)*(1-S(.02,.25,age)))
   o.position.y=Math.max(.035,o.position.y)
@@ -104,16 +103,16 @@ export function combat(scene){
     o.pose(turn.time,null)
     o.flight(age<0?.315*t/impact:.315+.685*Math.min(1,age/2.74),o.worldToLocal(goal.clone()))
    }else o.pose(turn.time,phase,'Attack',blend)
-   if(o.muzzle&&Math.abs(age)<.38)breath(light,o.muzzle(),goal,age,accent(o.actor.code,beams[style]),!d.exchange?.pair,second?d.exchange?.toHit:d.exchange?.fromHit)
+   if(o.muzzle&&Math.abs(age)<.38)breath(light,o.muzzle(),goal,age,accent(o.actor.code,beams[style]),!d.exchange?.pair,d.exchange?.fromHit)
    if(o.project)o.project(o.worldToLocal(goal.clone()),Math.min(.18,(other?.currentSpan??1)*.13/o.currentSpan),phase)
-   if(age>0&&(second?d.exchange?.toHit:d.exchange?.fromHit))recoil(o,age,turn.time)
+   if(age>0&&(d.exchange?.fromHit))recoil(o,age,turn.time)
   }
  }
  function recoil(o,age,t){
   if(age<0||age>.5)return
   const u=age/.5,f=Math.sin(Math.PI*u)
   o.pose(t,(age*(o.guard?2.2:1.8)+.15)/1.32,'Hit',1-S(.28,.5,age))
-  o.position.z+=.34*f;o.rotation.x-=.11*f
+  o.rotation.x-=.11*f
   o.fade(1)
  }
 function bodyBox(b){
@@ -162,18 +161,22 @@ function bodyBox(b){
   o.position.y+=Math.max(.045-box.min.y,cross*Math.max(0,rider.max.y+.14-box.min.y))
   d.contact=goal.clone();d.returnTime=2.02
  }
+ function followAttacker(o,s,me,foe){
+  const owner=o.userData.p?foe:me
+  o.followX=o.position.x-owner.position.x;o.followZ=o.position.z-owner.position.z
+  if(!s.duelWindow70&&s.wiiRoof>0&&!(o.slot70?.rise>.05))o.position.y=Math.min(o.position.y,Math.max(.3,s.wiiHeight-o.height*o.scale.x-.35))
+ }
  return (cards,s,me,foe,t)=>{
   light.clear();chase.clear()
   const d=s.strike
-  if(!d||s.action<0){reverse.d=null;return}
+  if(!d||s.action<0)return
   const find=slot=>cards.children.find(o=>o.userData.p*10+o.userData.i===slot)
   const from=find(s.action),to=find(s.target)
   if(!d.hit&&from){
    const air=[from,to].filter(o=>o?.actor?.lift>.5||o?.flight)
    d.aerial=air.length>0;d.high=air.some(o=>o.escortRole===1)
   }
-  // Paired attacks already emit their contact flash in pursuit. Add one
-  // here only for standalone strikes, never a second overlay for the reply.
+  // Pursuit owns its own impact flash. Only standalone hits need a pulse here.
   if(!d.partners&&d.actorStrike&&d.contact&&s.impactLight!==false&&!s.fall&&!d.blocked){
    const beats=d.beats??[d.impact]
    beats.forEach((h,i)=>pulse(light,d.contact,s.attackTime-h,(i===beats.length-1?1:.58)*(d.aerial?1.45:.82),d.exchange?.def&&!d.exchange.toHit,d.exchange?.fromHit?-1:1))
@@ -188,26 +191,19 @@ function bodyBox(b){
   const style=styles[from.actor?.code]
   if(style!=null)d.actorStrike=true
   if(from.actor&&to?.actor&&d.exchange&&(d.exchange.pair||d.exchange.def)&&d.echo==null){
-   d.airDuel=!!(from.flight||to.flight&&d.exchange.pair)
+   d.airDuel=!!from.flight
    chase.run(from,to,d,s.attackTime,t,s.seat,s.impactLight!==false)
-   for(const o of [from,to]){
-    const owner=o.userData.p?foe:me
-    o.followX=o.position.x-owner.position.x;o.followZ=o.position.z-owner.position.z
-    if(!s.duelWindow70&&s.wiiRoof>0)o.position.y=Math.min(o.position.y,Math.max(.3,s.wiiHeight-o.height*o.scale.x-.35))
-   }
+   followAttacker(from,s,me,foe)
    return
   }
-  if(reverse.d!==d){reverse.d=d;reverse.angle=null}
   const bike=s.action<10?foe:me
-  const pair=d.exchange?.pair&&to
   a.copy(from.position);a.y+=from.height*from.scale.x*.48
   b.copy(to?.position??bike.position);b.y+=to?to.height*to.scale.x*.48:s.target<0?1:1.26
   hit.copy(b)
-  if(pair)hit.lerp(a,.5)
   if(!d.hit||!d.contact)d.contact=hit.clone()
   if(d.cross70&&s.target<0)d.contact.copy(hit)
   const goal=d.hit?d.contact:hit
-  if(style===162||pair&&styles[to.actor?.code]===162)d.beats=[.274,.438,.602,.848].map(u=>u*d.impact/.848)
+  if(style===162)d.beats=[.274,.438,.602,.848].map(u=>u*d.impact/.848)
   d.time=t+from.userData.i*.63
   // The flying body and its echoes share the same rider-relative frame.
   if(style===170){
@@ -224,7 +220,7 @@ function bodyBox(b){
    d.flightGoal=goal.clone()
    from.pose(d.time,null)
   }else if(s.target<0&&style!=null&&!ranged.has(style))direct(from,goal,bike===foe?me:foe,bike,d,s.attackTime-d.impact)
-  else fly(from,a,goal,d,d,s,false,to)
+  else fly(from,a,goal,d,d,s,to)
   const age=s.attackTime-d.impact
   if(s.impactLight!==false&&s.target<0&&age>=0&&age<.62){
    const p=age/.62
@@ -234,10 +230,7 @@ function bodyBox(b){
     light.ray(goal.clone().addScaledVector(v,2*p),goal.clone().addScaledVector(v,3.6*p),.035,0xffcc70,1-p)
    }
   }
-  if(pair){
-   reverse.time=t+to.userData.i*.63
-   fly(to,b,goal,reverse,d,s,true,from)
-  }else if(to?.actor&&d.exchange?.toHit){
+  if(to?.actor&&d.exchange?.toHit){
    let since=age
    if(style===162){
     const last=[.274,.438,.602,.848].filter(x=>x*d.impact/.848<=s.attackTime).at(-1)
@@ -253,10 +246,6 @@ function bodyBox(b){
    shell.material.opacity=Math.max(0,.85-1.9*age)
    glass.material.opacity=Math.max(0,.28-1.9*age)
   }
-  for(const o of pair?[from,to]:[from]){
-   const owner=o.userData.p?foe:me
-   o.followX=o.position.x-owner.position.x;o.followZ=o.position.z-owner.position.z
-   if(!s.duelWindow70&&s.wiiRoof>0)o.position.y=Math.min(o.position.y,Math.max(.3,s.wiiHeight-o.height*o.scale.x-.35))
-  }
+  followAttacker(from,s,me,foe)
  }
 }

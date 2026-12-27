@@ -116,7 +116,19 @@
   }
   requestAnimationFrame(frame)
  }
+ async function riderDetail(){
+  let quality=new URLSearchParams(location.search).get('quality')
+  try{quality??=localStorage.getItem('riding.graphics.v1')}catch{}
+  const automatic=!quality||quality==='auto'
+  const limited=navigator.hardwareConcurrency<=4||navigator.deviceMemory<=4
+  const level=automatic?(limited?'low':'mid'):quality==='low'?'low':quality==='medium'?'mid':'high'
+  try{
+   const response=await fetch('/art/'+level+'.json',{signal:AbortSignal.timeout(10000)})
+   if(response.status===200)window.riderMesh=await response.json()
+  }catch{ /* Optional detail. The original model remains available. */ }
+ }
  function start(){
+  const detail=riderDetail()
   const script=document.createElement('script')
   script.src='/client.js'
   let loaded=false
@@ -124,7 +136,7 @@
    if(loaded)return
    loaded=true
    cover.classList.remove('prime')
-   document.body.append(script)
+   detail.then(()=>document.body.append(script))
   }
   // A cold browser can spend its very first frame creating the compositor.
   // Start the spring only after the background has actually painted.

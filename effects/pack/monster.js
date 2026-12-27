@@ -1,3 +1,4 @@
+import {grade} from '../../racing/art-style.js'
 import * as T from 'three'
 import db from './monsters.json'
 import {surface} from '../surface.js'
@@ -188,6 +189,7 @@ export function monster(id,env){
                 :new T.Box3().setFromObject(body,true).getSize(new T.Vector3())
  root.span=size.x**.32*size.y**.68
  root.height=size.y
+ for(const part of body.children)if(part.material)grade(part.material,4)
  const halo=new T.Mesh(SHARED_HALO,new T.MeshBasicMaterial({side:T.DoubleSide,transparent:true,opacity:.78,depthWrite:false}))
  halo.rotation.x=-Math.PI/2;root.add(halo)
  const shield=new T.Mesh(SHARED_SHIELD,new T.MeshBasicMaterial({color:0x58bcff,wireframe:true,transparent:true,opacity:.24,depthWrite:false}))

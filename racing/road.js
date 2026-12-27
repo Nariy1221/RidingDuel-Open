@@ -1,3 +1,5 @@
+import {riderView} from './rider-view.js'
+import {startArt,lightArt} from './art-style.js'
 import {mapPass} from './visibility.js'
 import {focusMix,roadInstance} from '../effects/escort.js'
 import {classicView,alignSection} from './classic-view.js'
@@ -136,14 +138,18 @@ export function setTrack(id,sprintSpec=null){
 const tmp=new T.Matrix4(),flatShadow=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-Math.PI/2)
 const _projVec=new T.Vector3(),_camGoal=new T.Vector3(),_camTarget=new T.Vector3(),_camLook=new T.Vector3(),_camAim=new T.Vector3()
 const seat=Number(document.documentElement.dataset.seat)||0,me=rider(seat),foe=rider(1-seat)
-scene.add(me,foe)
+scene.add(me,foe);startArt()
 const bikeShadowGeo=new T.CircleGeometry(1,32)
 const bikeShadowMat=new T.MeshBasicMaterial({color:0x06091c,transparent:true,opacity:.72})
 for(const b of [me,foe]){
  const shadow=new T.Mesh(bikeShadowGeo,bikeShadowMat)
  shadow.rotation.x=-Math.PI/2;shadow.position.y=.052;shadow.scale.set(.73,2.3,1);b.add(shadow);b.shadow=shadow
 }
+const classicArt=batches.map(b=>b.obj)
 const {ride,showCards,cards,stats:formationStats}=formation(scene)
+import {mode as mode861,upgraded as up861} from './art-style.js'
+import {finish861} from './scene-light.js'
+const finishPass=finish861(renderer,scene,mode861,up861,software)
 const pass=mapPass(renderer,scene,()=>scenery?.root??batches)
 const crash=accident(scene,cam,[me,foe],cards)
 export {showCards}
@@ -275,7 +281,7 @@ export function road(dt,state){
  }
  if(f){
   arch.visible=false
-  crash.render(f)
+  finishPass(cam,me,foe,cards,dist,curve,null,state);crash.render(f)
   cards.fallFrame(state,me,foe,t,dt)
   cam.updateProjectionMatrix()
   wind.clearRect(0,0,1600,900)
@@ -289,6 +295,7 @@ export function road(dt,state){
  const gateMeters=activeSprint?.gateMeters??firstBend
  const z=(dist-gateMeters)*visScale
  arch.visible=z<18;arch.position.set(curve(z),0,z);arch.rotation.y=-yawAt(z)
+ lightArt(scenery?.root??classicArt,hemi,light,scene.fog,software)
  const goal=stand?(state.startX??-2.4):state.motion?.x??(race?r.x:state.x)
  side=step(side,T.MathUtils.clamp((offset-goal)*.15-steer*.16,-.38,.38),dt*8)
  offset=state.motion?goal:step(offset,goal,dt*8)
@@ -423,6 +430,8 @@ export function road(dt,state){
  }
  cam.updateProjectionMatrix()
  updateResolution(state.frameSeconds??dt,grid)
+ riderView(cam,me,state)
+ finishPass(cam,me,foe,cards,dist,curve,null,state)
  meter.beforeDraw()
  try{
   if(scenery){

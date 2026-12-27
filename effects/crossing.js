@@ -41,7 +41,7 @@ export function updateCrossing(s,course,lines,dt,aperture){
   const age=s.attackTime-d.impact,end=d.returnTime??1
   const mix=M.smoothstep(s.attackTime,0,Math.min(.52,d.impact))*(1-M.smoothstep(age,Math.max(.08,end-.48),end))
   if(d.under>.005)s.duelWindow70=mix*d.under
-  d.cross70=!!from&&high(from)!==high(to)&&!!s.duelWindow70
+  d.cross70=!!from&&high(from)!==high(to)
   if(d.cross70&&high(to)&&d.exchange?.shield&&!ranged.has(styles[from.actor.code])&&!d.guardAnchor70){
    const l=layout(to)
    d.guardRadius70=l.target*1.54

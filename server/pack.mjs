@@ -1,6 +1,7 @@
 import {courseCover} from '../racing/wii-ids.mjs'
 import {extendCatalog} from './track-folders.mjs'
 import {readVoices} from './voices.mjs'
+import {loadArt} from './art.mjs'
 import {loadCourses} from './courses.mjs'
 import {readMaps,baseCatalog} from './map-pack.mjs'
 import {existsSync,statSync,readFileSync,readdirSync,realpathSync} from 'node:fs'
@@ -83,7 +84,8 @@ export function openPack(path){
  .filter(key=>key.startsWith('lobby/')||/^speed-art\/51160037[34]\.webp$/.test(key))
  .map(key=>[key.split('/')[1].split('.')[0],'/'+key]))
  const maps=readMaps(get,skipped)
- const courses=maps&&loadCourses(get,skipped)
+ const art=loadArt(root&&(process.env.RD_ART||get('art')))
+ const courses=maps&&loadCourses(get,skipped,art)
  const legacy=courses?{...maps.catalog,courses:courses.data}:maps?.catalog??baseCatalog
  const catalog=extendCatalog(root,legacy,skipped)
  if(root&&!catalog.overlays?.classic&&!catalog.routes.length&&!files.size&&!json.size&&!get('local/cache/cn.json'))throw Error('未找到可用素材，请选择包含 local 或 sprint 的目录')
@@ -113,7 +115,7 @@ export function openPack(path){
   const overlays=Object.fromEntries(Object.entries(catalog.overlays??{}).map(([id,t])=>[id,clientTrack(t)]))
   return {...catalog,routes:catalog.routes.map(clientTrack),overlays}
  }
- return {catalog,lobbyMedia,scenes:courses?.scenes,files,sounds,voices,skipped,embeddedCount,cn:get('local/cache/cn.json'),names:names??['青队','橙队'],plugin:{name:'local-media',setup(build){
+ return {art,catalog,lobbyMedia,scenes:courses?.scenes,files,sounds,voices,skipped,embeddedCount,cn:get('local/cache/cn.json'),names:names??['青队','橙队'],plugin:{name:'local-media',setup(build){
   courses?.install(build)
   build.onLoad({filter:/[\\/]racing[\\/]map-data\.mjs$/},()=>({contents:JSON.stringify(clientCatalog()),loader:'json'}))
   if(maps)build.onLoad({filter:/[\\/]racing[\\/]map-themes\.js$/},args=>({

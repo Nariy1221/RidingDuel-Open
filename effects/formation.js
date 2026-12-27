@@ -55,14 +55,22 @@ function label(){
  b.dispose=()=>{map.dispose();b.material.dispose();b.removeFromParent()}
  return b
 }
+import {stock864} from '../racing/card-light.js'
+import {active858} from '../racing/art-style.js'
+const border858=new T.PlaneGeometry(1.044,1.474),shade858=new T.PlaneGeometry(1.08,1.52)
 const top=new T.PlaneGeometry(1,1.43)
 const rackScale70=.86,sideBack70=1.08+top.parameters.height*rackScale70/2
 function card(draw,texture){
  const b=new T.Group()
  for(const [id,r] of [[-1,0],[8,Math.PI]]){
-  const face=new T.Mesh(top,new T.MeshBasicMaterial({map:texture(id,draw)}));face.rotation.x=r;b.add(face)
+  const face=new T.Mesh(top,new T.MeshBasicMaterial({map:texture(id,draw)}));stock864(face.material);face.rotation.x=r;b.add(face)
  }
  b.draw=draw;equipTrap(b)
+ const frame=new T.Mesh(border858,new T.MeshBasicMaterial({color:0x91c3d9,transparent:true,opacity:.7,depthWrite:false,side:T.DoubleSide}))
+ const base=new T.Mesh(shade858,new T.MeshBasicMaterial({color:0x071222,transparent:true,opacity:.48,depthWrite:false,side:T.DoubleSide}))
+ frame.position.z=-.008;base.position.set(.018,-.034,-.022);b.add(base,frame)
+ const turn=b.turn;b.turn=(...args)=>{turn(...args);frame.visible=base.visible=active858()&&args[0]<=0}
+ frame.visible=base.visible=false
  let disposed=false
  b.dispose=()=>{
   if(disposed)return
@@ -340,7 +348,7 @@ export function formation(scene){
     }
     continue
    }
-   const active=s.action===10*p+i||s.action>=0&&s.target===10*p+i&&s.strike?.exchange?.pair
+   const active=s.action===10*p+i
    const k=active?poseTime(s.strike,s.attackTime):0
    if(i<5){
     const density=spread?1:1.42
@@ -420,12 +428,12 @@ export function formation(scene){
      }
      o.followX=o.position.x-b.position.x;o.followZ=o.position.z-b.position.z
     }
-    if(s.duelWindow70&&line&&(s.action===10*p+i||s.target===10*p+i)&&(!s.strike?.cross70||line.big)){
+    if(s.duelWindow70&&line&&active&&(!s.strike?.cross70||line.big)){
      const blend=s.duelWindow70
      const cross=s.strike?.cross70
-     o.position.lerp(_rackOut.set(sign*(cross?7.4:10),cross?4.1:5,cross?-16:-21),blend)
+     o.position.lerp(_rackOut.set(sign*(cross?7.4:10),o.position.y,cross?-16:-21),blend)
     }
-    if(dragon){
+    if(dragon&&!line){
      const tuck=ease(k/.19)*(1-ease((k-s.strike.key+.09)/.1))
      o.position.y-=tuck*Math.max(0,o.height*scale*.6-1)
     }

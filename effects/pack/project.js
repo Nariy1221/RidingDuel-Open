@@ -1,3 +1,5 @@
+import {stock864} from '../../racing/card-light.js'
+import {active858} from '../../racing/art-style.js'
 import {printMap} from '../print-map.js'
 import * as T from 'three'
 import tiles from './tiles.json'
@@ -24,14 +26,14 @@ export function projection(scene,draw,id,back,sync,def,broken=false,monster=fals
  const seal=plane(tile(broken?'break':sync?'seal':'normal'))
  const ring=plane(tile('seal')),shine=plane(tile('flare'))
  const bars=Array.from({length:sync?18:10},()=>plane(tile('column')))
- let card
+ let card,frame
  if(!broken){
   const map=printMap(draw(back?-1:id));map.colorSpace=T.SRGBColorSpace
-  card=plane(map,false);card.renderOrder=2
+  card=plane(map,false);stock864(card.material);card.renderOrder=2;frame=plane(null,false);frame.renderOrder=1;frame.material.color.setHex(tint)
  }
  obj.finish=(air,p)=>{
-  if(air>=1)card.visible=false
-  if(p)card.scale.multiplyScalar(1.23)
+  if(air>=1)card.visible=frame.visible=false
+  if(p){card.scale.multiplyScalar(1.23);frame.scale.multiplyScalar(1.23)}
  }
  obj.dispose=()=>{
   if(card)card.material.map.dispose()
@@ -53,6 +55,7 @@ export function projection(scene,draw,id,back,sync,def,broken=false,monster=fals
   const f=Math.sin(Math.PI*sat(u*2.2))
   shine.position.y=.38;shine.scale.set(5*f,2*f,1);shine.material.opacity=f
   }else{seal.visible=ring.visible=shine.visible=false;for(const m of bars)m.visible=false}
+  if(active858()){shine.material.opacity*=.56;seal.material.opacity*=.76;for(const m of bars)m.material.opacity*=.67}
   if(!card)return
   const k=1-(1-air)**2
   card.position.copy(origin).sub(pos).multiplyScalar(1-k)
@@ -61,6 +64,8 @@ export function projection(scene,draw,id,back,sync,def,broken=false,monster=fals
   card.rotation.set(-.27-(back?.87*air:1.08*ease(u*3)),0,.55*(1-air))
   if(back){bars.forEach(m=>m.visible=false);shine.scale.multiplyScalar(.54);ring.visible=false;seal.material.opacity*=.65}
   card.material.opacity=air<=0?0:back?1:1-ease(u*(summon?9:3))
+  frame.visible=active858();frame.position.copy(card.position);frame.rotation.copy(card.rotation)
+  frame.scale.copy(card.scale).multiplyScalar(1.045);frame.material.opacity=.66*card.material.opacity
  }
  return obj
 }

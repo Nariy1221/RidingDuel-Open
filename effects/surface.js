@@ -1,3 +1,4 @@
+import {grade} from '../racing/art-style.js'
 import * as T from 'three'
 import {materialFor,profile} from './profiles.js'
 const custom={
@@ -239,5 +240,5 @@ export function surface(map,id,env,guard,contact=null){
 
  material.map=map
  material.color=material.uniforms.paint.value
- return material
+ return grade(material,4)
 }

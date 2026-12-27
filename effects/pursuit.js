@@ -44,135 +44,40 @@ function fighter(g,index,clock,seat){
 export function pursuit(scene,shell,contacts,ranged,beams){
  const impact=makeFX(scene,0xffb05b),light=makeFX(scene,0xffbb5d)
  const cache=new WeakMap()
- let time,list,A,D,start,launch,hit,finish,returned,span,goal,first,defense,verdict,flashEnabled
+ let time,A,D,start,launch,hit,finish,returned,span,goal,first,exchange,flashEnabled
  function spec(o){
   if(!cache.has(o)){
    const id=styles[o.actor.code]
-   cache.set(o,{hit:profile(o.actor.code)?.contact??contacts[id],ranged:ranged.has(id),reach:V(...(o.actor.reach??[0,o.height*.5,.3]))})
+   cache.set(o,{hit:profile(o.actor.code)?.contact??contacts[id]??.51,ranged:ranged.has(id),reach:V(...(o.actor.reach??[0,o.height*.5,.3]))})
   }
   return cache.get(o)
  }
 function plan(a,d,at){
  const length=s=>s.id===170?2.86:s.id===162?1.84:s.ranged?2.05:1.86
- const span=defense?length(a):Math.max(length(a),length(d))
- const volley=a.id===162||(!defense&&d.id===162)
- const wind=defense?a.hit:volley?times[0]:(a.id===170||d.id===170)?.36:.55
+ const span=length(a),volley=a.id===162,wind=a.hit
  const launch=at-span*wind,start=launch-.69,hit=at,finish=launch+span
  const lastHit=volley?launch+span*times[3]:hit
  return {a,d,volley,span,start,launch,hit,lastHit,finish,returned:finish+1.04}
 }
- function idle(s){
- const [x,y,z,yaw,roll,tilt]=s.sample(time)
- s.g.visible=true;s.g.position.set(x,y,z);s.g.rotation.set(tilt,Math.PI-yaw,roll,'YXZ')
- s.a.guardAmount=0;s.a.phase=undefined
- s.a.pose('Wait',(time/s.a.period+s.i*.137)%1)
-}
-// Both actors start moving and playing their attacks together. Their individual
-// native contact frames are mapped to one time on the race clock.
-function clash(){
- shell.visible=false
- for(const f of [impact,light])f.clear()
- const age=time-hit, enter=S(start,launch+.12,time),leave=S(finish,returned,time)
- const w=enter*(1-leave)
- for(const s of list){
-  idle(s)
-  if(s!==A&&s!==D){
-   s.g.position.x+=s.sign*w*.6
-   if(s.i%5===0)s.g.position.y+=w*.7
-  }
- }
- const middle=center(A).lerp(center(D),.5)
- middle.x=0
- middle.y=Math.max(.78,middle.y,...[A,D].map(s=>s.ranged?0:s.reach.y*s.c.size+.04))
- // Raise the shared strike point, not just the fist, to clear the road.
- if(A.refine&&A.id===1)middle.y+=.64*w
- const normal=V(1,0,.21).normalize()
- const lost=s=>verdict==='both'||verdict===(s===A?'loss':'destroy')
- const settle=time-first.lastHit
- const punch=S(-.23,0,age)*(1-S(.065,.4,settle))
- for(const s of [A,D]){
-  const g=s.g,dir=normal.clone().multiplyScalar(s.sign)
-  const stage=middle.clone()
-  const base=g.rotation.y,face=s.ranged?firingLine(stage,s.id,s.sign,middle,s.d.y,true,profile(s.code)?.range):Math.atan2(-dir.x,-dir.z)
-  g.rotation.y+=Math.atan2(Math.sin(face-base),Math.cos(face-base))*w
-  g.rotation.x*=1-w;g.rotation.z*=1-w
-  if(!s.ranged){
-   const reach=s.reach.clone().multiplyScalar(s.c.size).applyQuaternion(g.quaternion)
-   stage.sub(reach).addScaledVector(dir,(1-punch)*Math.max(1,s.c.size*.55))
-   stage.y=Math.max(.025,stage.y)+.16*(1-punch)
-  }
-  g.position.lerp(stage,w)
-  g.position.y+=Math.sin(enter*Math.PI)*.78+Math.sin(leave*Math.PI)*.96
-  if(s.refine)pursuitRoute(s,stage,first,time,false)
-  if(lost(s))g.position.addScaledVector(dir,S(.04,.42,settle)*Math.min(2.1,s.c.size*.53))
- }
- goal=middle.clone()
- for(const s of [A,D]){
-  const {g,a}=s,other=s===A?D:A
-  const u=time<=hit?s.hit*(time-launch)/(hit-launch):s.hit+(1-s.hit)*(time-hit)/(finish-hit)
-  const dest=middle.clone()
-  if(!lost(s)&&verdict!=='draw')dest.lerp(center(other),S(.015,.19,age))
-  const down=lost(s)&&settle>.14&&settle<.62
-  if(down){
-   const dt=settle-.14
-   a.phase=(time/a.period+s.i*.137)%1
-   a.pose('Impact',(dt*1.8+.15)/1.32)
-  }else if(u>=0&&u<=1){
-   g.updateMatrixWorld(true)
-   a.goal=g.worldToLocal(dest.clone());a.spread=Math.min(.18,other.c.size*.13/s.c.size)
-   attackPose(s,u)
-  }
-  if(s.refine&&(s.id===1||s.id===162)&&!down){
-   const low=s.a.bounds().min.y
-   if(low<.012)g.position.y+=.012-low
-  }
-  if(!down)clearRoad(s)
-  if(g.muzzle&&age>-.38&&age<.38){
-   const p=g.muzzle(),col=accent(s.code,beams[s.id])
-   const energy=S(-.2,-.02,age)*(1-S(.03,lost(s)?.14:.33,age))
-   const q=p.clone().lerp(dest,S(-.16,0,age))
-   light.glow(p,.46,energy)
-   for(const [r,c,f] of [[.47,col,.22],[.21,col,.84],[.072,0xffffff,1]])light.ray(p,q,r,c,f*energy)
-  }
- }
- const flash=(time-(times.map(u=>launch+u*span).filter(h=>first.volley&&h<=time).at(-1)??hit))/.39
- if(flashEnabled&&flash>=0&&flash<=1){
-  impact.burst(middle,flash);light.glow(middle,.83,1-flash)
-  for(let j=0;j<16;j++){
-   const dir=V(Math.sin(2.4*j),Math.cos(2.4*j),Math.sin(4*j)).normalize()
-   const tip=middle.clone().addScaledVector(dir,flash*(1.35+.45*(j%4)))
-   light.ray(tip,tip.clone().addScaledVector(dir,.45*(1-flash)),.024,j%2?0xffab63:0xa4edff,1-flash)
-  }
- }
-}
+
+// A battle compares both stats, but only the declaring actor owns a travel path.
+// The target keeps the transform computed by the moving formation each frame.
 function strike(cross,radius70,anchor70){
  shell.visible=false
  for(const f of [impact,light])f.clear()
 
  const t=time-hit,u=(time-launch)/span,go=S(start,launch+.08,time),back=S(finish,returned,time),w=go*(1-back)
- const blocked=verdict==='block'
- const lastHit=A.id===162?hit+span*(times[3]-times[0]):hit
- for(const s of list){
-  idle(s)
-  if(s!==A&&s!==D){
-   const room=S(start,start+.42,time)*(1-S(finish,returned,time))
-   s.g.position.x+=s.sign*room*(s.i%5===2?.86:.42)
-   if(s.i%5===0)s.g.position.y+=room*.84
-  }
- }
+ const blocked=exchange.shield
+ A.g.rotation.order='YXZ'
+ if(u<0||u>1)A.a.pose('Wait')
  const beats=A.id===162?times.map(x=>launch+x*span):[hit]
  const dt=time-(beats.filter(h=>time>=h).at(-1)??hit)
  if(cross&&!A.ranged){
-  const r=D.g.rotation,face=Math.atan2(A.sign,.35)
-  r.y+=Math.atan2(Math.sin(face-r.y),Math.cos(face-r.y))*w
-  r.x+=.22*w
-  D.g.tag.visible=false
-  A.g.tag.visible=false
+  if(D.g.tag)D.g.tag.visible=false
+  if(A.g.tag)A.g.tag.visible=false
  }
- D.a.guardAmount=1
- D.a.phase=(time/D.a.period+D.i*.137)%1
- if(!anchor70&&dt>=0&&dt<.53)D.a.pose('Impact',clamp((dt*2.2+.15)/1.32))
- else D.a.pose('Guard',D.a.phase)
+ if((exchange.def||exchange.toHit)&&!anchor70&&dt>=0&&dt<.53)
+  D.a.pose('Impact',clamp((dt*2.2+.15)/1.32))
  const body=anchor70?.()
  if(blocked&&dt>=0&&dt<.45){
   shell.visible=true
@@ -234,6 +139,8 @@ function strike(cross,radius70,anchor70){
   g.updateMatrixWorld(true);a.goal=g.worldToLocal(goal.clone());a.spread=Math.min(.18,D.c.size*.13/A.c.size)
   attackPose(A,u)
  }
+ if(exchange.fromHit&&time>=first.lastHit&&time<first.lastHit+.5)
+  A.a.pose('Impact',clamp(((time-first.lastHit)*1.8+.15)/1.32))
  clearRoad(A)
  const col=accent(A.code,beams[A.id]??(blocked?0x72eaff:0xffb83a))
  if(g.muzzle&&Math.abs(t)<.37){
@@ -261,7 +168,7 @@ function strike(cross,radius70,anchor70){
  }
  function run(from,to,d,t,clock,seat=0,showFlash=true){
   flashEnabled=showFlash
-  const x=d.exchange
+  exchange=d.exchange
   // Keep the result independent from whether a damage animation runs.
   function live(o,key){
    if(!o)return d.partners[key]
@@ -276,17 +183,15 @@ function strike(cross,radius70,anchor70){
   d.partners??={}
   A=live(from,0)
   D=live(to,1)
-  list=[A,D]
-  defense=!x.pair
-  verdict=x.shield?'block':x.fromHit?(x.toHit?'both':'loss'):x.toHit?'destroy':'draw'
   first=plan(A,D,0)
   ;({start,launch,hit,finish,returned,span}=first)
   const last=first.lastHit
   const lead=Math.min(d.impact,last-start)
   time=last+t-d.impact
   if(t<d.impact&&lead<last-start)time=T.MathUtils.lerp(start,last,clamp(t/d.impact))
-  if(defense)strike(d.cross70,d.guardRadius70,d.guardAnchor70)
-  else clash()
+  // Lock the path for the exchange so idle bobbing cannot switch routes.
+  const cross=d.verticalExchange??=(!!d.cross70||Math.abs(center(A).y-center(D).y)>1.5)
+  strike(cross,d.guardRadius70,d.guardAnchor70)
   if(!d.hit||!d.contact)d.contact=goal
   d.beats=first.volley?times.map(u=>d.impact-lead+(launch+u*span-start)/(last-start)*lead):[d.impact]
   d.returnTime=returned-last
