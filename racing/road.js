@@ -1,4 +1,4 @@
-import {riderView} from './rider-view.js'
+import {riderView,followChase,setChaseTrack} from './rider-view.js'
 import {startArt,lightArt} from './art-style.js'
 import {mapPass} from './visibility.js'
 import {focusMix,roadInstance} from '../effects/escort.js'
@@ -114,6 +114,7 @@ function warmTrack(trackObj){
 }
 export function setTrack(id,sprintSpec=null){
  const track=getTrack(id)
+ setChaseTrack(track.id)
  timing.begin(track.id)
  activeTrack=track
  activeSprint=sprintSpec||computeSprintSpec(track.route)
@@ -306,7 +307,6 @@ export function road(dt,state){
  state.duelMix=focusMix(state,dt)
  const tracking=state.seat!=null
  const freeGap=T.MathUtils.clamp(delta,-150,45)
- const follow=tracking?T.MathUtils.smoothstep(Math.abs(freeGap),4,13)*(1-state.duelMix):0
  // Keep normal riding and every overtake at full scale. Only frame distant
  // combatants together during a card action.
  const shotGap=Math.sign(delta)*(6+1.8*Math.tanh((Math.abs(delta)-6)/1.8))
@@ -392,7 +392,7 @@ export function road(dt,state){
  crash.hurt(state.hits)
  ride(me,foe,t,state,dt,{xAt:curve,yawAt,turn:T.MathUtils.clamp(la.leanBend/.0019,-1,1)})
  focus=step(focus,stand?0:1-formationMix,dt*4)
- const rear=tracking?Math.min(4,Math.max(0,rearGap)):0
+ const rear=tracking?Math.min(4,Math.max(0,rearGap))*state.duelMix:0
  const bias=state.seat===1?-1:1
  const speedNorm=T.MathUtils.smoothstep(speed,105,235)
  const rumble=(sun.visible||stand||state.closeup||state.wide>0.3)?0:speedNorm*0.024
@@ -414,13 +414,6 @@ export function road(dt,state){
   const farBehind=rearGap>8
   foe.visible=!farBehind
   if(farBehind)for(const o of cards.children)if(o.userData.p===1&&(!state.staged58||rearGap>25||o.position.z>10+(o.dimensions?.z||0)*o.scale.z))o.visible=false
-  if(follow>0){
-   _camAim.copy(cam.getWorldDirection(_camLook)).multiplyScalar(14).add(cam.position)
-   _camGoal.set(offset*.84+bias*.95,5.3,10.9+(state.rackMix??0)*2)
-   cam.position.lerp(_camGoal,follow)
-   _camTarget.set(offset*.8,1.6,-4)
-   cam.lookAt(_camAim.lerp(_camTarget,follow))
-  }
  }
  if(state.closeup){
   const jack=state.closeup==='jack'
@@ -428,9 +421,10 @@ export function road(dt,state){
   cam.lookAt(jack?3:-1.85,1.18,jack?-6.32:.48)
   cam.fov=jack?34:35
  }
- cam.updateProjectionMatrix()
  updateResolution(state.frameSeconds??dt,grid)
- riderView(cam,me,state)
+ followChase(cam,state,me,dt,seat)
+ riderView(cam,me,state,null,curve)
+ cam.updateProjectionMatrix()
  finishPass(cam,me,foe,cards,dist,curve,null,state)
  meter.beforeDraw()
  try{

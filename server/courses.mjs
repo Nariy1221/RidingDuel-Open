@@ -76,9 +76,11 @@ export function loadCourses(get,skipped,art=new Map()){
      .replace('=formation(scene)','=formation(scene)\nconst pass=mapPass(renderer,scene,()=>scenery?.root??batches)')
      .replaceAll('scenery.renderSky(renderer,cam)','scenery.renderSky(pass.sky,cam)')
      .replaceAll('district.sky(renderer,cam)','district.sky(pass.sky,cam)')
-     .replaceAll('renderer.render(scene,cam)','riderView(cam,me,state);pass.draw(scene,cam)')
+     .replace('const track=getTrack(id)','const track=getTrack(id);setChaseTrack(track.id)')
+     .replace('wii.camera(cam,state)','followChase(cam,state,me,dt,seat);wii.camera(cam,state);riderView(cam,me,state,wii,curve)')
+     .replaceAll('renderer.render(scene,cam)','pass.draw(scene,cam)')
      .replace('export function road(dt,state){','export function road(dt,state){\n pass.stats.removed=0')
-    modules.set(resolve(base,file),"import {riderView} from './rider-view.js'\nimport {startArt} from './art-style.js'\nstartArt()\nimport {focusMix,roadInstance} from '../effects/escort.js'\nimport {mapPass} from './visibility.js'\n"+adapted)
+    modules.set(resolve(base,file),"import {riderView,followChase,setChaseTrack} from './rider-view.js'\nimport {startArt} from './art-style.js'\nstartArt()\nimport {focusMix,roadInstance} from '../effects/escort.js'\nimport {mapPass} from './visibility.js'\n"+adapted)
    }
    else if(file!=='effects/formation.js')modules.set(resolve(base,file),bytes)
   }
@@ -89,7 +91,13 @@ export function loadCourses(get,skipped,art=new Map()){
   }
   // Both verified variants must expose the same tunnel and visibility hooks.
   const roadKey=resolve(base,'racing/road.js'),sceneKey=resolve(base,'racing/wii-scene.js')
-  if(anime)modules.set(roadKey,anime.road)
+  // Adapt the existing digest-verified course in memory. No new pack required.
+  if(anime)modules.set(roadKey,anime.road.toString()
+   .replace('riderView(cam,me,state)','riderView(cam,me,state,wii,curve)')
+   // Preserve manual framing when the opponent falls behind.
+   .replace('const follow=tracking&&!anime?T.MathUtils.smoothstep(Math.abs(freeGap),4,13)*(1-state.duelMix):0','const follow=0')
+   .replace('*(anime?state.duelMix:1)','*state.duelMix')
+   .replace('*(anime?Math.max(panelMix,state.duelMix):1)','*Math.max(panelMix,state.duelMix)'))
   else if(modules.has(roadKey))modules.set(roadKey,modules.get(roadKey).toString().replace('if(farBehind)for(const o of cards.children)if(o.userData.p===1)o.visible=false','if(farBehind)for(const o of cards.children)if(o.userData.p===1&&(!state.staged58||rearGap>25||o.position.z>10+(o.dimensions?.z||0)*o.scale.z))o.visible=false'))
   if(modules.has(sceneKey))modules.set(sceneKey,modules.get(sceneKey).toString().replace(
    'place,surface,heightAt:z','place,surface,get model70(){return active?.model},get courseNumber(){return active?.path.number},heightAt:z'))

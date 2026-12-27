@@ -235,6 +235,7 @@ function receive(a){
   if(a.stage==='count'&&settings.open)settings.close()
   msg.stage=a.stage;track(a);if(a.stage==='race')stream.add(a,performance.now());s.phase=a.stage==='race'?'race':'ready'
   $('app').dataset.phase=s.phase
+  if(s.phase==='race'&&$('tools').hidden&&$('chase-view'))$('tools').hidden=false
   s.countdown=a.stage==='count'?a.left/20:null
   s.rev=a.stage==='count'&&a.left<=37?Math.min(1,(38-a.left)/9):0
   const raceHint=a.sprint?.hint||tracks.room?.sprint?.hint||'全速冲刺 · 率先过线者先攻'

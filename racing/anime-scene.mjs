@@ -946,5 +946,9 @@ function draw(c,game,me,cheap){
   ;[sm.enabled,sm.type,sm.autoUpdate,sm.needsUpdate]=flags
  }
 }
-return {update,draw,ground}
+function forwardPitch(){
+ const ahead=guidePoint(station+25).sub(pos).applyQuaternion(inv)
+ return Math.atan2(ahead.y,Math.hypot(ahead.x,ahead.z))
+}
+return {update,draw,ground,forwardPitch}
 }

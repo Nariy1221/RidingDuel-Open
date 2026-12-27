@@ -84,6 +84,7 @@ header .player.r{flex-direction:row}
 #app:has(#log:not([hidden])) #logTab{visibility:hidden}
 
 #app #tools[hidden]{display:none}
+#app[data-phase="race"] #tools:has(#chase-view) button:not(#chase-view):not(#retryRender){display:none}
 #actionNote,#contact{position:absolute;left:50%;transform:translateX(-50%);pointer-events:none;text-align:center;z-index:3}
 #actionNote{top:160px;color:#fff;max-width:590px;background:linear-gradient(90deg,transparent,#0a1127ee 12% 88%,transparent);padding:8px 49px}
 #actionNote b{display:block;color:#ffbf89;font-size:21px;letter-spacing:.5px}
