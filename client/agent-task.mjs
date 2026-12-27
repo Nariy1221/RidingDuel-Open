@@ -1,0 +1,63 @@
+export const actions={idle:'巡航',attack:'攻击',entry:'登场',exit:'破坏',draw:'抽卡',cast:'出牌',hurt:'受击',fall:'翻车'}
+const limits={idle:30000,attack:5000,entry:6000,exit:4000,draw:2100,cast:1400,hurt:1600,fall:6000}
+export const checks=['finite','target','bones','socket','actor','visible','impact','empty','noErrors','noFallback']
+export const presets={
+ road:{track:'classic',speed:220,meters:300,captureMs:[0,500,1000]},
+ attack:{track:'earthbound-hummingbird',speed:220,camera:'side',monsters:[{code:44508094,slot:0},{code:99585850,slot:5}],action:'attack',captureMs:[0,500,1000,1500,2100,2300],checks:['impact','socket','bones','target','actor']},
+ rig:{monsters:[{code:99585850,slot:5},{code:44508094,slot:0}],slot:5,action:'attack',camera:'front',captureMs:[0,1250,2490,2800],checks:['bones','socket','impact'],overlay:true},
+ draw:{action:'draw',camera:'bike',captureMs:[0,920,1350,1850]},
+ full:{slots:Array(10).fill(44508094),captureMs:[0,500],frames:60,checks:['actor']}
+}
+const check=(ok,msg)=>{if(!ok)throw Error(msg)}
+const integer=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b
+export function normalize(x,tracks,db){
+ check(x&&typeof x==='object'&&!Array.isArray(x),'任务必须为对象')
+ for(const k of Object.keys(x))check('version name track meters speed rate slots monsters slot target action camera captureMs checks frames tools overlay rider maxP95 maxCalls'.split(' ').includes(k),'未知字段 '+k)
+ const {name='scene',track='classic',meters=0,speed=165,rate=1,action='idle',captureMs=[0],frames=0,tools={},overlay=false}=x
+ check((x.version??1)===1&&typeof name==='string'&&name.length<=80,'任务名称或版本错误')
+ check(typeof action==='string'&&Object.hasOwn(actions,action),'未知动作 '+action)
+ const t=tracks.find(t=>t.id===track)
+ check(t,'缺少赛道 '+track)
+ check(Number.isFinite(meters)&&meters>=0&&meters<=Math.ceil(t.route.length)&&Number.isFinite(speed)&&speed>=0&&speed<=400,'里程或车速越界')
+ check([.25,.5,1,2].includes(rate)&&integer(frames,0,600)&&typeof overlay==='boolean','倍率、帧数或标记无效')
+ check(Array.isArray(captureMs)&&captureMs.length>=1&&captureMs.length<=48&&captureMs.every((v,i)=>integer(v,0,limits[action])&&(!i||v>captureMs[i-1])),'采样须严格递增，范围 0–'+limits[action]+' 毫秒，最多 48 帧')
+ check(tools&&typeof tools==='object'&&!Array.isArray(tools),'工具设置无效')
+ const camera=x.camera??tools.view??'game',rider=x.rider??Number(tools.who??0)
+ check(['game','object','side','front','bike','other','road'].includes(camera)&&integer(rider,0,1),'镜头或骑手无效')
+ const slots=x.slots===undefined?Array(10).fill(0):x.slots
+ check(Array.isArray(slots)&&slots.length===10&&!(x.slots&&x.monsters),'使用十格 slots 或 monsters 其一')
+ if(x.monsters!==undefined){
+  check(Array.isArray(x.monsters)&&x.monsters.length<=10,'怪兽列表无效')
+  for(const m of x.monsters){
+   check(m&&integer(m.slot,0,9)&&!slots[m.slot]&&Number.isSafeInteger(m.code)&&m.code>0&&[undefined,true,false].includes(m.defense),'槽位重复或卡号无效')
+   slots[m.slot]=m.code*(m.defense?-1:1)
+  }
+ }
+ slots.forEach(c=>check(Number.isSafeInteger(c)&&(c===0||(db[Math.abs(c)]?.type&1)),'非怪兽或缺少卡号 '+c))
+ const slot=x.slot??Math.max(0,slots.findIndex(Boolean))
+ const target=x.target??slots.findIndex((c,i)=>c&&(slot<5)!==(i<5))
+ check(integer(slot,0,9)&&integer(target,-1,9)&&(target===-1||(slots[target]&&(slot<5)!==(target<5))),'攻击目标须为对方已占用槽位，直击用 -1')
+ if(['attack','entry','exit'].includes(action)||['front','side','object'].includes(camera))check(slots[slot],'选中槽位为空')
+ if(action==='attack')check(slots[slot]>0,'守备怪兽不能攻击')
+ const tests=x.checks??[]
+ check(Array.isArray(tests)&&tests.every(k=>checks.includes(k)),'未知检查项')
+ check(!tests.includes('impact')||action==='attack','命中检查需要攻击动作')
+ for(const k of ['maxP95','maxCalls'])if(x[k]!=null)check(Number.isFinite(x[k])&&x[k]>=0&&(k!=='maxP95'||frames>0),'性能阈值无效或未开启采样')
+ const settings={yaw:'0',pitch:'12',dist:'11',height:'0',lens:'45',who:String(rider),syncAudio:false,rig:overlay,socket:overlay}
+ if(camera==='front'||camera==='side')Object.assign(settings,{yaw:camera==='front'?'0':'-90',dist:camera==='front'?'38':'34',height:camera==='front'?'4':'2'})
+ if(camera==='bike'||camera==='other')Object.assign(settings,{dist:'5',yaw:'135',pitch:'6',lens:'39'})
+ for(const k of ['yaw','pitch','dist','lens','height'])if(tools[k]!=null){
+  const [lo,hi]={yaw:[-180,180],pitch:[-40,89],dist:[1,60],lens:[15,95],height:[-10,12]}[k]
+  check(+tools[k]>=lo&&+tools[k]<=hi,'镜头参数无效');settings[k]=String(+tools[k])
+ }
+ return {version:1,name,track,meters,speed,rate,slots:[...slots],slot,target,action,camera,rider,captureMs,frames,overlay,tools:settings,checks:[...new Set(['finite','noErrors',...tests])],maxCalls:x.maxCalls,maxP95:x.maxP95}
+}
+
+// Public visual inputs only. Never include trial hands, sound keys or free text.
+export function reviewTask(input,ms,tracks,db){
+ const t=normalize(input,tracks,db)
+ const at=ms??t.captureMs.at(-1)
+ check(Number.isInteger(at)&&at>=0&&at<=5000,'验收定位范围为 0 至 5000 毫秒')
+ const captureMs=[...t.captureMs.filter(x=>x<at),at]
+ return normalize({...t,name:'review',captureMs,frames:0,checks:[],maxCalls:undefined,maxP95:undefined},tracks,db)
+}

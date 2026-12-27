@@ -1,3 +1,4 @@
+import {installAgent} from './agent.js'
 import {toolbox} from './lab-tools.js'
 import {listTracks} from '../racing/tracks.mjs'
 import {beats} from '../racing/beats.mjs'
@@ -175,17 +176,20 @@ export function lab({initial,draw,codes,models,actors,db,actorIds,available,ensu
   catch{note('场景文件无效，或当前素材包缺少赛道或模型')}
   e.target.value=''
  }
- $('dump').onclick=()=>{diag.scene(snapshot());diag.download()}
+ $('dump').onclick=()=>{diag.record('lab-position',Math.round(+$('timeline').value*1000),slot,+$('target').value);diag.scene(snapshot());diag.download()}
  tools=toolbox({root,$,note,options,db,snapshot,restore,place,play,state,dirty:()=>dirty=true,now,select,run,redraw,getSlots:()=>slots,getSlot:()=>slot,setSlots:v=>slots=v,jump,diag,simulate})
  route(track.id);select(0);redraw()
  const resume=sessionStorage.getItem('rd.resume')
- if(resume){
+ const params=new URLSearchParams(location.search)
+ const review=params.has('scene')
+ if(review)sessionStorage.removeItem('rd.resume')
+ if(resume&&!review){
   sessionStorage.removeItem('rd.resume')
   try{restore(JSON.parse(resume)).catch(()=>note('重载完成，原场景无法恢复'))}catch{}
  }
  const info=window.__rdStats().renderer
  function frame(){
-  if(tools.seeking)return
+  if(tools.seeking||controlled)return
   const real=now(),elapsed=real-last;last=real
   if(!paused||advance||dirty){
    const dt=advance?1/60:paused?0:Math.min(.08,elapsed/1000)*+$('rate').value
@@ -206,7 +210,7 @@ export function lab({initial,draw,codes,models,actors,db,actorIds,available,ensu
    state.race.speed=state.race.enemySpeed=v
    if(state.action>=0){
     state.attackTime+=dt
-    if(state.attackTime>=state.strike.impact)state.strike.hit=true
+    if(state.attackTime+(controlled?1e-9:0)>=state.strike.impact)state.strike.hit=true
     if(state.attackTime>state.strike.impact+2.2)cancel()
    }
    info.autoReset=false;info.reset()
@@ -226,5 +230,10 @@ export function lab({initial,draw,codes,models,actors,db,actorIds,available,ensu
   try{frame()}catch(e){play(false);dirty=false;note('绘制异常，请导出诊断包或清场');diag.failure(e);console.error(e)}
   requestAnimationFrame(tick)
  }
- last=now();tick();window.stageCurtain.reveal()
+ let controlled=false
+ if(review||params.has('agent'))play(false)
+ const openReview=installAgent({$,root,note,pool,tracks,db,state,tools,restore,simulate,play,snapshot,lock:value=>{controlled=value;dirty=false},diag})
+ function ready(){last=now();tick();window.stageCurtain.reveal()}
+ if(review)openReview(params).finally(ready)
+ else ready()
 }

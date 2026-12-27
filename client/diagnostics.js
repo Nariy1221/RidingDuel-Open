@@ -46,7 +46,7 @@ export function diagnostics(build,zip,bytes,dev){
  window.addEventListener('unhandledrejection',()=>record('promise-error'))
  const key='rd.diag.2.'+(dev?'dev':document.documentElement.dataset.seat)
  const errors=[],server=[],actions=[]
- let previous,scene,track,lastSeq,lastStage
+ let review,previous,scene,track,lastSeq,lastStage
  const push=(list,row,max=120)=>{list.push(row);if(list.length>max)list.shift()}
  const report=()=>({schema:2,build,mode:dev?'lab':'play',at:Date.now(),track,events:snapshot(),server,errors,actions,scene})
  try{
@@ -91,6 +91,7 @@ export function diagnostics(build,zip,bytes,dev){
    add('previous.json',previous)
    if(previous.scene)add('previous-scene.json',previous.scene)
   }
+  if(review)add('review.json',review)
   if(scene)add('scene.json',scene)
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([zip(files)],{type:'application/zip'}))
@@ -102,7 +103,7 @@ export function diagnostics(build,zip,bytes,dev){
  const clear=document.createElement('button')
  clear.textContent='清除记录'
  clear.onclick=()=>{
-  previous=undefined;server.length=errors.length=actions.length=0;reset()
+  review=previous=undefined;server.length=errors.length=actions.length=0;reset()
   try{localStorage.removeItem(key)}catch{}
   clear.textContent='已清除'
  }
@@ -124,7 +125,7 @@ export function diagnostics(build,zip,bytes,dev){
   document.getElementById('diagnostics').parentElement.after(note)
  }
  record('startup')
- return {record,frame,state,failure,download,clear:clear.onclick,scene:v=>{
+ return {review:t=>{review=t},recent:snapshot,errorCount:()=>errors.at(-1)?.at,record,frame,state,failure,download,clear:clear.onclick,scene:v=>{
   // Do not copy private trial hands or text inputs into diagnostic archives.
   const {tools,...publicScene}=v
   scene=publicScene;track=v.track

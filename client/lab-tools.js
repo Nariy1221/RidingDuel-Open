@@ -121,7 +121,7 @@ export function toolbox({root,$,simulate,note,options,db,snapshot,restore,place,
     })
    }
    if($('socket').checked){
-    const points=obj.nova?.labPalms?.()??(obj.muzzle?[obj.muzzle()]:obj.perform983?.spec.lead?[obj.localToWorld(obj.perform983.point())]:[])
+    const points=readPoints(obj)
     for(const v of points){
      if(!v?.isVector3)continue
      count++
@@ -360,5 +360,10 @@ export function toolbox({root,$,simulate,note,options,db,snapshot,restore,place,
  }
  $('rate').addEventListener('change',()=>{if(!clip.paused)clip.playbackRate=+$('rate').value})
  let resumeSound=false
- return {overlay,step,stop,settings,apply,paused:()=>{resumeSound=!!action&&!clip.paused;clip.pause()},resume:()=>{if(resumeSound&&clip.hasAttribute('src'))clip.play().catch(()=>{});resumeSound=false},get seeking(){return seeking}}
+ const readPoints=obj=>obj.nova?.labPalms?.()??(obj.muzzle?[obj.muzzle()]:obj.perform983?.spec.lead?[obj.localToWorld(obj.perform983.point())]:[])
+ function taskCamera(t){
+  $('view').value=['front','side'].includes(t.camera)?'object':t.camera
+  apply(t.tools)
+ }
+ return {camera:taskCamera,jumpTo:jump,begin,points:readPoints,overlay,step,stop,settings,apply,paused:()=>{resumeSound=!!action&&!clip.paused;clip.pause()},resume:()=>{if(resumeSound&&clip.hasAttribute('src'))clip.play().catch(()=>{});resumeSound=false},get seeking(){return seeking}}
 }
