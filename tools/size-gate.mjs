@@ -43,7 +43,7 @@ export async function verify(dirs,folder,neg=false){
   return {ok:true,json:async()=>structuredClone(raw)}
  }
  const client=read(new URL('../client/client.js',import.meta.url),'utf8').replaceAll('\r','')
- assert.equal(sha(client.slice(client.indexOf('  const model=+code'),client.indexOf('  const task=model.then'))),'1ab4b2ea74925b8d621a27fbddb15a996a62efc5550dc578230ba3ff67fd6458','精修分派已变化，请核查优先路径')
+ assert.equal(sha(client.slice(client.indexOf('  const model=+code'),client.indexOf('  const task=model.then'))),'c45014d8b37e95323ba08e4b8f3f296dd97dbb503d648c30d3565c80971da5ac','精修分派已变化，请核查优先路径')
  assert.equal(sha(read(resolve(dirs[0],'stardust905.json'))),'c80879748ff9c122cbf6908d6756c95cb4c41a5d991ed3af2b530014c38c9b67','星尘龙优先路径依赖')
  const results=[]
  try{

@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict'
+import {normalize,presets,reviewTask} from '../client/agent-task.mjs'
+import {spawnSync} from 'node:child_process'
+const db={44508094:{type:1},99585850:{type:1},44:{type:2}}
+const tracks=['classic','earthbound-hummingbird'].map(id=>({id,route:{length:4800}}))
+const task=x=>normalize(x,tracks,db)
+for(const preset of Object.values(presets)){
+ const result=task(preset)
+ assert.deepEqual(task(JSON.parse(JSON.stringify(result))),result)
+ assert.equal(result.tools.syncAudio,false)
+}
+for(const input of [
+ {action:'__proto__'},{action:'attack'},{meters:-1},{track:'absent'},
+ {frames:601},{maxP95:1},{captureMs:[0,0]},{captureMs:[2400],action:'draw'},
+ {monsters:[{code:44,slot:0}]},{monsters:[{code:44508094,slot:0,defense:true}],action:'attack'},
+ {target:4},{...presets.attack,target:0},{tools:{dist:300}},{checks:['bad']},{command:'no'}
+])assert.throws(()=>task(input))
+const invoke=(...args)=>{
+ const p=spawnSync(process.execPath,['tools/dev.mjs',...args],{cwd:new URL('../',import.meta.url),encoding:'utf8',windowsHide:true})
+ const r=JSON.parse(p.stdout)
+ assert.equal(p.status,r.ok?0:1)
+ return r
+}
+assert.equal(invoke('validate','road','--bare').ok,true)
+assert.equal(invoke('validate','attack','--bare').ok,false)
+assert.match(invoke('run','road','--bare').error,/--browser/)
+assert.equal(invoke('duel','sample','--bare').errors,0)
+console.log('PASS Agent task round trips, invalid inputs, bare mode, opt-in and practice')
+
+const linked=reviewTask({...presets.rig,name:'private',tools:{hand0:'private'},frames:60},2490,tracks,db)
+assert.deepEqual(linked.captureMs,[0,1250,2490])
+assert.equal(linked.frames,0)
+assert.equal(JSON.stringify(linked).includes('private'),false)
+assert.deepEqual(reviewTask(linked,null,tracks,db),linked)
+assert.throws(()=>reviewTask(presets.draw,2300,tracks,db))
+assert.throws(()=>reviewTask(presets.road,5001,tracks,db))
+console.log('PASS review seek, redaction, bounds and diagnostic round trip')

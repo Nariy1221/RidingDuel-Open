@@ -1,0 +1,88 @@
+import {recordedRide} from '../client/recorded-ride.mjs'
+import {movies} from '../server/movies.mjs'
+import {movieScene} from '../client/movie-scene.mjs'
+import {mkdtemp,writeFile,rm,readdir} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {createServer} from 'node:http'
+import {once} from 'node:events'
+import assert from 'node:assert/strict'
+const dir=await mkdtemp(join(tmpdir(),'rd-movie-'))
+const m=movies(dir)
+const s=createServer((req,res)=>m.api(req,res,req.url,s.address().port))
+s.listen(0,'127.0.0.1')
+await once(s,'listening')
+const origin='http://127.0.0.1:'+s.address().port
+const api=(path='',method='GET',from=origin)=>fetch(origin+'/api/replays'+path,{method,headers:{Origin:from,'X-Local-Replay':'1'}})
+const list=async()=> (await (await api()).json()).list
+try{
+ assert.equal((await fetch(origin+'/api/replays')).status,403)
+ assert.equal((await api('/invalid/1')).status,400)
+ const options={track:{id:'classic',name:'赛道'},names:['甲','乙'],world:2,cpu:1,first:0,version:'1'}
+ const session=m.begin(options)
+ const race=[{speed:120,meters:5},{speed:130,meters:6}]
+ let end=false
+ const d={view:p=>({active:0,phase:4,turn:end?2:1,winner:end?0:null,prompt:{secret:true},sides:[0,1].map(i=>({lp:4000,sp:0,field:end&&i===1?[]:[{code:10+i,position:1},{code:888,position:8}],hand:i===p?[101+i]:[]}))})}
+ session.append(d,5,'duel',race,[],{})
+ session.append(d,5,'duel',race,[],{})
+ assert.deepEqual(await list(),[])
+ end=true
+ session.append(d,6,'end',race,[{kind:'strike',p:0,i:0,j:0}],{timing:[2100]})
+ session.append(d,7,'end',race,[],{})
+ for(let n=0;n<100&&!(await list()).length;n++)await new Promise(r=>setTimeout(r,20))
+ const results=await list()
+ assert.equal(results.length,1)
+ assert.equal(results[0].steps,2)
+ assert.equal(results[0].winner,0)
+ const path='/'+session.id
+ for(const seat of [0,1]){
+  const data=await (await api(path+'/'+seat)).json()
+  assert.equal(data.frames[1].game.prompt,undefined)
+  assert.deepEqual(data.frames[0].game.sides[1-seat].hand,[])
+  assert.deepEqual(data.frames[0].game.sides[seat].hand,[101+seat])
+  const first=data.history.slice(0,data.frames[0].historyEnd)
+  assert.equal(first[0].text,'回合开始')
+  assert.ok(first.some(r=>r.text==='盖放一只怪兽'))
+  assert.ok(first.every(r=>r.turn===1&&r.code!==888))
+  assert.equal(data.history.at(-1).text,'决斗胜利')
+  assert.equal(data.frames[1].historyEnd,data.history.length)
+  const scene=movieScene(data,seat,1)
+  assert.equal(scene.action,'attack')
+  assert.equal(scene.slots[scene.target],11)
+  assert.equal(scene.slots.includes(888),false)
+ }
+ assert.equal((await api(path,'DELETE','https://example.invalid')).status,403)
+ assert.equal((await api(path,'DELETE')).status,200)
+ assert.deepEqual(await list(),[])
+ assert.equal((await api(path+'/0')).status,404)
+ await writeFile(join(dir,session.id+'.rdmovie'),'bad')
+ assert.equal((await list())[0].broken,true)
+ assert.equal((await api(path,'DELETE')).status,200)
+ assert.deepEqual(await readdir(dir),[])
+ let tick=0
+ const timed=m.begin({...options,countdown:140,now:()=>tick})
+ const bikes=race.map((r,i)=>({...r,x:i-1}))
+ tick=2;timed.sample(bikes)
+ tick=7000;timed.launch();timed.sample(bikes)
+ tick=7010;timed.pause();tick+=8000;timed.resume()
+ timed.cue(0,{key:'start',duration:300,n:1,delay:0},['start'])
+ tick+=40;timed.cue(0,{end:true,n:1},[])
+ timed.gate(1,.5,.05,bikes.map(r=>({...r,meters:r.meters+2})))
+ tick+=100;timed.append(d,8,'end',bikes,[],{})
+ for(let n=0;n<100&&!(await list()).length;n++)await new Promise(r=>setTimeout(r,20))
+ const saved=await (await api('/'+timed.id+'/0')).json()
+ assert.deepEqual(saved.frames.map(f=>f.at),[0,7000,7000,7150])
+ assert.deepEqual(saved.frames.map(f=>f.historyEnd),[0,0,0,saved.history.length])
+ assert.equal(saved.history.filter(r=>r.text==='决斗胜利').length,1)
+ assert.equal(saved.meta.first,1)
+ assert.equal(saved.meta.crossing,7025)
+ assert.deepEqual(saved.voices,[[7010,'start',40,0]])
+ assert.throws(()=>movieScene(saved,0,1),/抢先/)
+ for(const p of [0,1]){
+  const ride=recordedRide(saved.path,p)
+  assert.equal(ride.read(7050).meters,7+p)
+  assert.equal(ride.read(7025).meters,6+p)
+  assert.equal(ride.read(0).other.x,-p||0)
+ }
+ console.log('PASS recording lifecycle, privacy, same-origin deletion, seek board and corrupt archive')
+}finally{s.close();await rm(dir,{recursive:true,force:true})}

@@ -3,10 +3,10 @@ import {fileURLToPath} from 'node:url'
 import {once} from 'node:events'
 
 // Let the OS reserve the port and read the actual origin from the server.
-export async function testServer({maps=false,fixture=false,pack='',replayDir=''}={}){
+export async function testServer({maps=false,fixture=false,pack='',replayDir='',movieDir=process.env.RD_TEST_MOVIE_DIR||''}={}){
  const cwd=fileURLToPath(new URL('.',import.meta.url))
  const child=spawn(process.execPath,['--no-warnings',...maps?['--import',new URL('./map-fixture.mjs',import.meta.url).href]:[],...fixture?['--import',new URL('./fixture.mjs',import.meta.url).href]:[],'../server/server.mjs'],{
-  cwd,env:{...process.env,PORT:'0',RD_PACK:pack,RD_REPLAY_DIR:replayDir},stdio:['ignore','pipe','inherit'],windowsHide:true
+  cwd,env:{...process.env,PORT:'0',RD_PACK:pack,RD_MOVIE_DIR:movieDir,RD_REPLAY_DIR:replayDir},stdio:['ignore','pipe','inherit'],windowsHide:true
  })
  const kill=()=>child.kill()
  process.once('exit',kill)

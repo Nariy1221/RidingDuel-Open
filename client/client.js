@@ -31,12 +31,17 @@ const $=id=>document.getElementById(id),seat=+document.documentElement.dataset.s
 const solo=new URLSearchParams(location.search).has('solo')
 let quick=true
 try{quick=localStorage.ridingQuick!=='off'}catch{}
-const names=PACK_NAMES,split=parent!==window
+import {movieMotion} from './movie-motion.mjs'
+import {movieSound} from './movie-sound.js'
+let trackedVoice=false
+import {movieClock,mountMovie} from './movie.js'
+const watching=location.pathname==='/watch',clock=watching?movieClock():null
+const names=PACK_NAMES,split=!watching&&parent!==window
 const kits=loadout(seat,solo)
 const pics=images.map(src=>{const im=new Image();im.src=src;return im})
 import {baseCodes} from '../engine/model-cards.mjs'
 const codes=[...baseCodes,0,54343893,100100023,14315573,76103675]
-let db={},models={},msg,game,selected=-1,multi=new Set(),busy=false,fold=false,manual=false,enabled=!split||seat===0,audio,seq=-1
+let db={},models={},msg,game,selected=-1,multi=new Set(),busy=false,fold=false,manual=false,enabled=!watching&&(!split||seat===0),audio,seq=-1
 const keys=new Set()
 const name=id=>db[id]?.name||'盖卡'
 const arr=f=>[0,1].map(f)
@@ -75,9 +80,9 @@ function btn(parent,label,fn,cl=''){
 }
 function say(text){$('msg').textContent=text}
 function voice(key,optional=false,onStart,valid){
- if(!enabled||!key)return onStart?.(0)
+ if(!enabled||!key||trackedVoice)return onStart?.(0)
  audio??=new AudioContext()
- if(audio.state==='suspended')audio.resume()
+ if(audio.state==='suspended'&&!clock?.paused)audio.resume()
  return callout(audio,key,optional,onStart,1,valid)
 }
 
@@ -145,26 +150,26 @@ function ensureModel(code){
  if(!pendingActors.has(code)){
   const slot=codes.indexOf(code)
   const model=+code===80666118?
-   load940(+code).catch(()=>loadActor(code)):+code===77075360?
-   load938(+code).catch(()=>loadActor(code)):[9742784,37799519].includes(+code)?
-   load936(+code).catch(()=>loadActor(code)):[13764881,89127526].includes(+code)?
-   load934(+code).catch(()=>loadActor(code)):+code===66141736?
-   load932().catch(()=>loadActor(code)):[63977008,53855409].includes(+code)?
-   load930(+code,decode930).catch(()=>loadActor(code)):[62991792,34761841].includes(+code)?
-   load928(+code).catch(()=>loadActor(code)):+code===50091196?
-   load925().catch(()=>loadActor(code)):+code===60800381?
-   refined(923).catch(()=>loadActor(code)):+code===35952884?
-   refined(921).catch(()=>loadActor(code)):+code===97489701?
-   refined(919).catch(()=>loadActor(code)):+code===70902743?
-   refined(true).catch(()=>loadActor(code)):+code===11069680?
-   load915().catch(()=>loadActor(code)):+code===24696097?
+   load940(+code).catch(()=>{diag.record('detail-fallback',+code);return loadActor(code)}):+code===77075360?
+   load938(+code).catch(()=>{diag.record('detail-fallback',+code);return loadActor(code)}):[9742784,37799519].includes(+code)?
+   load936(+code).catch(()=>{diag.record('detail-fallback',+code);return loadActor(code)}):[13764881,89127526].includes(+code)?
+   load934(+code).catch(()=>{diag.record('detail-fallback',+code);return loadActor(code)}):+code===66141736?
+   load932().catch(()=>{diag.record('detail-fallback',+code);return loadActor(code)}):[63977008,53855409].includes(+code)?
+   load930(+code,decode930).catch(()=>{diag.record('detail-fallback',+code);return loadActor(code)}):[62991792,34761841].includes(+code)?
+   load928(+code).catch(()=>{diag.record('detail-fallback',+code);return loadActor(code)}):+code===50091196?
+   load925().catch(()=>{diag.record('detail-fallback',+code);return loadActor(code)}):+code===60800381?
+   refined(923).catch(()=>{diag.record('detail-fallback',+code);return loadActor(code)}):+code===35952884?
+   refined(921).catch(()=>{diag.record('detail-fallback',+code);return loadActor(code)}):+code===97489701?
+   refined(919).catch(()=>{diag.record('detail-fallback',+code);return loadActor(code)}):+code===70902743?
+   refined(true).catch(()=>{diag.record('detail-fallback',+code);return loadActor(code)}):+code===11069680?
+   load915().catch(()=>{diag.record('detail-fallback',+code);return loadActor(code)}):+code===24696097?
    shooting913().catch(error=>{console.warn('流星龙使用旧版',error);return loadActor(code)}):star909&&+code===44508094?refined().catch(error=>{console.warn('精修回退',error);return loadActor(code)}):loadActor(code)
   const task=model.then(async actor=>{
    if(!actor.refined)
    await loadMotion(actor,{nova902,star905})
    actors[slot]=actor
   }).catch(error=>{
-   console.warn('扩展模型不可用，保留基础外观',code,error.message)
+   diag.record('actor-fallback',+code);console.warn('扩展模型不可用，保留基础外观',code,error.message)
   })
   pendingActors.set(code,task)
  }
@@ -198,7 +203,7 @@ function ensureLegacy(code){
  const slot=codes.indexOf(+code)
  if(models[slot]===n+10)return
  if(!pendingModels.has(n)){
-  pendingModels.set(n,loadModel(n,finishIds.has(+code)?+code:null).catch(error=>{console.warn('模型不可用，使用通用外观',n,error);return null}))
+  pendingModels.set(n,loadModel(n,finishIds.has(+code)?+code:null).catch(error=>{diag.record('model-fallback',+code);console.warn('模型不可用，使用通用外观',n,error);return null}))
  }
  return pendingModels.get(n).then(id=>{
   if(id!=null)models[slot]=id
@@ -216,7 +221,10 @@ function setDB(data,index){
  }
  deck[5]=['未公开怪兽',0,0,0];models[5]=5
 }
-const diag=diagnostics(BUILD_INFO)
+import {lab} from './lab.js'
+import {zipSync,strToU8} from 'three/addons/libs/fflate.module.js'
+const testing=typeof RD_LAB!=='undefined'&&RD_LAB&&location.pathname==='/dev'
+const diag=diagnostics(BUILD_INFO,zipSync,strToU8,testing)
 const connection=roomConnection({
  seat,solo,say,record:diag.record,track:()=>tracks.payload(),state:()=>msg,receive,
  occupied:()=>{globalThis.stageCurtain?.hide();$('start').hidden=true},
@@ -227,6 +235,11 @@ const connection=roomConnection({
  }
 })
 const {send,connect}=connection
+if(watching){
+ const css=document.createElement('style')
+ css.textContent='#tools,#ops,#start,#actionNote button,#settings,#manual,#auto{display:none!important}#controls{pointer-events:none}'
+ document.head.append(css)
+}
 function receive(a){
  if(a.type==='timingHint'){
   const q=game?.prompt
@@ -264,6 +277,7 @@ function receive(a){
  if(a.stage)window.parent?.ridingMusic?.countdown?.(a.stage==='count'||(a.stage==='wait'&&!!a.ready?.some(Boolean)))
  if(a.stage==='count'&&msg?.stage!=='count')warmModels(kits.ownMain(),true)
  if(a.type==='race'){
+  if(msg.stage!==a.stage)diag.record('race-stage',a.stamp,a.left)
   if(a.stage==='count'&&settings.open)settings.close()
   msg.stage=a.stage;track(a);if(a.stage==='race')stream.add(a,performance.now());s.phase=a.stage==='race'?'race':'ready'
   $('app').dataset.phase=s.phase
@@ -275,11 +289,23 @@ function receive(a){
   if(a.stage==='count')$('raceInfo').textContent='起跑倒计时　'+Math.ceil(a.left/20)
   return
  }
- if(a.stage==='count'&&msg?.stage!=='count')voice('start'+a.world)
+ if(watching&&a.stage==='end')trackedVoice=false
+ if(a.movieId&&!watching&&audio&&audio.rdMovie!==a.movieId){
+  const id=a.movieId
+  let serial=0
+  audio.rdMovie=id
+  audio.rdTrace=(source,key,delay,duration,bump)=>{
+   const n=++serial
+   send('movieCue',{id,n,key,bump,delay:Math.max(0,delay*1000),duration:duration*1000})
+   source.addEventListener('ended',()=>send('movieCue',{id,n,end:true}),{once:true})
+  }
+ }
+ if(!a.still&&a.stage==='count'&&msg?.stage!=='count')voice('start'+a.world)
  if(a.track&&!tracks.apply(a.track,false))return
  tracks.update(a.stage)
  const change=a.seq!==seq||(!game&&a.game)
  if(!msg||!msg.online[seat])$('go').disabled=!a.online[seat]
+ diag.state?.(a,seat)
  connection.sync(a,change)
  msg=a;seq=a.seq
  if(a.stage==='wait'){
@@ -298,7 +324,7 @@ function receive(a){
  }
  if(a.stage==='error'){mix.reset();silence();delete s.fall;delete $('app').dataset.fall;busy=false;presentation.reset();game=null}
  if(a.game&&change){
-  if(!game){track(a);s.x=s.race.x;s.finishFrame=true}
+  if(!game){if(watching){s.countdown=null;s.rev=0}track(a);s.x=s.race.x;s.finishFrame=true}
   stream.add(a,performance.now())
   if(a.game.prompt&&a.game.prompt.kind!=='SELECT_IDLECMD'&&settings.open)settings.close()
   const old=game;game=a.game;picks.enter(game,old);guide.enter(game);visibleBoard=game.frames?.length?old:null;timing.enter(game,seq,old)
@@ -308,14 +334,18 @@ function receive(a){
   else $('actionNote').hidden=true
   if(game.prompt&&!timing.skipping(seq))fold=false
   transmit();if(!old&&game.turn===1)say(names[game.first]+'率先过线，获得先攻')
-  presentation.present(s,old,game,a.seq).catch(()=>showRecovery())
+  if(watching&&a.still){
+   s.phase='plan';visibleBoard=game;board(game);render()
+   return
+  }
+  return presentation.present(s,old,game,a.seq).catch(()=>showRecovery())
  }else render()
 }
 $('speedbox').insertAdjacentHTML('afterbegin','<div id="interval" hidden></div>')
 $('app').insertAdjacentHTML('beforeend','<div id="contact" hidden></div><div id="actionNote" hidden></div>')
 const interval=$('interval'),gapLabel=document.createTextNode(''),otherSpeed=document.createElement('b'),rateLabel=document.createElement('span')
 interval.replaceChildren(otherSpeed,gapLabel,rateLabel)
-let lastContact=0,contactTimer,stream=timeline(seat)
+let lastContact=0,contactTimer,stream=watching?movieMotion(seat):timeline(seat)
 function showContact(r,jack){
  if(!r.contact||lastContact===r.contact)return
  lastContact=r.contact
@@ -325,7 +355,7 @@ function showContact(r,jack){
  clearTimeout(contactTimer)
  contactTimer=setTimeout(()=>tag.hidden=true,720)
  if(enabled&&audio){
-  playBump(audio,collisionVoice(jack,PACK_VOICE.bump))
+  if(!trackedVoice)playBump(audio,collisionVoice(jack,PACK_VOICE.bump))
   if(mix.cue(Math.abs(r.change)>=30||Math.abs(r.kick)>=1.85?'crash':'scrape',0,undefined,-Math.sign(r.kick||0)*.55))return
   const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime
   o.type='triangle'
@@ -439,6 +469,7 @@ function board(g){
 }
 const guide=battleGuide({fieldAnchor,riderAnchor,seat,name})
 const presentation=createPresentation({
+ ...(clock?{now:clock.now,wait:clock.wait,later:clock.later}:{}),
  seat,names,current:(g,version)=>seq===version&&game===g,
  assets:{loadCards,ensureModel,warmModels,name,codes,draw,synchro:code=>!!(db[code]?.type&8192),tuner:code=>!!(db[code]?.type&4096),level:code=>db[code]?.level,
   strike:(id,blocked)=>strike(models[id],blocked)},
@@ -450,7 +481,7 @@ const presentation=createPresentation({
    if(audio)preload(audio,cue).catch(()=>{})
   },
   draw(cue,lead,valid){
-   if(!enabled)return
+   if(!enabled||trackedVoice)return
    audio??=new AudioContext()
    playDraw(audio,cue,lead,valid)
   }
@@ -485,7 +516,8 @@ const presentation=createPresentation({
    render()
   },
   failed(error){
-   diag.record('presentation-error',seq)
+   diag.failure?.(error);diag.record('presentation-error',seq)
+   if(watching)parent.movieError?.(window,'本步演出中断，请检查诊断包')
    console.error('演出中断',error)
    say('演出已中断，请核对场面。若无法操作请点重开')
   },
@@ -816,6 +848,12 @@ function render(){
  }
  if(busy||connection.pending)return
  if(!game)return
+ if(watching){
+  if(!fan.isConnected)$('hand').append(fan)
+  syncDrawHand(game.sides[seat].hand)
+  say(game.winner!=null?(game.winner===2?'平局':names[game.winner]+' 获胜'):'录像回放 · '+names[game.active]+'的回合')
+  return
+ }
  if(stage==='end'){say((game.winner===2?'平局':game.winner===seat?'决斗胜利':'决斗落败')+(solo?' · 点击重开再战':' · 双方点击重开再战'));return}
  if(timing.auto(seq))return
  const declare=game.events.find(e=>e.kind==='declare'&&e.p===seat)
@@ -1045,6 +1083,7 @@ $('sound').onclick=()=>{enabled=!enabled;mix.mute(!enabled);if(!enabled){present
 $('auto').onclick=()=>{manual=false;fold=!fold;window.clearDrive();render()}
 const arrows={ArrowUp:'KeyW',ArrowDown:'KeyS',ArrowLeft:'KeyA',ArrowRight:'KeyD'}
 function transmit(){
+ if(watching)return
  const gas=keys.has('KeyW'),brake=keys.has('KeyS'),steer=Number(keys.has('KeyD'))-Number(keys.has('KeyA'))
  manual=!!game&&keys.size>0
  if(game)$('auto').textContent=manual?'手动驾驶 · 松开自动':fold?'展开手牌':'收起手牌 · 驾驶'
@@ -1092,7 +1131,7 @@ function showRecovery(){
 }
 let firstScene=true
 function tick(now){
- diag.frame(now)
+ diag.frame(now,s.motion??s.race)
  meter.begin()
  s.frameSeconds=Math.max(0,(now-last)/1000);last=now
  const dt=Math.min(.12,s.frameSeconds)
@@ -1107,7 +1146,7 @@ function tick(now){
  if(s.drawTime>=0)s.drawTime+=dt
  if(s.fall)s.fall.age=Math.max(0,(performance.now()-s.fall.start)/1000)
  if(s.action>=0)s.attackTime=Math.max(s.attackTime,s.strike?.began!=null?(now-s.strike.began)/1000:s.attackTime+dt)
- s.steer=Number(keys.has('KeyD'))-Number(keys.has('KeyA'))
+ s.steer=watching?(s.motion?.own?.steer||0):Number(keys.has('KeyD'))-Number(keys.has('KeyA'))
  if(s.bounce&&(s.bounce.age+=dt)>.85)delete s.bounce
  const moving=game?(game.winner==null||busy):s.phase==='race'
  if(moving&&!s.fall)sampleMotion(now)
@@ -1115,7 +1154,8 @@ function tick(now){
   mix.init(audio)
   const m=s.motion
   const r=moving&&m?{...m.own,enemySpeed:m.otherV,enemyMeters:m.other.meters,foeX:m.other.x}:moving||msg?.stage==='count'?{...s.race,foeX:s.foeX}:null
-  mix.ride(enabled,r,keys.has('KeyW')||!!(s.countdown!=null&&s.rev>.3),keys.has('KeyS'),!!game,manual,s.fall,tracks.room,moving?(m?.meters??r?.meters):undefined,
+  const throttle=watching?(r?.gas??(s.phase==='race'&&!r?.brake)):keys.has('KeyW')
+  mix.ride(enabled,r,throttle||!!(s.countdown!=null&&s.rev>.3),watching?!!r?.brake:keys.has('KeyS'),!!game,watching?!!r?.manual:manual,s.fall,tracks.room,moving?(m?.meters??r?.meters):undefined,
    s.tierHeight>8||(s.action>=0&&s.strike?.flightGoal)||Object.values(s.stars??{}).some(g=>g.count>1&&(g.spent??0)<g.count))
  }
  s.handOpen=!!game&&!fold; s.focusDuel=!!(game&&(game.prompt?.kind==='SELECT_BATTLECMD'||game.events.some(e=>e.kind==='declare')||aim.active||picks.live||game.prompt?.rows.some(r=>r.zone===8&&r.slot<5)||s.action>=0||s.flip?.p===1||s.cast?.p===1||game.prompt?.rows.some(r=>r.enemy&&[4,8].includes(r.zone))))
@@ -1148,9 +1188,26 @@ say('连接本机房间…');Promise.all([loadCards([511600373,511600374]),fetch
   if(!data.actors.includes(id))data.actors.push(id)
   profiles[id]={attack:'jab',material:'plain',tint:id===53855410?'#a4dcff':'#c0bbff'}
  }
-}installProfiles(data.actors??[],data.profiles);setDB(data.catalog,data.models);for(const id of data.actors??[])actorIds.add(id);for(const code of data.finishes??[])finishIds.add(code);kits.init(data);return loadCards(data.presets.flatMap(d=>[...d.main,...d.extra])).then(connect)}).catch(e=>{window.stageCurtain.hide();say('卡池载入失败 · '+e.message)})
-function startFrames(){guardedFrames(tick,(error,count)=>{
- diag.record('render-error',count,seq)
+}installProfiles(data.actors??[],data.profiles);setDB(data.catalog,data.models);for(const id of data.actors??[])actorIds.add(id);for(const code of data.finishes??[])finishIds.add(code);if(testing)return lab({initial,draw,codes,models,actors,db,actorIds,available,ensureModel,loadCards,road,setTrack,showCards,strike,diag})
+ kits.init(data)
+ if(watching){
+  window.onkeydown=window.onkeyup=null
+  return mountMovie({clock,stream,seat,receive,diag,tracks,loadCards,ensureModel,
+   pass:(key,optional)=>voice(key,optional),
+   initSound(cues){
+    audio??=new AudioContext()
+    const engine=movieSound(audio,cues,clock,diag.record)
+    trackedVoice=engine.hasVoices
+    return {...engine,set(stop,rate,sound){enabled=sound;engine.set(stop,rate,sound)}}
+   },audioState(stop,sound){
+   enabled=sound
+   if(sound&&!stop){audio??=new AudioContext();audio.resume().catch(()=>{})}
+   else if(audio)audio.suspend().catch(()=>{})
+  }}).catch(e=>{console.error(e);parent.movieError?.(window,e.message)})
+ }
+ return loadCards(data.presets.flatMap(d=>[...d.main,...d.extra])).then(connect)}).catch(e=>{window.stageCurtain.hide();say('卡池载入失败 · '+e.message);if(watching)parent.movieError?.(window,'卡池加载失败')})
+function startFrames(){guardedFrames(clock?real=>clock.frame(real,tick):tick,(error,count)=>{
+ diag.failure?.(error);diag.record('render-error',count,seq)
  console.error('绘制中断',error)
  if(count===3){
   showRecovery()
@@ -1161,7 +1218,7 @@ function startFrames(){guardedFrames(tick,(error,count)=>{
   $('tools').append(retry)
  }
 })}
-startFrames()
+if(!testing)startFrames()
 
 // Vehicle movement remains available with silent or asset-free clients.
 function skidReaction(owner,fatal){

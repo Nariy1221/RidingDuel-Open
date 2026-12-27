@@ -71,5 +71,5 @@ export function skin909(tracks,skin,width=standard){
    norm.needsUpdate=pos.needsUpdate=true
   }
  }
- return {draw,sample,hit}
+ return {draw,sample,hit,world}
 }

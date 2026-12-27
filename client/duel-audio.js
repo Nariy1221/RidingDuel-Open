@@ -47,6 +47,7 @@ export function cue(name,delay=0,valid=()=>true,pan=0,passFx=null){
  if(!name||!enabled||!ctx||document.hidden)return false
  // Do not acknowledge a delayed latch that cannot play. The caller owns its fallback.
  if(name==='chaincatch'&&!bank.fxchaincatch)return false
+ if(delay&&ctx.rdClock){ctx.rdClock.later(()=>{if(valid())cue(name,0,valid,pan,passFx)},delay);return true}
  if(delay){
   const timer=setTimeout(()=>{timers.delete(timer);if(valid())cue(name,0,valid,pan,passFx)},delay)
   timers.add(timer);return true
@@ -89,7 +90,8 @@ export function cue(name,delay=0,valid=()=>true,pan=0,passFx=null){
  const b=bank[id],src=b?ctx.createBufferSource():ctx.createOscillator()
  if(b){src.buffer=b;src.loop=loop;src.playbackRate.value=rate}
  else {src.frequency.value=170+id%13*41;src.frequency.exponentialRampToValueAtTime(145,t+.12)}
- const dur=b?loop?max:Math.min(max,b.duration/rate):.13
+ if(b&&ctx.rdClock)trackShot(src,rate)
+ const dur=b?loop?max:Math.min(max,b.duration/rate)/(ctx.rdClock?.speed||1):.13
  const g=ctx.createGain(),p=ctx.createStereoPanner(),v=(b?Math.min(1.6,rms/b.rms):.086)*(passFx?.volume??1)
  p.pan.value=pan
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.005)
@@ -213,15 +215,22 @@ export function prepare(c){
  })).catch(e=>{console.error('音效载入失败',e);preparing=null})
  return preparing
 }
+function trackShot(src,base){
+ ctx.rdShots.set(src,base)
+ src.playbackRate.value=base*ctx.rdClock.speed
+ src.addEventListener('ended',()=>ctx.rdShots.delete(src),{once:true})
+}
 function sample(key,volume=1,cut=10,offset=0,fade=.025,attack=0){
  const b=bank['fx'+key]
  if(!b)return false
- const src=ctx.createBufferSource(),g=ctx.createGain(),t=ctx.currentTime+offset,d=Math.min(b.duration,cut)
+ if(ctx.rdClock&&offset){ctx.rdClock.later(()=>sample(key,volume,cut,0,fade,attack),offset*1000);return true}
+ const src=ctx.createBufferSource(),g=ctx.createGain(),t=ctx.currentTime+offset,d=Math.min(b.duration,cut)/(ctx.rdClock?.speed||1)
+ if(ctx.rdClock)trackShot(src,1)
  src.buffer=b
  if(attack){g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(volume,t+attack)}
  else g.gain.value=volume
  g.gain.setValueAtTime(volume,t+Math.max(0,d-fade));g.gain.linearRampToValueAtTime(0,t+d)
- src.connect(g).connect(eventBus);shots.add(src);src.onended=()=>shots.delete(src);src.start(t,0,d)
+ src.connect(g).connect(eventBus);shots.add(src);src.onended=()=>shots.delete(src);src.start(t,0,Math.min(b.duration,cut))
  dip=Math.max(dip,t+d*.82)
  return true
 }
