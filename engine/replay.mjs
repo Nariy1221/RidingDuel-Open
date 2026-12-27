@@ -1,7 +1,8 @@
-import {Duel,rulesVersion,stateHash} from './engine.mjs'
+import {matchesRulesVersion} from './rules-version.mjs'
+import {Duel,stateHash} from './engine.mjs'
 import {read} from './card-data.mjs'
 export function verifyReplay(data){
- if(data?.schema!==1||data.rulesVersion!==rulesVersion)throw Error('复盘版本不匹配')
+ if(data?.schema!==1||!matchesRulesVersion(data.rulesVersion))throw Error('复盘版本不匹配')
  const {first,world,seed,decks,steps,winner}=data
  const list=(v,n,valid)=>Array.isArray(v)&&v.length===n&&v.every(valid)
  const cards=(v,n)=>Array.isArray(v)&&v.length<=n&&v.every(id=>Number.isSafeInteger(id)&&read(id))

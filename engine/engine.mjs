@@ -4,12 +4,12 @@ import {departureKind,battleRisk,signal} from './visual-moves.mjs'
 import {levels,validSum,sumChoice} from './material-sum.mjs'
 import {read,declarationPool} from './card-data.mjs'
 import {openScripts} from '../tools/scripts.mjs'
-import {readFileSync} from 'node:fs'
+import {rulesVersion} from './rules-version.mjs'
 import {createHash,randomBytes} from 'node:crypto'
 import createCore,{OcgQueryFlags as Q,OcgDuelMode as D,OcgMessageType as M,OcgProcessResult as P,OcgResponseType as R,SelectIdleCMDAction as A,SelectBattleCMDAction as B} from 'ocgcore-wasm'
 import {deck,catalog,shuffled} from './decks.mjs'
 const hash=value=>createHash('sha256').update(value).digest('hex')
-export const rulesVersion=hash(['engine.mjs','attack-history.mjs','material-sum.mjs','printed-rules.mjs','card-data.mjs','../package-lock.json'].map(f=>hash(readFileSync(new URL(f,import.meta.url)))).join())
+export {rulesVersion}
 export const stateHash=d=>hash(JSON.stringify([d.view(0),d.view(1)]))
 const source=openScripts()
 const cache=new Map()

@@ -1,0 +1,19 @@
+{
+  "revision": "400c879835afdcd041ffb1ec53eac406d51ca21d",
+  "binding": "c2b52fb8e45ad5dc02047fdcf2c4fd07c86cda16a8dfefc7285cb07196c2a7df",
+  "restore": [
+    [
+      "import {rulesVersion} from './rules-version.mjs'",
+      "import {readFileSync} from 'node:fs'"
+    ],
+    [
+      "export {rulesVersion}",
+      "export const rulesVersion=hash(['engine.mjs','attack-history.mjs','material-sum.mjs','printed-rules.mjs','card-data.mjs','../package-lock.json'].map(f=>hash(readFileSync(new URL(f,import.meta.url)))).join())"
+    ]
+  ],
+  "endings": {
+    "engine/attack-history.mjs": "1111111111111111111111111111111111111111111111111111111111111111111111111111111",
+    "engine/printed-rules.mjs": "11111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
+    "engine/card-data.mjs": "11111111001100000000000000000000001011111111"
+  }
+}
