@@ -1,3 +1,5 @@
+import {elapsed} from '../effects/time20.js'
+import {summonLines} from './summon-lines.js'
 import {cueEvent,cueChanges} from '../effects/event-layer.js'
 import {meteorEvent} from '../effects/meteor.js'
 import {exchange} from '../effects/combat.js'
@@ -12,6 +14,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
  const chainTone=hz=>{if(!globalThis.document?.hidden)tone(hz)}
  const {say,info,announce}=view
  let materials=null,depth=0
+ const dialogue=summonLines()
  const denied=new Set(),genericAt=new Map()
 
  // The core decides simultaneity. Only render and audio callbacks are
@@ -85,6 +88,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
   }
  }
  async function present(s,old,g,version){
+  dialogue.begin(version,g.summoning)
   if(batch&&!g.events.some(member)){
    // The optional trigger of a just-arrived tuner belongs to the entrance.
    // Keep the controls live and defer only that explanation, never a new action.
@@ -279,7 +283,10 @@ export function createPresentation({seat,names,assets,view,sound,current,
     const prior=source.events[source.events.indexOf(e)-1]
     if(!(prior?.kind==='arrival'&&prior.extra&&source.frames?.some(f=>source.events[f.at]===e)))view.missed?.(e)
    }
-   const cue=lines?.events[j]
+   const spoken=lines?.events[j]
+   // The material prelude and the extra-deck arrival own these lines.
+   const cue=spoken&&(spoken===lines?.tuning||
+    e.kind==='arrival'&&e.extra&&spoken===lines?.field?.[e.p]?.[e.i])?undefined:spoken
    if(sound.cue){
     if(e.kind==='chain'){
      if(e.link===1)denied.clear()
@@ -505,7 +512,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
    say('神圣防护罩 · 破坏攻击表示怪兽');await wait(490)
    if(!valid())return
   }
-  if(lines?.tuning){
+  if(lines?.tuning&&dialogue.claim(lines.tuning)){
    const ms=await Promise.race([new Promise(resolve=>voice(lines.tuning,false,resolve,valid)),wait(5000).then(()=>0)])
    if(!valid())return
    if(ms>1490*pace.gate)await wait(ms-1490*pace.gate)
@@ -534,6 +541,18 @@ export function createPresentation({seat,names,assets,view,sound,current,
     if(c&&(!was||s.departures.has(10*p+i)&&(arrival||was.code!==c.code))){
      const sync=i<5&&!arrival?.visual?.quasarSpawn&&!arrival?.revived&&!!arrival?.extra&&assets.synchro?.(c.code)!==false
      const plan=entrance(mode,sync,s.actors?.[codes.indexOf(c.code)]?.red)
+     if(sync&&assets.tuner&&![24696097,97489701,35952884].includes(c.code)){
+      const all=old.sides[p^seat].field.slice(0,5).flatMap((m,j)=>m&&s.departures.get(10*p+j)==='material'?[{j,code:m.code,level:m.level||assets.level(m.code)||1,tuner:assets.tuner(m.code)}]:[])
+      const tuners=all.filter(m=>m.tuner),others=all.filter(m=>!m.tuner)
+      if(tuners.length&&others.length){
+       const allow=!p||document.getElementById('op20').getAttribute('aria-checked')==='true'
+       const choice=allow?document.getElementById('sync20').value:'ride'
+       const anime=choice==='blue',seconds=elapsed(8,anime)
+       plan.stage20={tuners,others,choice,seconds,anime}
+       plan.start=seconds;plan.title=seconds*1000;plan.voice=seconds*1000-310
+       plan.duration=Math.max(plan.duration,seconds*1000+260)
+      }
+     }
      const squad=arrival&&member(arrival)
      const shadow=arrival?.special&&s.actors?.[codes.indexOf(c.code)]?.token930
      let cue=shadow||squad?undefined:lines?.field?.[p^seat]?.[i]
@@ -547,6 +566,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
      const repeat=generic&&now()-(genericAt.get(cue)??-Infinity)<4500
      if(generic)genericAt.set(cue,now())
      if(repeat)cue=undefined
+     if(sync&&cue&&!dialogue.claim(cue))cue=undefined
      if(sync&&cue){
       sound.prepare(cue)
       later(()=>{if(valid())voice(cue,false,undefined,valid)},plan.voice)
@@ -559,7 +579,11 @@ export function createPresentation({seat,names,assets,view,sound,current,
        const level=c.level||assets.level(c.code)||5
        const count=Math.max(1,Math.min(12,level-1,tuner?.level||assets.level?.(tuner?.code)||3))
        s.syncCounts={count,stars:Math.max(1,level-count)}
-       fx('sync:'+count+':'+s.syncCounts.stars)
+       if(plan.stage20){
+        const {tuners,others,seconds}=plan.stage20
+        s.syncCounts={count:tuners.reduce((a,m)=>a+m.level,0),stars:others.reduce((a,m)=>a+m.level,0)}
+        fx('sync20:'+s.syncCounts.count+':'+s.syncCounts.stars+':'+seconds+':'+Number(plan.stage20.anime))
+       }else fx('sync:'+count+':'+s.syncCounts.stars)
       }else{
        rings.set(10*p+i,squad&&!waveDone||repeat?'followup':'summon')
       }
@@ -608,5 +632,5 @@ export function createPresentation({seat,names,assets,view,sound,current,
   if(final&&(g.phase===256||g.phase===512||g.winner!=null))s.stars=null
   s.cast=null;s.action=-1;s.drawTime=-1;if(final)view.lock(false)
  }
- return {present,cancelWave,reset(){cancelWave();materials=null;depth=0;denied.clear();genericAt.clear()}}
+ return {present,cancelWave,reset(){cancelWave();dialogue.reset();materials=null;depth=0;denied.clear();genericAt.clear()}}
 }

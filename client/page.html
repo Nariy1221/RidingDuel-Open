@@ -79,7 +79,13 @@ article{max-height:825px;overflow:auto}
 }
 </script>
 <!--curtain-->
-<div id="app" inert>
+<style>.equation{position:absolute;left:50%;transform:translateX(-50%);color:white;font:1000 38px/1 'Arial Black','Arial',sans-serif;white-space:nowrap;pointer-events:none;z-index:2;-webkit-text-stroke:.095em #130e11;paint-order:stroke fill;filter:drop-shadow(0 2px 2px #0009)}.equation span{display:inline-flex;align-items:center;gap:.09em;padding:0 .04em}.equation svg{height:.81em;width:.81em}
+#app .equation{z-index:21;pointer-events:none}
+#app[data-studio] > :is(header,#msg,#tools,#speedbox,#controls,#wind,#shade,#impact,#contact,#actionNote,.mutedMonster,.worldRail,#logTab,#timing,#foe,#field),#app[data-studio] .summon-readout{visibility:hidden}
+#flash20{position:absolute;inset:0;background:white;opacity:0;pointer-events:none;z-index:22}
+#skip20{position:absolute;right:36px;bottom:175px;z-index:26;font-size:16px}
+#settings{max-height:90%;overflow-y:auto}
+</style><div id="app" inert><div id="flash20"></div><button id="skip20" hidden>跳过特写</button>
 <canvas id="world"></canvas><canvas id="wind" width="1600" height="900"></canvas><div id="shade"></div><div id="impact"></div>
 <header><div id="p0" class="player" style="--c:#72f4ff"></div><div id="center"><div id="round"></div><div id="phase"></div></div><div id="p1" class="player r" style="--c:#ffab73"></div></header>
 <div id="msg"></div><div id="tools"><button id="settingsOpen" aria-haspopup="dialog">⚙ 设置</button><button id="help">规则</button><button id="reset">重开</button></div>
@@ -96,6 +102,8 @@ article{max-height:825px;overflow:auto}
 <label class="graphics">怪兽演出<select id="showTempo" aria-label="怪兽演出">
 <option value="full">完整</option><option value="standard" selected>标准</option><option value="fast">快速</option>
 </select></label>
+<label class="graphics">同调演出<select id="sync20"><option value="ride">骑行原视角</option><option value="close">赛道穿环特写</option><option value="blue">动画专场</option></select></label>
+<div class="pref">对方同调特写<button id="op20" role="switch"></button></div>
 <label class="graphics">战斗震屏<select id="battleShake" aria-label="战斗震屏"><option value="0">关闭</option><option value="0.26">轻微</option><option value="1">标准</option><option value="1.65">强烈</option></select></label>
 <div class="pref">命中冲击光<button id="impactLight" role="switch"></button></div>
 <div class="pref">登场跟拍<button id="entryFollow" role="switch"></button></div>
@@ -115,7 +123,7 @@ article{max-height:825px;overflow:auto}
 <label class="musicLevel" hidden>音乐音量<input type="range" id="musicVolume" aria-label="背景音乐音量" min="0" max="100" value="30"><output for="musicVolume">30%</output></label>
 <div class="pref">本机诊断<small>最近 400 条，不含手牌</small><button id="diagnostics">导出记录</button></div>
 <div id="matchLinks" class="pref" hidden><span>对局</span><button id="viewBoard" hidden>查看场况</button></div>
-<footer>调整即时生效，打开设置时对局仍在进行。</footer>
+<footer>同调镜头从下次召唤起生效。打开设置时对局仍在进行。</footer>
 </dialog>
 <div id="field" hidden></div><div id="foe"></div>
 <div id="speedbox"><span id="speed">165</span> KM/H<br><button id="auto"></button></div>

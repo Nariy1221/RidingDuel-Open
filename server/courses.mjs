@@ -125,7 +125,11 @@ export function loadCourses(get,skipped,art=new Map()){
     if(modules.has(path))return {path,namespace:'verified-course'}
    })
    build.onLoad({filter:/.*/,namespace:'verified-course'},({path})=>({
-    contents:modules.get(path),loader:'js',resolveDir:dirname(path)
+    contents:path===roadKey?modules.get(path).toString()
+     .replace('cards,stats:formationStats','cards,theatre,stats:formationStats')
+     .replace('=formation(scene)','=formation(scene,renderer)')
+     .replace(/finishPass\(cam,me,foe,cards,dist,curve,wii,state\)\r?\n/,'finishPass(cam,me,foe,cards,dist,curve,wii,state)\n theatre.tick(state,curve,cam,me,foe)\n')
+     .replace('  timing.submitted()', '  theatre.overlay(renderer);timing.submitted()'):modules.get(path),loader:'js',resolveDir:dirname(path)
    }))
   }}
  }catch{

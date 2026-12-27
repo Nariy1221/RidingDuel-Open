@@ -5,6 +5,7 @@ export function roadside(view){lateralAudio?.tick(enabled&&!document.hidden?view
 import {acoustics} from './space-audio.js'
 let space
 import {encounter} from './encounter.mjs'
+import {elapsed} from '../effects/time20.js'
 // WC2011 review IDs and original 9xxx sounds, target RMS, max duration, playback ratio
 const filenames={"9001": "fxWind.wav", "9002": "fxRoad.wav", "9003": "fxEdge.wav", "9004": "fxRail.wav", "9005": "fxMotor.wav", "2073": "fxRival.wav", "9011": "fxPass.wav", "9010": "fxWall.wav", "9012": "fxScrape.wav", "2071": "fxCrash.wav", "2155": "fxDraw.wav", "9013": "fxChange.wav", "9020": "fxSummon.wav", "9016": "fxAttack.wav", "2261": "fxBlock.wav", "2165": "fxDamage.wav"}
 const clips={
@@ -51,6 +52,24 @@ export function cue(name,delay=0,valid=()=>true,pan=0,passFx=null){
   timers.add(timer);return true
  }
  const t=ctx.currentTime
+ if(name.startsWith('sync20:')){
+  const [,n,l,d,anime]=name.split(':').map(Number)
+  const count=Math.max(1,Math.min(12,n))
+  const id=bank.fxepisode150?'dynamic'+count:'ring'+count
+  if(bank.fxepisode150)bank['fx'+id]??=cutRing(ctx,bank.fxepisode150,count)
+  const at=r=>elapsed(r,anime)
+  sample(id,.46,.99,at(1.78),.045)
+  for(let i=0;i<l;i++)sample('point',l===1?.72:l===2?.59:.43,.36,at(4.97+i*Math.min(.23,1.37/Math.max(1,l-1))),.1)
+  if(!bank.fxrise&&bank.fxpillar){
+   const b=bank.fxpillar,n=Math.min(b.length,Math.round(ctx.sampleRate*.56))
+   bank.fxrise=ctx.createBuffer(b.numberOfChannels,n,ctx.sampleRate)
+   for(let i=0;i<b.numberOfChannels;i++)bank.fxrise.copyToChannel(b.getChannelData(i).slice(0,n).reverse(),i)
+  }
+  sample('rise',.31,.38,at(6.37),.04,.12)
+  sample('pillar',.62,.52,at(6.94),.27)
+  sample('clear',.4,.31,at(8.47),.2)
+  return true
+ }
  if(name.startsWith('sync:')){
   const [,rings,stars]=name.split(':').map(Number)
   return playSync(rings,stars)
@@ -183,6 +202,10 @@ let preparing
 export function prepare(c){
  if(!supported)return
  init(c)
+ if(!preparing&&typeof HAS_RING_SAMPLE!=='undefined'&&HAS_RING_SAMPLE){
+  fetch('/assets/episode150.wav').then(r=>r.arrayBuffer()).then(b=>c.decodeAudioData(b))
+   .then(b=>{if(b.duration>1)bank.fxepisode150=b}).catch(()=>{})
+ }
  if(!preparing)preparing=Promise.all(keys.map(async key=>{
   const res=await fetch('/assets/fx'+key+'.wav')
   if(!res.ok)throw Error(key)
@@ -217,3 +240,5 @@ function playSync(rings,stars){
  return true
 }
 
+
+import {cutRing} from './ring150.js'

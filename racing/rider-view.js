@@ -56,7 +56,7 @@ export function riderView(cam,me,state,wii,curve){
  if(button.hidden!==lobby)button.hidden=lobby
  const field=state.fields?.some(row=>row.some((id,i)=>i<5&&id!=null))
  if(wide&&(lobby||!field))panorama(false)
- overview.hidden=lobby||!field
+ if(overview.hidden!==(lobby||!field))overview.hidden=lobby||!field
  active=wide&&!lobby&&!state.fall&&!state.closeup
  if(active)return
  if(lobby&&!state.closeup){
@@ -143,8 +143,8 @@ const from=new Vector3(),to=new Vector3()
 const corner=new Vector3(),right=new Vector3(),up=new Vector3(),back=new Vector3()
 const bodies=Array.from({length:10},()=>new Box3())
 let last=0,scan=0,side=1
-export function groupView(cam,cards){
- if(!active){last=0;return}
+export function groupView(cam,cards,paused=false){
+ if(paused||!active){last=0;return}
  const now=performance.now()
  if(!last||now>=scan){
   scan=now+100

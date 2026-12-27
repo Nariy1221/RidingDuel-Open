@@ -88,10 +88,12 @@ function card(draw,texture){
 }
 const MAX_OFF_FIELD=16
 const MAX_FACES=64
+import {makeStage} from './sync20.js'
 export function formation(scene,renderer){
  const primed=new WeakSet()
  let poseFrame=0
  const idlePoses=new WeakMap()
+ const theatre=makeStage(scene)
  const lights=lighting(scene)
  const gray=new T.Color(.36,.39,.45)
  const layer=effectLayer(scene)
@@ -146,6 +148,7 @@ export function formation(scene,renderer){
  }
  function showCards(state,draw){
   if(state.phase==='ready'){
+   theatre.reset()
    state.scarCues?.clear();state.speedCues?.clear();state.tunerCues?.clear();state.riseCues?.clear();state.resCues?.clear();state.resLinks?.clear();state.formulaCues?.clear();state.formulaLinks?.clear();state.junkGains?.clear();state.qCues?.clear();state.qLinks?.clear();state.redSkills?.clear();state.redLinks?.clear();state.cometCues?.clear();state.dustStart?.clear();for(const o of cache.values())o.dust?.reset()
    state.novaSkills?.clear();state.novaLinks?.clear()
    echoes(cards,state,0)
@@ -207,7 +210,15 @@ export function formation(scene,renderer){
    }
    const fx=o?.nova||type==='exit'||sync&&i<5?null:projection(scene,draw,id,i>=5&&id===8,false,def,false,i<5,texture)
    const source=sync&&portal?events.filter(e=>e.p===p&&e.type==='exit'&&e.o.userData.absorb).map(e=>e.o.position.clone()):null
-   events.push({o,p,i,id,type,age:-delay,len,portal,sync,fx,source,start,rate,rise,tail,playback,after:plan.after,started:portal?performance.now()+delay*1000:null})
+   const item={o,p,i,id,type,age:-delay,len,portal,sync,fx,source,start,rate,rise,tail,playback,after:plan.after,started:portal?performance.now()+delay*1000:null}
+   events.push(item)
+   if(sync&&portal&&plan.stage20){
+    item.stage20=plan.stage20
+    if(!o.actor)item.len=start+1.4
+    if(theatre.begin(item,previous,state)){
+     for(const exit of events)if(exit.type==='exit'&&exit.p===p&&exit.o.userData.absorb)exit.cover20=true
+    }
+   }
   }
   for(const o of previous){
    const {p,i,id}=o.userData
@@ -365,7 +376,7 @@ export function formation(scene,renderer){
  const beforeField=scene.onBeforeRender
  scene.onBeforeRender=function(renderer,world,cam,...args){
   beforeField?.call(this,renderer,world,cam,...args)
-  if(cam.isPerspectiveCamera)groupView(cam,cards)
+  if(cam.isPerspectiveCamera)groupView(cam,cards,theatre.ownsCamera)
   if(cam.isPerspectiveCamera&&packed.slots?.size)labelLayout(cards,cam)
   if(watch&&cam.isPerspectiveCamera)watchField(cam,watch.o,watch.player)
  }
@@ -745,7 +756,7 @@ export function formation(scene,renderer){
     }
    }
    if(e.onBreak&&e.age>=len*.4){e.onBreak();e.onBreak=null}
-   if(e.cancelled){
+   if(e.cover20){o.visible=false}else if(e.cancelled){
     e.age=len
    }else if(e.shadow930){
     const u=T.MathUtils.clamp(a/len,0,1),f=1-T.MathUtils.smoothstep(u,.01,.94)
@@ -899,6 +910,10 @@ export function formation(scene,renderer){
      const baseY=raw?Math.max(slotHeight,meta.floor*(o.scale.y/(meta.span||o.scale.y)),.09-o.actor.low*o.scale.y):slotHeight
      const lift=e.rise?0:gateLift(o,e.sync,clearance,baseY)
      const entryY=baseY+lift
+     if(e.stage20&&!s.followEntry&&elapsed>=0&&elapsed<body+e.tail){
+      // Compress vertical entry travel while leaving the escort pose intact.
+      e.entry20=true
+     }
      if(raw&&(s.followEntry||o.comet&&e.sync))e.base={x:o.position.x,y:entryY,z:o.position.z,home:slotHeight,heading}
      const anchor=raw?new T.Vector3(...meta.aim).multiplyScalar(o.scale.x/(meta.span||o.scale.x)).applyAxisAngle(new T.Vector3(0,1,0),heading).add(new T.Vector3(o.position.x,entryY,o.position.z)):null
      o.visible=elapsed>=0
@@ -915,6 +930,10 @@ export function formation(scene,renderer){
        o.position.y=T.MathUtils.lerp(entryY,slotHeight,mix)
       }
       if(!meta)o.position.y+=lift*(1-mix)
+      if(e.entry20&&!s.followEntry){
+       const strength=1-T.MathUtils.smoothstep(elapsed,body*.68,body+e.tail)
+       o.position.y-=strength*Math.min(2.3,Math.max(0,o.position.y-.9))
+      }
       o.clearRoad(.07)
       if(!meta)o.fade(ease(elapsed/.17),.68*(1-ease(elapsed/.48)))
      }
@@ -933,7 +952,7 @@ export function formation(scene,renderer){
       o.fade(ease(v*6),.98*(1-ease(v*2.4)))
 
      }
-     e.portal.run(o,gateAge,e.source,o.position.y+gateLift(o,e.sync,clearance))
+     e.portal?.run(o,gateAge,e.source,o.position.y+gateLift(o,e.sync,clearance))
      if(!e.sync&&!e.sounded&&gateAge>=.64){e.sounded=true;s.onRing?.(p,i)}
     }
    }
@@ -948,7 +967,8 @@ export function formation(scene,renderer){
   layer(s,cards,me,foe,dt)
   for(const o of cards.children)if(o.pendingEntry)o.visible=false
   s.novaView=cards.children.some(x=>x.nova&&x.visible)||events.some(e=>e.o?.nova&&e.type==='exit')
-  followEntry(events,s,dt)
+  const block20=events.some(e=>e.stage20&&(e.stage20.choice==='ride'||s.driving20||s.skip20||s.interrupt20))
+  followEntry(events,block20?{...s,followEntry:false}:s,dt)
   const hadFinished=events.some(e=>e.age>=e.len)
   if(hadFinished){
    events=events.filter(e=>e.age<e.len)
@@ -972,5 +992,5 @@ export function formation(scene,renderer){
   layer(s,cards,me,foe,dt)
   followEntry([],s,dt)
  }
- return {cards,showCards,ride,stats}
+ return {cards,showCards,ride,stats,theatre}
 }

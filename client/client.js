@@ -51,6 +51,7 @@ try{
  // Previous versions saved the default even when only the style changed.
  looks.trail=saved.trailOptIn===true&&saved.trail===true
 }catch{}
+const params20=new URLSearchParams(location.search)
 const showPrefs={mode:'standard',follow:false,shake:0,impact:true}
 try{
  const saved=localStorage.ridingTempo
@@ -61,6 +62,14 @@ try{
 }catch{}
 function initial(){return {actors,seat,looks,tempo:showPrefs.mode,shake:showPrefs.shake,impactLight:showPrefs.impact,followEntry:showPrefs.follow,phase:'ready',hits:[null,null],departures:new Map(),active:0,sp:[0,0],fields:arr(()=>Array(10).fill(null)),def:arr(()=>new Set()),buffs:arr(()=>Array(5).fill(0)),levels:[[],[]],values:[[],[]],models,action:-1,drawTime:-1,attackTime:0,x:-1.65,startX:seat?2.4:-2.4,foeX:seat?-2.4:2.4,steer:0,throttle:0,stun:0,race:{meters:0,enemyMeters:0,speed:0,enemySpeed:0,x:0}}}
 let s=initial()
+const mode20=$('sync20'),op20=$('op20')
+mode20.value=[params20.get('mode20'),localStorage.sync20,'close'].find(v=>['ride','close','blue'].includes(v))
+mode20.onchange=()=>{localStorage.sync20=mode20.value;params20.delete('mode20');history.replaceState(null,'','?'+params20)}
+function opponent20(on){op20.setAttribute('aria-checked',String(on));op20.textContent=on?'开启':'关闭';op20.classList.toggle('on',on)}
+opponent20(params20.has('op20')?params20.get('op20')==='on':localStorage.opponent20==='on')
+op20.onclick=()=>{const on=op20.getAttribute('aria-checked')!=='true';opponent20(on);localStorage.opponent20=on?'on':'off';params20.delete('op20');history.replaceState(null,'','?'+params20)}
+$('skip20').onclick=()=>{s.skip20=true}
+
 function btn(parent,label,fn,cl=''){
  const b=document.createElement('button');b.textContent=label;b.onclick=fn;b.className=cl;$(parent).append(b);return b
 }
@@ -1118,6 +1127,8 @@ function tick(now){
  })
  s.readyBack70=aim.readyBacks()
  s.hoverSlot=aim.hoverSlot
+ s.driving20=manual
+ s.interrupt20=!!(game?.prompt&&game.prompt.kind!=='SELECT_IDLECMD'&&!game.summoning&&game.prompt.kind!=='SELECT_BATTLECMD')||!!s.fall||!!s.closeup||s.action>=0
  const speed=String(road(dt,s))
  if(audio)mix.roadside(moving&&!s.fall?roadsideView():null)
  aim.draw(now)
