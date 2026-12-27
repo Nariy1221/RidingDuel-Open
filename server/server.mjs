@@ -339,6 +339,8 @@ function start(){
   new Duel(0,world,false,choices).destroy()
   stage='count'
   const duration=world===2?6870:3400
+  movie=archive.begin({world,cpu,controls:()=>keys,countdown:duration,track:wireTrackSpec(trackSpec),names:pack.names,version:JSON.parse(read('../package.json')).version})
+  movie?.sample(riderFrame())
   left=Math.ceil(duration/50);startAt=performance.now()+duration;seq++
  }
  sync()
@@ -367,8 +369,13 @@ function join(ws){
     try{trial=practice(m.training);trackSpec=trial.track;clearReady()}
     catch{send(p,{type:'deckError',error:'练习配置无效，请返回调试台检查卡号、区域或地图'});ws.close();return}
    }
+   if(players.every(Boolean))movie?.resume()
    send(p,{type:'welcome',token:tokens[p]});sync()
    if(trial)startTrial()
+   return
+  }
+  if(m.type==='movieCue'){
+   if(movie&&movie.id===m.id)movie.cue(p,m,pack.sounds)
    return
   }
   if(m.type==='keys'){
@@ -471,6 +478,7 @@ function join(ws){
  }))
  ws.on('close',()=>{
   if(p<0||players[p]!==ws)return
+  if(stage==='duel'||stage==='race')movie?.pause()
   players[p]=null;keys[p]={};ready[p]=false;trackAck[p]=null
   if(stage==='wait'||stage==='end')tokens[p]=null
   sync()
@@ -494,11 +502,12 @@ const clock=setInterval(()=>attempt(()=>{
   const bikes=riderFrame()
   if(bikes[0].meters!==bikes[1].meters)leader=Number(bikes[1].meters>bikes[0].meters)
   const pass=voices.pass(bikes,now,now>quietAt&&duel.prompt?.kind==='SELECT_IDLECMD')
+  if(stage==='duel')movie?.sample(bikes,pass)
   for(const p of [0,1])if(p!==cpu)send(p,{type:'pace',stamp,race:bikes,leader,pass})
  }
  if(stage==='count'){
   left=Math.ceil((startAt-performance.now())/50)
-  if(left<=0)stage='race'
+  if(left<=0){movie?.launch();stage='race'}
  }
  if(stage==='race'){
   const before=race.map(r=>r.meters)
@@ -512,8 +521,9 @@ const clock=setInterval(()=>attempt(()=>{
   const times=race.map((r,p)=>r.meters>=gate?(gate-before[p])/(r.meters-before[p]):Infinity)
   if(Math.min(...times)<Infinity){
    const first=times[0]===times[1]?randomInt(2):Number(times[1]<times[0])
+   movie?.gate(first,times[first],dt,riderFrame())
    leader=first;stage='duel';duel=new Duel(first,world,false,choices,{record:!!replayDir,preview:true,cpu})
-   movie=archive.begin({world,cpu,first,track:wireTrackSpec(trackSpec),names:pack.names,version:JSON.parse(read('../package.json')).version})
+
    const after=performance.now(),extra=Math.min(.15,(after-now)/1000)
    if(extra>.002)advance(race,keys,extra,trackSpec.route)
    stamp=tickAt=after;seq++;sync(true);return
@@ -521,6 +531,7 @@ const clock=setInterval(()=>attempt(()=>{
  }
  if(stage==='count'||stage==='race'){
   const bikes=riderFrame()
+  movie?.sample(bikes)
   for(const p of [0,1])send(p,{type:'race',stamp,race:bikes,stage,left,sprint:trackSpec.sprint})
  }
 }),50)

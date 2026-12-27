@@ -1,7 +1,9 @@
+import {reel} from './reel.js'
 import {encodeRide,decodeRide} from './movie-motion.mjs'
 // This module runs only inside a dedicated, read-only replay document.
 export function movieClock(){
  let time=performance.now(),last=null,paused=true,speed=1,redraw=true
+ let hook
  const timers=new Set()
  const now=()=>time
  // Scene effects and the presentation scheduler must see the same clock.
@@ -19,6 +21,7 @@ export function movieClock(){
    time+=dt*speed
    for(const t of [...timers])if(time>=t.at){timers.delete(t);t.fn()}
   }
+  hook?.()
   draw(time)
  }
  function set(stop,rate){
@@ -29,14 +32,16 @@ export function movieClock(){
    else if(a.playState==='paused')a.play()
   }
  }
- return {now,later,wait,frame,set,get speed(){return speed},get paused(){return paused}}
+ return {now,later,wait,frame,set,onFrame:fn=>hook=fn,get speed(){return speed},get paused(){return paused}}
 }
-export async function mountMovie({clock,stream,receive,seat,tracks,ensureModel,loadCards,diag,audioState}){
+export async function mountMovie(options){
+ const {clock,stream,receive,seat,tracks,ensureModel,loadCards,diag,audioState}=options
  if(parent===window||!parent.openMovie)throw Error('请从录像库打开')
  const host=parent.openMovie(window)
  if(!host)return
  const {meta,track,frames,index}=host
  if(!tracks.apply(track,false))throw Error('当前素材包与原赛道不匹配，请换回录制时的素材')
+ if(meta.schema===2)return reel(host,options)
  const prepare=async g=>{
   const ids=g.sides.flatMap(s=>s.field.filter(c=>c?.code).map(c=>c.code))
   await Promise.all([loadCards([...ids,...g.sides[seat].hand]),...ids.map(ensureModel)])

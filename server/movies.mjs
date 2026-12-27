@@ -27,11 +27,45 @@ export function movies(dir=join(homedir(),'.ridingduel','movies')){
   }catch{await unlink(temp).catch(()=>{});fail('录像保存失败，请检查本机目录和磁盘空间')}
   finally{saving--}
  }
- function begin({world,cpu,first,track,names,version}){
+ function begin({world,cpu,first,track,names,version,countdown,controls=()=>[],now=()=>performance.now()}){
   if(!dir)return null
   const id=randomUUID(),started=Date.now(),frames=[]
   let bytes=0,last=-1,closed=false
-  return {id,append(duel,seq,stage,race,events,lines){
+  const zero=now(),path=[],passes=[],voices=[[],[]],active=[new Map(),new Map()]
+  let stopped=null,paused=0,launch=null,crossing=null
+  const elapsed=()=>Math.max(0,Math.round((stopped??now())-zero-paused))
+  function sample(race,pass){
+   if(closed||!countdown)return
+   const at=path.length?elapsed():0
+   const inputs=controls()
+   const row=[at,...race.map((r,p)=>[r.meters,r.speed,r.x,r.steer||0,+!!r.brake,r.contact||0,r.impact||'',r.kick||0,r.change||0,+!!inputs[p]?.gas,+!!inputs[p]?.manual])]
+   if(pass)passes.push([at,pass])
+   if(path.at(-1)?.[0]===at)path.pop()
+   bytes+=JSON.stringify(row).length+1
+   if(bytes>limit-65536){closed=true;path.length=frames.length=0;fail('轨迹超出本局录像容量，对局不受影响');return}
+   path.push(row)
+  }
+  return {id,sample,
+   cue(p,m,sounds){
+    if(closed||!countdown||!Number.isSafeInteger(m.n)||m.n<0)return
+    if(m.end){
+     const row=active[p].get(m.n)
+     if(row)row[2]=Math.min(row[2],Math.max(0,elapsed()-row[0]))
+     active[p].delete(m.n)
+    }else if(voices[p].length<4096&&sounds.includes(m.key)&&Number.isFinite(m.delay)&&m.delay>=0&&m.delay<=5000&&Number.isFinite(m.duration)&&m.duration>0&&m.duration<=60000){
+     const row=[elapsed()+Math.round(m.delay),m.key,Math.round(m.duration),m.bump?1:0]
+     voices[p].push(row);active[p].set(m.n,row)
+    }
+   },
+   pause(){if(stopped===null)stopped=now()},
+   resume(){if(stopped!=null){paused+=now()-stopped;stopped=null}},
+   launch(){launch=elapsed()},
+   gate(winner,fraction,dt,race){
+    first=winner
+    sample(race)
+    crossing=Math.max(launch,elapsed()-Math.round((1-fraction)*dt*1000))
+   },
+   append(duel,seq,stage,race,events,lines){
    if(closed||last===seq)return
    try{
     last=seq
@@ -39,15 +73,20 @@ export function movies(dir=join(homedir(),'.ridingduel','movies')){
      const {prompt,events,history,...rest}=duel.view(p)
      return rest
     })
-    const row=JSON.stringify({seq,race,events,lines,views})
+    const at=elapsed()
+    sample(race)
+    if(closed)return
+    const row=JSON.stringify({seq,race,events,lines,views,...(countdown?{at}:{})})
     bytes+=Buffer.byteLength(row)+1
     if(bytes>limit-65536||frames.length>=5000)throw Error()
     frames.push(row)
     if(stage==='end'){
      closed=true
-     const meta={id,started,ended:Date.now(),schema:1,world,cpu,first,names,version,track:track.name.slice(0,64),steps:frames.length,turns:views[0].turn,winner:views[0].winner}
-     const content='{"track":'+JSON.stringify(track)+',"frames":['+frames.join(',')+']}'
-     frames.length=0
+     const full=countdown&&crossing!=null&&launch!=null
+     const timing=full?{countdown,launch,crossing,duration:at}:null
+     const meta={id,started,ended:Date.now(),schema:full?2:1,world,cpu,first,names,version,track:track.name.slice(0,64),steps:frames.length+(full?3:0),turns:views[0].turn,winner:views[0].winner,...timing}
+     const content='{"track":'+JSON.stringify(track)+',"frames":['+frames.join(',')+']'+(full?',"path":'+JSON.stringify(path)+',"passes":'+JSON.stringify(passes)+',"voices":'+JSON.stringify(voices):'')+'}'
+     frames.length=path.length=0
      if(Buffer.byteLength(content)>limit)throw Error()
      void save(meta,content)
     }
@@ -62,12 +101,22 @@ export function movies(dir=join(homedir(),'.ridingduel','movies')){
    const n=buf.indexOf(10)
    if(n<0)throw Error()
    const meta=JSON.parse(buf.subarray(0,n))
-   if(meta.schema!==1||meta.id!==id)throw Error()
+   if(![1,2].includes(meta.schema)||meta.id!==id)throw Error()
    if(seat==null)return meta
    if((await h.stat()).size>limit+65536)throw Error()
    const data=JSON.parse(await expand((await h.readFile()).subarray(n+1),{maxOutputLength:limit}))
+   if(meta.schema===2){
+    const {path}=data
+    if(!path?.length||path[0][0]!==0||!data.frames.length||data.frames[0].at<meta.crossing)throw Error()
+    const intro=['count','race','gate'].map((kind,i)=>({
+     intro:kind,at:[0,meta.launch,Math.max(meta.launch,meta.crossing-1200)][i],
+     seq:i-5,events:[{kind}],views:[{turn:0},{turn:0}]
+    }))
+    data.frames.unshift(...intro)
+   }
    if(!data.frames.length||data.frames.length!==meta.steps)throw Error()
-   return {meta,track:data.track,frames:data.frames.map(({views,...row})=>({...row,game:views[seat]}))}
+   const voices=data.voices?.[seat]?.length?data.voices[seat]:data.voices?.[1-seat]
+   return {meta,track:data.track,voices,path:data.path,passes:data.passes,frames:data.frames.map(({views,...row})=>({...row,game:views[seat]}))}
   }finally{await h.close()}
  }
  async function api(req,res,url,port){

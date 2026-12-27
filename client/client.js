@@ -32,6 +32,8 @@ const solo=new URLSearchParams(location.search).has('solo')
 let quick=true
 try{quick=localStorage.ridingQuick!=='off'}catch{}
 import {movieMotion} from './movie-motion.mjs'
+import {movieSound} from './movie-sound.js'
+let trackedVoice=false
 import {movieClock,mountMovie} from './movie.js'
 const watching=location.pathname==='/watch',clock=watching?movieClock():null
 const names=PACK_NAMES,split=!watching&&parent!==window
@@ -69,9 +71,9 @@ function btn(parent,label,fn,cl=''){
 }
 function say(text){$('msg').textContent=text}
 function voice(key,optional=false,onStart,valid){
- if(!enabled||!key)return onStart?.(0)
+ if(!enabled||!key||trackedVoice)return onStart?.(0)
  audio??=new AudioContext()
- if(audio.state==='suspended')audio.resume()
+ if(audio.state==='suspended'&&!clock?.paused)audio.resume()
  return callout(audio,key,optional,onStart,1,valid)
 }
 
@@ -254,7 +256,18 @@ function receive(a){
   if(a.stage==='count')$('raceInfo').textContent='起跑倒计时　'+Math.ceil(a.left/20)
   return
  }
- if(a.stage==='count'&&msg?.stage!=='count')voice('start'+a.world)
+ if(watching&&a.stage==='end')trackedVoice=false
+ if(a.movieId&&!watching&&audio&&audio.rdMovie!==a.movieId){
+  const id=a.movieId
+  let serial=0
+  audio.rdMovie=id
+  audio.rdTrace=(source,key,delay,duration,bump)=>{
+   const n=++serial
+   send('movieCue',{id,n,key,bump,delay:Math.max(0,delay*1000),duration:duration*1000})
+   source.addEventListener('ended',()=>send('movieCue',{id,n,end:true}),{once:true})
+  }
+ }
+ if(!a.still&&a.stage==='count'&&msg?.stage!=='count')voice('start'+a.world)
  if(a.track&&!tracks.apply(a.track,false))return
  tracks.update(a.stage)
  const change=a.seq!==seq||(!game&&a.game)
@@ -277,7 +290,7 @@ function receive(a){
  }
  if(a.stage==='error'){mix.reset();silence();delete s.fall;delete $('app').dataset.fall;busy=false;presentation.reset();game=null}
  if(a.game&&change){
-  if(!game){track(a);s.x=s.race.x;s.finishFrame=true}
+  if(!game){if(watching){s.countdown=null;s.rev=0}track(a);s.x=s.race.x;s.finishFrame=true}
   stream.add(a,performance.now())
   if(a.game.prompt&&a.game.prompt.kind!=='SELECT_IDLECMD'&&settings.open)settings.close()
   const old=game;game=a.game;picks.enter(game,old);guide.enter(game);visibleBoard=game.frames?.length?old:null;timing.enter(game,seq,old)
@@ -308,7 +321,7 @@ function showContact(r,jack){
  clearTimeout(contactTimer)
  contactTimer=setTimeout(()=>tag.hidden=true,720)
  if(enabled&&audio){
-  playBump(audio,collisionVoice(jack,PACK_VOICE.bump))
+  if(!trackedVoice)playBump(audio,collisionVoice(jack,PACK_VOICE.bump))
   if(mix.cue(Math.abs(r.change)>=30||Math.abs(r.kick)>=1.85?'crash':'scrape',0,undefined,-Math.sign(r.kick||0)*.55))return
   const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime
   o.type='triangle'
@@ -434,7 +447,7 @@ const presentation=createPresentation({
    if(audio)preload(audio,cue).catch(()=>{})
   },
   draw(cue,lead,valid){
-   if(!enabled)return
+   if(!enabled||trackedVoice)return
    audio??=new AudioContext()
    playDraw(audio,cue,lead,valid)
   }
@@ -1099,7 +1112,7 @@ function tick(now){
  if(s.drawTime>=0)s.drawTime+=dt
  if(s.fall)s.fall.age=Math.max(0,(performance.now()-s.fall.start)/1000)
  if(s.action>=0)s.attackTime=Math.max(s.attackTime,s.strike?.began!=null?(now-s.strike.began)/1000:s.attackTime+dt)
- s.steer=Number(keys.has('KeyD'))-Number(keys.has('KeyA'))
+ s.steer=watching?(s.motion?.own?.steer||0):Number(keys.has('KeyD'))-Number(keys.has('KeyA'))
  if(s.bounce&&(s.bounce.age+=dt)>.85)delete s.bounce
  const moving=game?(game.winner==null||busy):s.phase==='race'
  if(moving&&!s.fall)sampleMotion(now)
@@ -1107,7 +1120,8 @@ function tick(now){
   mix.init(audio)
   const m=s.motion
   const r=moving&&m?{...m.own,enemySpeed:m.otherV,enemyMeters:m.other.meters,foeX:m.other.x}:moving||msg?.stage==='count'?{...s.race,foeX:s.foeX}:null
-  mix.ride(enabled,r,keys.has('KeyW')||!!(s.countdown!=null&&s.rev>.3),keys.has('KeyS'),!!game,manual,s.fall)
+  const throttle=watching?(r?.gas??(s.phase==='race'&&!r?.brake)):keys.has('KeyW')
+  mix.ride(enabled,r,throttle||!!(s.countdown!=null&&s.rev>.3),watching?!!r?.brake:keys.has('KeyS'),!!game,watching?!!r?.manual:manual,s.fall)
  }
  s.focusDuel=!!(game&&(game.prompt?.kind==='SELECT_BATTLECMD'||game.events.some(e=>e.kind==='declare')||aim.active||picks.live||game.prompt?.rows.some(r=>r.zone===8&&r.slot<5)||s.action>=0||s.flip?.p===1||s.cast?.p===1||game.prompt?.rows.some(r=>r.enemy&&[4,8].includes(r.zone))))
  s.theme=tracks.room?.theme
@@ -1138,7 +1152,14 @@ say('连接本机房间…');Promise.all([loadCards([511600373,511600374]),fetch
  kits.init(data)
  if(watching){
   window.onkeydown=window.onkeyup=null
-  return mountMovie({clock,stream,seat,receive,diag,tracks,loadCards,ensureModel,audioState(stop,sound){
+  return mountMovie({clock,stream,seat,receive,diag,tracks,loadCards,ensureModel,
+   pass:(key,optional)=>voice(key,optional),
+   initSound(cues){
+    audio??=new AudioContext()
+    const engine=movieSound(audio,cues,clock,diag.record)
+    trackedVoice=engine.hasVoices
+    return {...engine,set(stop,rate,sound){enabled=sound;engine.set(stop,rate,sound)}}
+   },audioState(stop,sound){
    enabled=sound
    if(sound&&!stop){audio??=new AudioContext();audio.resume().catch(()=>{})}
    else if(audio)audio.suspend().catch(()=>{})

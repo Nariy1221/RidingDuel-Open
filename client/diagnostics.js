@@ -65,6 +65,7 @@ export function diagnostics(build,zip,bytes,dev){
   lastSeq=a.seq;lastStage=a.stage
   if(!watching){
    if(a.movieId&&a.game)movie={id:a.movieId,seat,seq:a.seq,turn:a.game.turn}
+   else if(a.movieId&&['count','race'].includes(a.stage))movie={id:a.movieId,seat,step:a.stage==='race'?1:0,turn:0}
    else if(a.stage==='wait')movie=undefined
   }
   track=typeof a.track?.id==='string'&&/^[a-z0-9-]{1,40}$/.test(a.track?.id)?a.track.id:'custom'

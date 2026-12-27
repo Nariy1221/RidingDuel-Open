@@ -2,6 +2,7 @@
 export function movieScene(data,seat,index){
  const frame=data.frames[index]
  if(!frame||![0,1].includes(seat))throw Error('录像步骤无效')
+ if(frame.intro)throw Error('起跑和抢先请在录像中查看')
  const strike=frame.events.findIndex(e=>e.kind==='strike')
  const play=strike>=0?frame.events[strike]:frame.events.find(e=>e.kind==='arrival')
  const source=strike>=0&&index>0?data.frames[index-1]:frame

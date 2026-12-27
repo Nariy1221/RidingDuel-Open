@@ -160,7 +160,7 @@ export async function playBump(ctx,key){
   gain.gain.value=pending ? .43 : .59
   source.connect(gain);gain.connect(mix.output(ctx))
   source.onended=()=>{if(bump===source)bump=null;source.disconnect();gain.disconnect()}
-  source.start();mix.duck(buffer.duration*1000)
+  source.start();ctx.rdTrace?.(source,key,0,buffer.duration,true);mix.duck(buffer.duration*1000)
   bump=source
  }catch{buffers.delete(key)}
  finally{if(version===generation)loadingBump=false}
@@ -246,7 +246,14 @@ export function callout(ctx,key,optional=false,onStart,volume=1,valid,start){
     if(current===source){current=null;mix.dialogue(false);lastEnd=ctx.currentTime}
     source.disconnect();gain.disconnect();done()
    }
-   source.start(Math.max(ctx.currentTime,start??0),late)
+   const when=Math.max(ctx.currentTime,start??0)
+   if(ctx.rdShots){
+    ctx.rdShots.set(source,1)
+    source.playbackRate.value=ctx.rdClock.speed
+    source.addEventListener('ended',()=>ctx.rdShots.delete(source),{once:true})
+   }
+   source.start(when,late)
+   ctx.rdTrace?.(source,key,when-ctx.currentTime,buffer.duration-late,false)
    mix.dialogue(true)
    onStart?.(buffer.duration*1000)
   })

@@ -1,3 +1,4 @@
+import {recordedRide} from '../client/recorded-ride.mjs'
 import {movies} from '../server/movies.mjs'
 import {movieScene} from '../client/movie-scene.mjs'
 import {mkdtemp,writeFile,rm,readdir} from 'node:fs/promises'
@@ -52,5 +53,28 @@ try{
  assert.equal((await list())[0].broken,true)
  assert.equal((await api(path,'DELETE')).status,200)
  assert.deepEqual(await readdir(dir),[])
+ let tick=0
+ const timed=m.begin({...options,countdown:140,now:()=>tick})
+ const bikes=race.map((r,i)=>({...r,x:i-1}))
+ tick=2;timed.sample(bikes)
+ tick=7000;timed.launch();timed.sample(bikes)
+ tick=7010;timed.pause();tick+=8000;timed.resume()
+ timed.cue(0,{key:'start',duration:300,n:1,delay:0},['start'])
+ tick+=40;timed.cue(0,{end:true,n:1},[])
+ timed.gate(1,.5,.05,bikes.map(r=>({...r,meters:r.meters+2})))
+ tick+=100;timed.append(d,8,'end',bikes,[],{})
+ for(let n=0;n<100&&!(await list()).length;n++)await new Promise(r=>setTimeout(r,20))
+ const saved=await (await api('/'+timed.id+'/0')).json()
+ assert.deepEqual(saved.frames.map(f=>f.at),[0,7000,7000,7150])
+ assert.equal(saved.meta.first,1)
+ assert.equal(saved.meta.crossing,7025)
+ assert.deepEqual(saved.voices,[[7010,'start',40,0]])
+ assert.throws(()=>movieScene(saved,0,1),/抢先/)
+ for(const p of [0,1]){
+  const ride=recordedRide(saved.path,p)
+  assert.equal(ride.read(7050).meters,7+p)
+  assert.equal(ride.read(7025).meters,6+p)
+  assert.equal(ride.read(0).other.x,-p||0)
+ }
  console.log('PASS recording lifecycle, privacy, same-origin deletion, seek board and corrupt archive')
 }finally{s.close();await rm(dir,{recursive:true,force:true})}

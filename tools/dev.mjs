@@ -87,9 +87,9 @@ async function main(){
   const step=Number(v.step??ref.step??(ref.seq==null?0:frames.findIndex(f=>f.seq===ref.seq)))
   check(Number.isInteger(step)&&frames[step],'找不到对应的决斗步骤')
   const ms=Number(v.ms??(v.step==null?ref.ms:0)??0)
-  check(Number.isInteger(ms)&&ms>=0&&ms<=60000,'时间超出范围')
+  check(Number.isInteger(ms)&&ms>=0&&ms<=3600000,'时间超出范围')
   const events=frames.map((f,i)=>({step:i,turn:f.game.turn,kinds:f.events.map(e=>e.kind)}))
-  return {meta,seat,step,ms,devUrl:origin+'/dev?scene=movie&id='+ref.id+'&seat='+seat+'&step='+step,url:origin+'/replays?id='+ref.id+'&seat='+seat+'&step='+step+'&ms='+ms+(step===ref.step&&decodeRide(ref.ride)?'&ride='+ref.ride:''),events:events.filter(e=>e.kinds.length)}
+  return {meta,seat,step,ms,devUrl:frames[step].intro?null:origin+'/dev?scene=movie&id='+ref.id+'&seat='+seat+'&step='+step,url:origin+'/replays?id='+ref.id+'&seat='+seat+'&step='+step+'&ms='+ms+(step===ref.step&&decodeRide(ref.ride)?'&ride='+ref.ride:''),events:events.filter(e=>e.kinds.length)}
  }
  if(cmd==='presets')return {presets}
  check(!v.bare||!v.pack,'素材参数冲突')
