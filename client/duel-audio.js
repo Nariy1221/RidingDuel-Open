@@ -1,3 +1,10 @@
+import {pressureBus} from './pressure-bus.js'
+import {sideAudio} from './side-audio.js'
+let lateralAudio
+export function roadside(view){lateralAudio?.tick(enabled&&!document.hidden?view:null)}
+import {acoustics} from './space-audio.js'
+let space
+import {encounter} from './encounter.mjs'
 // WC2011 review IDs and original 9xxx sounds, target RMS, max duration, playback ratio
 const filenames={"9001": "fxWind.wav", "9002": "fxRoad.wav", "9003": "fxEdge.wav", "9004": "fxRail.wav", "9005": "fxMotor.wav", "2073": "fxRival.wav", "9011": "fxPass.wav", "9010": "fxWall.wav", "9012": "fxScrape.wav", "2071": "fxCrash.wav", "2155": "fxDraw.wav", "9013": "fxChange.wav", "9020": "fxSummon.wav", "9016": "fxAttack.wav", "2261": "fxBlock.wav", "2165": "fxDamage.wav"}
 const clips={
@@ -23,6 +30,7 @@ function gates(){
 export function output(c){if(!supported)return c.destination;init(c);return speech}
 export function mute(off){enabled=!off;if(off)reset();gates()}
 export function reset(){
+ space?.clear();lateralAudio?.reset()
  for(const t of timers)clearTimeout(t)
  timers.clear()
  for(const s of shots)s.stop()
@@ -34,12 +42,12 @@ export function reset(){
 // Dialogue may end early. Only collision voices use a fixed timer.
 export function dialogue(on){speaking=on}
 export function duck(ms){if(ctx)until=Math.max(until,ctx.currentTime+ms/1000)}
-export function cue(name,delay=0,valid=()=>true,pan=0){
+export function cue(name,delay=0,valid=()=>true,pan=0,passFx=null){
  if(!name||!enabled||!ctx||document.hidden)return false
  // Do not acknowledge a delayed latch that cannot play. The caller owns its fallback.
  if(name==='chaincatch'&&!bank.fxchaincatch)return false
  if(delay){
-  const timer=setTimeout(()=>{timers.delete(timer);if(valid())cue(name,0,valid,pan)},delay)
+  const timer=setTimeout(()=>{timers.delete(timer);if(valid())cue(name,0,valid,pan,passFx)},delay)
   timers.add(timer);return true
  }
  const t=ctx.currentTime
@@ -55,14 +63,15 @@ export function cue(name,delay=0,valid=()=>true,pan=0){
  }
  const spec=clips[name]
  if(!spec)return false
- const [id,rms,max,rate=1,loop=false]=spec
+ const [id,rms,max,baseRate=1,loop=false]=spec
+ const rate=passFx?.rate??baseRate
  if(t<(cool[name]||0))return true
- cool[name]=t+({wall:.45,rev:1.1,brake:.6,pass:1.5,swerve:.48,loss:.7}[name]||.085)
+ cool[name]=t+({wall:.45,rev:1.1,brake:.6,pass:.68,swerve:.48,loss:.7}[name]||.085)
  const b=bank[id],src=b?ctx.createBufferSource():ctx.createOscillator()
  if(b){src.buffer=b;src.loop=loop;src.playbackRate.value=rate}
  else {src.frequency.value=170+id%13*41;src.frequency.exponentialRampToValueAtTime(145,t+.12)}
  const dur=b?loop?max:Math.min(max,b.duration/rate):.13
- const g=ctx.createGain(),p=ctx.createStereoPanner(),v=b?Math.min(1.6,rms/b.rms):.086
+ const g=ctx.createGain(),p=ctx.createStereoPanner(),v=(b?Math.min(1.6,rms/b.rms):.086)*(passFx?.volume??1)
  p.pan.value=pan
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.005)
  g.gain.setValueAtTime(v,t+dur*.71);g.gain.linearRampToValueAtTime(0,t+dur)
@@ -78,7 +87,7 @@ function texture(kind){
   const t=i/ctx.sampleRate,n=Math.random()*2-1
   low+=.05*(n-low)
   d[i]=kind==='motor'?.46*Math.sin(t*628.3185)+.24*Math.sin(t*1256.637):
-   kind==='wind'?low*2.9:kind==='road'?(n*.39+low)*(.72+.28*Math.sin(2*Math.PI*t*24)):
+   kind==='flank'?low*2.2:kind==='wind'?low*2.9:kind==='road'?(n*.39+low)*(.72+.28*Math.sin(2*Math.PI*t*24)):
    kind==='edge'?low*1.6*(.6+.4*Math.cos(t*2*Math.PI*15)):low*1.4
  }
  return b
@@ -101,7 +110,10 @@ export function init(c){
  speech=c.createGain();drive=c.createGain();eventBus=c.createGain()
  for(const g of [speech,drive,eventBus])g.connect(master)
  drive.gain.value=0;gates()
- for(const [name,hz] of Object.entries({motor:2100,foe:1550,wind:1700,road:3400,edge:4700,rail:5700}))
+ const pressure=pressureBus(ctx,drive)
+ space=acoustics(ctx,drive,master,shots,pressure)
+ lateralAudio=sideAudio(ctx,pressure,shots)
+ for(const [name,hz] of Object.entries({motor:2100,foe:1550,wind:1700,road:3400,edge:4700,rail:5700,flank:1150}))
   layer(name,texture(name==='foe'?'motor':name),hz)
  document.addEventListener('visibilitychange',()=>{if(document.hidden)reset();gates()})
  window.addEventListener('pagehide',reset)
@@ -118,11 +130,12 @@ function set(name,v,rate,pan=0){
  const l=layers[name]
  follow(l.g,v,.044);follow(l.src.playbackRate,rate,.086);follow(l.pan,pan)
 }
-export function ride(on,r,w,brake,duel=false,manual=false,fall=null){
+export function ride(on,r,w,brake,duel=false,manual=false,fall=null,track=null,meters,hideBeams=false){
  if(!ctx)return
  if(on!==enabled)mute(!on)
  const t=ctx.currentTime,live=enabled&&!document.hidden,dialog=speaking||t<until
  music(live&&(dialog||!!fall&&fall.age<10.6))
+ if(!live||!r||fall)space.clear()
  if(fall){follow(drive.gain,0,.016);prev={};return}
  if(!live||!r){follow(drive.gain,0,live&&duel?.32:.04);prev={};wall=false;return}
  const focus=duel?(manual||Math.abs(r.x||0)>5.4?.82:.46):1
@@ -133,20 +146,23 @@ export function ride(on,r,w,brake,duel=false,manual=false,fall=null){
  const lateral=(x-(prev.x??x))/dt
  const turn=(prev.turn||0)+(clamp(Math.abs(lateral)/6.5)-(prev.turn||0))*(1-Math.exp(-dt*8))
  const lean=Math.tanh(lateral/6)
- const gap=(r.enemyMeters??1000)-(r.meters||0),pan=Math.tanh(((r.foeX||0)-x)/3)
- const near=1/(1+Math.abs(gap)/7)
+ space.update(track,meters,v,hideBeams)
+ const e=encounter(r,t,prev)
  if(ax>=6.55&&!wall&&v>15){wall=true;cue('wall',0,undefined,side*.78)}
  if(ax<6.2)wall=false
- if(prev.gap*gap<=0&&prev.gap!==gap&&Math.abs(v-r.enemySpeed)>9&&v>35)cue('pass',0,undefined,pan)
+ if(e.pass&&bank[9011])cue('pass',0,undefined,e.pass.pan,{
+  rate:e.pass.rate,volume:e.pass.volume*(dialog?.54:1)*(t<dip?.67:1)
+ })
  const load=w?1:brake?0:.28+clamp(acc/65)*.42
  const gear=[61,113,161,202].reduce((g,q)=>g+clamp((v-q+3)/6),0)
  set('motor',.163+.085*u+.077*load,.68+v*.0058-gear*.137+load*.21)
- set('foe',near*.122,.73+(r.enemySpeed||0)*.0034,pan)
+ set('foe',e.motor,(.73+(r.enemySpeed||0)*.0034)*e.pitch,e.pan)
+ set('flank',e.wash,.72+u*.53,e.pan)
  set('wind',u*u*(.26+turn*.042),.69+u*.63,lean*.09)
  set('road',u*(.18+turn*.055+(brake?.148:0)),.58+u*.69,lean*.15)
  set('edge',clamp((ax-5.4)/.86)*clamp(v/55)*.285,.6+u*.8,side*.58)
  set('rail',clamp((ax-6.36)/.24)*clamp(v/55)*.35,.68+u*.34,side*.64)
- prev={v,x,t,turn,gap}
+ prev={v,x,t,turn,...e}
 }
 
 

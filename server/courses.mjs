@@ -1,3 +1,4 @@
+import {speedBuild} from './speed988.mjs'
 import {supportsArt} from './art.mjs'
 import {readFileSync,statSync} from 'node:fs'
 import {createHash} from 'node:crypto'
@@ -87,8 +88,9 @@ export function loadCourses(get,skipped,art=new Map()){
   // Both verified variants must expose the same tunnel and visibility hooks.
   const roadKey=resolve(base,'racing/road.js'),sceneKey=resolve(base,'racing/wii-scene.js')
   if(modules.has(roadKey))modules.set(roadKey,modules.get(roadKey).toString().replace('if(farBehind)for(const o of cards.children)if(o.userData.p===1)o.visible=false','if(farBehind)for(const o of cards.children)if(o.userData.p===1&&(!state.staged58||rearGap>25||o.position.z>10+(o.dimensions?.z||0)*o.scale.z))o.visible=false'))
-  if(modules.has(sceneKey))modules.set(sceneKey,modules.get(sceneKey).toString().replace(
-   'place,surface,heightAt:z','place,surface,get model70(){return active?.model},get courseNumber(){return active?.path.number},heightAt:z'))
+  if(modules.has(sceneKey))modules.set(sceneKey,shareChaseRail(modules.get(sceneKey).toString().replace(
+   'place,surface,heightAt:z','place,surface,get model70(){return active?.model},get courseNumber(){return active?.path.number},heightAt:z')))
+  if(modules.has(roadKey))modules.set(roadKey,speedBuild(modules.get(roadKey).toString()))
   return {scenes,data,install(build){
    build.onResolve({filter:/[.]m?js$/},args=>{
     if(!args.path.startsWith('.'))return
@@ -135,4 +137,17 @@ export function partialIndices(src){
  if(!edits.every(([key])=>src.includes(key)))return src
  for(const [key,value] of edits)src=src.replace(key,value)
  return src
+}
+
+// Reuse the verified renderer's own rail and its track-switch lifecycle.
+// Only the visual point supplied to placement changes. Keep roadX for gameplay.
+export function shareChaseRail(src){
+ const start=src.indexOf('  if(stable&&!rail){'),end=src.indexOf('  const rig=stable?',start)
+ const place='function place(b,x,z){',pos='const pos=V(b.roadX,b.position.y+.012,0)'
+ if(start<0||end<start||!src.includes(place)||!src.includes(pos))throw Error('Unknown chase renderer')
+ const init=src.slice(start,end)
+ return "import {adaptiveGuide} from '../effects/adaptive-guide.js'\n"+src.replace(init,'  ensureRail()\n')
+  .replace(place,'function ensureRail(){\n  const {path}=active\n'+init+' }\n function place(b,x,z,visualLane){')
+  .replace('rail=chaseRail(path.length,at)','rail=chaseRail(path.length,adaptiveGuide(path,at,laneWidth))')
+  .replace(pos,'if(stable&&visualLane)ensureRail()\n  const lane=stable&&visualLane?visualLane(b,max,mat().multiplyMatrices(frame,local),rail.frame(dist-z)):{x:b.roadX,z:0}\n  const pos=V(lane.x,b.position.y+.012,lane.z)')
 }
