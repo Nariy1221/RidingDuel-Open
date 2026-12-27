@@ -1,3 +1,4 @@
+import {journal} from './journal.mjs'
 import {mkdir,open,readdir,rename,unlink} from 'node:fs/promises'
 import {join,isAbsolute} from 'node:path'
 import {homedir} from 'node:os'
@@ -116,7 +117,15 @@ export function movies(dir=join(homedir(),'.ridingduel','movies')){
    }
    if(!data.frames.length||data.frames.length!==meta.steps)throw Error()
    const voices=data.voices?.[seat]?.length?data.voices[seat]:data.voices?.[1-seat]
-   return {meta,track:data.track,voices,path:data.path,passes:data.passes,frames:data.frames.map(({views,...row})=>({...row,game:views[seat]}))}
+   // Rebuild the same public journal as sync() for both archive versions.
+   // Send each entry once, with a prefix boundary for seeking to any frame.
+   const record=journal()
+   let history=[]
+   const frames=data.frames.map(({views,...row})=>{
+    if(!row.intro)history=record({...views[0],events:row.events})
+    return {...row,game:views[seat],historyEnd:history.length}
+   })
+   return {meta,track:data.track,voices,path:data.path,passes:data.passes,frames,history}
   }finally{await h.close()}
  }
  async function api(req,res,url,port){

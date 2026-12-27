@@ -30,7 +30,7 @@ export async function reel(host,{clock,stream,receive,seat,tracks,ensureModel,lo
  }
  function board(i,still){
   const f=frames[i],game=structuredClone(f.game)
-  game.events=still?[]:structuredClone(f.events);game.lines=still?undefined:structuredClone(f.lines);game.history=[]
+  game.events=still?[]:structuredClone(f.events);game.lines=still?undefined:structuredClone(f.lines);game.history=host.history.slice(0,f.historyEnd)
   if(still)game.frames=[]
   return receive({...packet(),stage:game.winner==null?'duel':'end',game,seq:still?-20:f.seq,still})
  }

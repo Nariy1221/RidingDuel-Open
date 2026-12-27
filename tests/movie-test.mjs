@@ -22,7 +22,7 @@ try{
  const session=m.begin(options)
  const race=[{speed:120,meters:5},{speed:130,meters:6}]
  let end=false
- const d={view:p=>({turn:end?2:1,winner:end?0:null,prompt:{secret:true},sides:[0,1].map(i=>({field:end&&i===1?[]:[{code:10+i,position:1},{code:888,position:8}],hand:i===p?[101+i]:[]}))})}
+ const d={view:p=>({active:0,phase:4,turn:end?2:1,winner:end?0:null,prompt:{secret:true},sides:[0,1].map(i=>({lp:4000,sp:0,field:end&&i===1?[]:[{code:10+i,position:1},{code:888,position:8}],hand:i===p?[101+i]:[]}))})}
  session.append(d,5,'duel',race,[],{})
  session.append(d,5,'duel',race,[],{})
  assert.deepEqual(await list(),[])
@@ -40,6 +40,12 @@ try{
   assert.equal(data.frames[1].game.prompt,undefined)
   assert.deepEqual(data.frames[0].game.sides[1-seat].hand,[])
   assert.deepEqual(data.frames[0].game.sides[seat].hand,[101+seat])
+  const first=data.history.slice(0,data.frames[0].historyEnd)
+  assert.equal(first[0].text,'回合开始')
+  assert.ok(first.some(r=>r.text==='盖放一只怪兽'))
+  assert.ok(first.every(r=>r.turn===1&&r.code!==888))
+  assert.equal(data.history.at(-1).text,'决斗胜利')
+  assert.equal(data.frames[1].historyEnd,data.history.length)
   const scene=movieScene(data,seat,1)
   assert.equal(scene.action,'attack')
   assert.equal(scene.slots[scene.target],11)
@@ -66,6 +72,8 @@ try{
  for(let n=0;n<100&&!(await list()).length;n++)await new Promise(r=>setTimeout(r,20))
  const saved=await (await api('/'+timed.id+'/0')).json()
  assert.deepEqual(saved.frames.map(f=>f.at),[0,7000,7000,7150])
+ assert.deepEqual(saved.frames.map(f=>f.historyEnd),[0,0,0,saved.history.length])
+ assert.equal(saved.history.filter(r=>r.text==='决斗胜利').length,1)
  assert.equal(saved.meta.first,1)
  assert.equal(saved.meta.crossing,7025)
  assert.deepEqual(saved.voices,[[7010,'start',40,0]])

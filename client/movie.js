@@ -65,7 +65,7 @@ export async function mountMovie(options){
  function show(i,still){
   const f=structuredClone(frames[i])
   const g=f.game
-  g.history=[];g.events=still?[]:f.events;g.lines=still?undefined:f.lines
+  g.history=host.history.slice(0,f.historyEnd);g.events=still?[]:f.events;g.lines=still?undefined:f.lines
   if(still)g.frames=[]
   return receive({type:'state',track,stage:g.winner==null?'duel':'end',seq:still?-2:f.seq,world:meta.world,leader:meta.first,stamp:clock.now(),origin:still?decodeRide(host.ride):undefined,ready:[true,true],reset:[false,false],online:[true,true],race:still?frames[index].race:f.race,game:g,still})
  }
