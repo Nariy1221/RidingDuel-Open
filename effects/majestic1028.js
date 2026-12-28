@@ -128,7 +128,7 @@ function flight(c,root,beat,roll){
  const snap=w(.476,.59,.661,.799),kick=w(.607,.69,.709,.885),brake=w(.69,.84,.869,.996)
  const wave=(lag)=>Math.sin(beat*t-lag)*(idle-.52*d)
  v[0]+=.05*l+roll*(.043*fold-.038*go)
- v[1]+=.024*wave(.9)+.044*m+.074*fold-.095*wind+.052*go-.05*kick-.148*f
+ v[1]+=(c.cruiseManaged?0:.024*wave(.9))+.044*m+.074*fold-.095*wind+.052*go-.05*kick-.148*f
  v[2]+=.136*go-.094*wind-.071*kick-.1*h
  p(root,9*d+6*a-11*fold+13*go-9*kick+7*g+22*f,-8*l+roll*(13*wind-11*go),-25*l+roll*(18*fold-13*go+7*brake)+14*h+19*depart)
  return {...state(c),fold,wind,go,snap,kick,brake,wave}

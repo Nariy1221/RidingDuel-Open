@@ -24,6 +24,18 @@ import {quick} from './quick983.js'
 const S=(a,b,x)=>T.MathUtils.smoothstep(x,a,b)
 const V=()=>new T.Vector3()
 import {accents76} from './fx76.js'
+// Native flight Wait and the formation both carry the whole body.
+// Recenter only the shared vertical translation, without touching bone rotations.
+function flightWait(r,spec){
+ const wait=r.rose?.wait??r.wii60?.wait,root=r.names.indexOf('GlobalSRT')
+ if(!wait||!spec.majestic||spec.fighter||root<0)return null
+ const n=wait.length-(r.wii60?1:0),y=root*12+7
+ if(n<2)return null
+ const heights=wait.slice(0,n).map(frame=>frame[y])
+ if(!(Math.max(...heights)-Math.min(...heights)>1e-5))return null
+ const mean=heights.reduce((s,h)=>s+h,0)/n
+ return {wait,n,y,mean}
+}
 export function rig983(o,track){
  const data=o.actor,k=data.code,r=data.rig983,spec=spec983[k],melee=k!==20932152&&!spec.range
  const motion=pose32[k]??pose26[k]??pose20[k]??pose13[k]??pose07[k]??motion996[k===63184228?63184227:0]??pose98[k]??cast84[k]??perform76[k]??fighters67[k]??dragons[k]??motion996[k]??(k===74892653?warrior:k===9753964?abyss:quick)
@@ -36,14 +48,28 @@ export function rig983(o,track){
  if(spec.unit32)o.localLight=light32(o,point)
  else if(spec.unit26)o.localLight=light26(o,point)
  else if(spec.majestic)o.localLight=effect60(o,point)??accents(o,r,point)??localLight(o,track,r,rest)
+ const flight=flightWait(r,spec),cruiseManaged=!!flight
  const claw60=k===87451661?r.names.map(()=>new T.Matrix4()):null
  const base60=r.wii60?new T.Matrix4():null,pivot60=V(),combined60=new T.Matrix4()
+ // Share transition weights with the pose sampler, including interrupted actions.
+ function actionMix(attack,x,death,u){
+  if(r.rose)return death?S(0,.18,u):attack?S(0,.09,x)*(1-S(.91,1,x)):0
+  return death?S(0,.2,u):attack?S(0,.126,x)*(1-S(.87,1,x)):0
+ }
+ function waitShift(t,attack,x,death,u,entry,enter){
+  const {wait,n,y,mean}=flight,phase=Math.max(0,t*30)%n,j=Math.floor(phase)
+  // Rose's baked summon blends the complete mesh later. Its attack/death
+  // samples the unmixed Wait on integer frames, unlike the Wii matrix mixer.
+  const fraction=r.rose&&(attack||death)?0:phase-j
+  const offset=T.MathUtils.lerp(wait[j][y],wait[(j+1)%wait.length][y],fraction)-mean
+  return offset*(entry&&base60?enter:1-actionMix(attack,x,death,u))
+ }
  function nativePose(t,x,attack,death,u,i,entry,enter){
   const a=r.wii60,frames=entry?a.enter:death?a.death:attack?a.attack:a.wait
   const phase=Math.max(0,t*30)%(a.wait.length-1),j=Math.floor(phase)
   const f=entry?Math.min(u*30,frames.length-1):attack?(x<spec.hit?x*spec.key/spec.hit:spec.key+(x-spec.hit)*(frames.length-1-spec.key)/(1-spec.hit)):death?(frames.length-1)*Math.max(0,Math.min(1,u)):phase
   const h=Math.min(frames.length-1,Math.max(0,f)),l=Math.floor(h)
-  const src=frames[l],dst=frames[Math.min(l+1,frames.length-1)],mix=entry?1-enter:death?S(0,.2,u):attack?S(0,.126,x)*(1-S(.87,1,x)):0
+  const src=frames[l],dst=frames[Math.min(l+1,frames.length-1)],mix=entry?1-enter:actionMix(attack,x,death,u)
   for(let z=0;z<12;z++){
    const n=12*i+z,home=T.MathUtils.lerp(a.wait[j][n],a.wait[j+1][n],phase-j)
    base60.elements[(z%4)*4+Math.floor(z/4)]=T.MathUtils.lerp(home,T.MathUtils.lerp(src[n],dst[n],h-l),mix)
@@ -110,7 +136,7 @@ export function rig983(o,track){
   const magic=spec.fighter&&((hit&&![77087109,97021916,36472900].includes(k))||death||away)?0:away&&spec.majestic?S(.01,.17,u)*(1-S(.29,.68,u)):away&&k===74892653?S(0,.24,u)*(1-S(.34,.76,u)):cast<0||spec.noEffect||k===20932152?0:S(0,.34,cast)*(1-S(.47,1.09,cast))*(spec.fighter&&attack?1-S(0,.21,x):1)
   const guard=o.guard||0
   const idle=(1-S(0,.18,x)+S(.81,1,x))*S(.42,1,enter)*(1-fall)
-  motion({names,k,t,x,effect98:signal?.slot98,reason:o.perform983?.reason,gait,cast,enter,clip,u,bank,attack,speed,turn,accel,guard,magic,hurt,fall,away,idle,put,move,S,body})
+  motion({cruiseManaged,names,k,t,x,effect98:signal?.slot98,reason:o.perform983?.reason,gait,cast,enter,clip,u,bank,attack,speed,turn,accel,guard,magic,hurt,fall,away,idle,put,move,S,body})
   if(native){
    for(const row of [move,...Object.values(body)])for(let i=0;i<3;i++)row[i]*=enter
   }
@@ -136,7 +162,9 @@ export function rig983(o,track){
    m.makeRotationFromEuler(euler.set(a[0]*D,a[1]*D,a[2]*D,'ZYX'))
    temp.copy(p).applyMatrix4(m).multiplyScalar(-1).add(p)
    if(!i){if(blend)for(let l=0;l<3;l++)move[l]+=(hitStart.move[l]-move[l])*blend
-    temp.x+=move[0];temp.y+=move[1];temp.z+=move[2]}
+    temp.x+=move[0];temp.y+=move[1];temp.z+=move[2]
+    if(flight)temp.y-=waitShift(t,attack,x,death,u,entry,enter)
+   }
    m.setPosition(temp);if(r.parents[i]>=0)m.premultiply(mats[r.parents[i]])
    // Prop tracks are independent of the arm hierarchy in Wii files.
    // Parent only our steering deltas to the corresponding animated grip.
@@ -206,7 +234,7 @@ export function rig983(o,track){
    if(k===73580471){
     const a=r.rose,frames=death?a.death:attack?a.attack:a.wait
     const q=attack?Math.min(192,x<.59?x*96/.59:96+(x-.59)*96/.41):death?40*Math.min(1,u):Math.max(0,t*30)%96
-    const j=Math.floor(q),src=frames[j],dst=frames[(j+1)%frames.length],mix=death?S(0,.18,u):attack?S(0,.09,x)*(1-S(.91,1,x)):1
+    const j=Math.floor(q),src=frames[j],dst=frames[(j+1)%frames.length],mix=attack||death?actionMix(attack,x,death,u):1
     const b=new T.Matrix4(),h=12*i
     for(let l=0;l<12;l++){
      const wait=a.wait[Math.floor(Math.max(0,t*30)%96)][h+l]
@@ -327,5 +355,5 @@ export function rig983(o,track){
   o.position.lerp(goal.clone().sub(reach.multiplyScalar(size).applyQuaternion(o.quaternion)),approach)
   o.clearRoad(.035)
  }
- return {flight84:k===3429238?launch84(o,point,pos,idx,names,mats,S):null,spec,step,reset,target(p){aim=p},pose,contact,point,melee,mats,axis:k===20932152?axis:spec.range?()=>aim?aim.clone().sub(point()).normalize():V().set(0,0,1):null}
+ return {cruiseManaged,flight84:k===3429238?launch84(o,point,pos,idx,names,mats,S):null,spec,step,reset,target(p){aim=p},pose,contact,point,melee,mats,axis:k===20932152?axis:spec.range?()=>aim?aim.clone().sub(point()).normalize():V().set(0,0,1):null}
 }
