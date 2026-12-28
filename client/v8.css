@@ -618,21 +618,30 @@ use.attackEdge,use.attackGlow{--attack-tip:none}
 #app .cockpitExit{display:none}
 .duelTable .feed canvas{display:block;width:100%;height:auto;margin-top:10px;border-radius:6px}
 .duelTable .wrist :is(canvas,img){display:block;width:68px;height:96px;margin:6px auto}
-#app:has(.zoneShelf:not([hidden])) .duelTable{visibility:hidden}
+#app .duelTable[inert] .slot.ready{outline:none;box-shadow:none}
+#app .duelTable[inert] .tableCard[aria-pressed=true]{outline:none}
+#app .duelTable[inert] .slot.dim{opacity:1}
+#app:has(.duelTable:not([hidden])) #controls.handOnly #hand{visibility:visible}
+#app:has(.duelTable:not([hidden])) #controls.asking #ops{z-index:5}
+#app:has(.duelTable:not([hidden])) #controls[data-pick=hand] #hand{max-width:820px;padding:0}
+#app:has(.duelTable:not([hidden])) #controls[data-pick=hand] ~ .pickBar{top:165px}
 #app:has(.duelTable:not([hidden])){
  & :is(#foe,#msg,#actionNote,#info,.zoneDock,#interval,.mutedMonster,#field){display:none}
  & header{visibility:hidden}
  & #tools{top:22px;right:38px}
  & #tableOpen{background:#175975;color:#a6fffb}
  & #timing{top:24px}
- & #controls{z-index:2;bottom:13px;left:0;right:0;justify-content:center}
+ & #battleGuide strong{top:24px;font-size:21px}
+ &:has(#controls[inert]):has(#battleGuide[data-stage=declare]) #timing{visibility:hidden}
+ &:has(#controls:not([inert])) #battleGuide[data-stage=declare] strong{display:none}
+ & #controls:not(.asking,.respond){z-index:2;bottom:13px;left:0;right:0;justify-content:center}
  & #hand{max-width:820px;padding:0}
  & #hand .handStrip .card{rotate:var(--tilt);transform-origin:center bottom}
  & #hand .handStrip .card small{display:none}
  & #hand .handStrip .card :is(canvas,img){height:149px;width:105px}
  & #controls:not(.asking,.respond) #ops{position:absolute;right:55px;bottom:182px;width:294px;padding:18px;max-height:282px;min-height:200px;overflow:auto;scrollbar-width:thin;scrollbar-color:#599ba9 #112337}
- & #ops .fieldCommand{display:none}
- & #ops .actionList:not(:has(button:not(.fieldCommand))){display:none}
+ & #ops.commands .fieldCommand{display:none}
+ & #ops.commands .actionList:not(:has(button:not(.fieldCommand))){display:none}
  & #ops .actionBar{display:grid;grid-template-columns:1fr;gap:7px}
  & #ops .actionBar button{margin:0;padding:10px}
  & #speedbox{left:46px;bottom:40px;z-index:2}
@@ -641,13 +650,14 @@ use.attackEdge,use.attackGlow{--attack-tip:none}
  & #large strong{font-size:21px}
  & #large .cardText{font-size:16px}
  & #large:not([hidden]),& .worldRail,& #controls:not(.asking,.respond) #ops{background:linear-gradient(153deg,#172c47fa,#081325fc 77%);border:2px solid #69829f;box-shadow:0 0 0 5px #081123,0 0 0 7px #3e5069,0 17px 33px #02081ca8;border-radius:16px}
- & #controls[data-pick] #hand,& .duelMat,& .attackRow,& #linkStage{display:none}
+ & #controls:is([data-pick=field],[data-pick=attack]) #hand{display:none}
+ &:has(.choosing) :is(.duelMat,.attackRow){display:none}
  & .fieldPick{pointer-events:none;background:none}
- & .attackPanel{top:797px;padding:8px 24px}
- & .attackPanel .attackSource{margin:0}
- &:has(#controls[data-pick=field]) .pickBar:not([hidden]){top:746px;max-width:1260px;white-space:normal}
- & .attackSource:before,& #battleGuide{display:none}
- & #controls:not(.asking,.respond) #ops .cockpitExit{display:block;color:#c8f6ff;background:#213853;padding:10px}
+ &:has(.choosing) .attackPanel{top:797px;padding:8px 24px}
+ &:has(.choosing) .attackPanel .attackSource{margin:0}
+ &:has(.choosing):has(#controls[data-pick=field]) .pickBar:not([hidden]){top:746px;max-width:1260px;white-space:normal}
+ &:has(.choosing) .attackSource:before,& #battleGuide:not([data-stage=declare]){display:none}
+ &:has(.duelTable:not([inert])) #controls:not(.asking,.respond) #ops .cockpitExit{display:block;color:#c8f6ff;background:#213853;padding:10px}
  & #controls:not(.asking,.respond) #ops .cockpitExit:hover{background:#2d536e}
  & #ops .cockpitExit kbd{margin-left:8px}
  & #ops .actionList{max-height:110px}

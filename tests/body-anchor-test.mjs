@@ -55,4 +55,11 @@ for(const d of [20,40,80])for(const factor of [.5,1])for(const yaw of [0,.4,-.6]
 other.visible=false
 assert.equal(projectBody(cards,cam,other.userData),null)
 guide.reset()
+// Aligned slots must not send the arrowhead past the target and back.
+const fixed=battleGuide({seat:1,name:()=>'',tableAnchor:()=>({p,i})=>({x:400,y:i<0?95:p?300:510})})
+fixed.play('declare',{p:1,i:0,j:0},game)
+assert.equal(nodes['.attackPath'].d,'M 400 510 Q 400 405 400 344')
+fixed.play('declare',{p:1,i:0,j:-1},game)
+assert.equal(nodes['.attackEnd'].cy,95)
+fixed.reset()
 console.log('PASS declaration endpoints, seat swap, rider, guard transform, weapon, mask, fallback, 18 projections')

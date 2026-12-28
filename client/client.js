@@ -469,7 +469,8 @@ function board(g){
  }
  showCards(s,draw)
 }
-const guide=battleGuide({fieldAnchor,declarationAnchor:slot=>s.declarationAnchor?.(slot),riderAnchor,seat,name})
+const guide=battleGuide({fieldAnchor,declarationAnchor:slot=>s.declarationAnchor?.(slot),riderAnchor,seat,name,
+ tableAnchor:()=>table?.visible?table.anchor:null})
 const presentation=createPresentation({
  ...(clock?{now:clock.now,wait:clock.wait,later:clock.later}:{}),
  seat,names,current:(g,version)=>seq===version&&game===g,
@@ -616,7 +617,7 @@ const presentation=createPresentation({
   },
   commit(g,previous){
    if(previous&&busy&&!fold&&$('controls').inert)syncPresentedHand(g.sides[seat].hand)
-   visibleBoard=g;board(g);header(g);grave.refresh();if(g===game&&game.frames?.length)ui.update(game)},
+   visibleBoard=g;board(g);header(g);table?.commit(g);grave.refresh();if(g===game&&game.frames?.length)ui.update(game)},
   trigger(code,old,g){ui.show(code);updateAction(old,g)},
   hit(p,owner,side){
    const b=$('impact');b.style.setProperty('--hit',p?'#77eeff99':'#ff5d5599');b.className='';void b.offsetWidth;b.className='hit'
@@ -705,7 +706,7 @@ function displayControls(pending,arriving=false){
  const controls=$('controls'),locked=busy||pending
  if(locked)table?.suspend()
  const visible=!!game&&!fold&&msg.stage==='duel'&&msg.online.every(Boolean)
- const keep=visible&&locked&&handFaces.length>0&&(pending||arriving||game.prompt?.kind==='SELECT_PLACE'||game.links?.length||
+ const keep=visible&&locked&&handFaces.length>0&&(table?.visible||pending||arriving||game.prompt?.kind==='SELECT_PLACE'||game.links?.length||
   game.events.some(e=>['draw','chain','solving','resolve','reveal'].includes(e.kind))||
   handOrigins(game.sides[seat].hand).includes(-1))
  controls.hidden=!visible||!!(locked&&!keep)
