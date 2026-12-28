@@ -1,9 +1,9 @@
 import {availableBacks} from '../effects/backlight70.js'
 import {effectAim} from './effect-aim.js'
+import {fieldTarget} from './field-target.js'
 const $=id=>document.getElementById(id)
 const key=t=>t?t.p+':'+t.i:''
-const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
-export function fieldAim({get,send,answer,points,pick,highlight,anchor,inspect,close,name,seat,info}){
+export function fieldAim({get,send,answer,points,pick,highlight,inspect,close,name,seat,info,leave}){
  const world=$('world'),box=document.createElement('div')
  box.id='fieldAim'
  box.innerHTML='<svg viewBox="0 0 1600 900"><path/><circle r="8"/></svg><div></div><strong></strong>'
@@ -11,10 +11,10 @@ export function fieldAim({get,send,answer,points,pick,highlight,anchor,inspect,c
  const path=box.querySelector('path'),end=box.querySelector('circle'),hint=box.querySelector('strong'),pins=box.querySelector('div')
  const effects=effectAim(seat,name)
  let request=0,retry
- let aim=null,mouse=null,pressed=null,hover=null,last=null
+ let aim=null,mouse=null,pressed=null,hover=null,lock=null
  function cancel(){
   clearTimeout(retry)
-  aim=pressed=hover=last=null;box.hidden=true;pins.replaceChildren()
+  aim=pressed=hover=lock=null;box.hidden=true;pins.replaceChildren()
   delete world.dataset.aim;delete world.dataset.snap
  }
  cancel()
@@ -26,28 +26,14 @@ export function fieldAim({get,send,answer,points,pick,highlight,anchor,inspect,c
  const attack=(q,t)=>t?.p===0&&t.i<5&&q?.kind==='SELECT_BATTLECMD'?q.rows.findIndex(r=>r.slot===t.i&&r.label.startsWith('攻击 ')):-1
  function choose(m,list,q){
   if(!m)return null
-  const {live}=get()
-  const allowed=t=>!live||live.entries.some(a=>key(a)===key(t))
-  const raw=pick(m.x/800-1,1-m.y/450)
-  const exact=raw&&list.find(t=>key(t)===key(raw))
-  const old=hover&&list.find(t=>key(t)===key(hover))
-  let near=null,gap=Infinity
-  for(const t of list){
-   if(aim?!legal(t):t.i<0||!allowed(t))continue
-   if(!aim&&!exact&&effects.marker(t,m))return t
-   let d=dist(t,m)
-   if(aim&&Math.abs(t.x-m.x)<(t.i<0?38:16)&&Math.abs(t.y-52-m.y)<15)d=0
-   if(!aim&&attack(q,t)>=0){
-    const a=anchor(t)
-    if(a&&Math.abs(m.x-a.x)<44&&Math.abs(m.y-a.y+24)<17)d=0
-   }
-   if(d<gap&&d<(t.i<0?54:t.i<5?39:32)){near=t;gap=d}
-  }
-  // A protected monster must never redirect a click to its neighbour.
-  if(exact&&(aim&&!legal(exact)||!allowed(exact)))return null
-  const match=exact||near
-  if(old&&allowed(old)&&(!aim||legal(old))&&(!near||key(near)===key(old))&&last&&dist(m,last)<10&&dist(m,old)<(old.i<0?69:55)&&!exact)return old
-  return match
+  const {live,seq}=get()
+  const allowed=t=>aim?legal(t):t.i>=0&&(!live||live.entries.some(a=>key(a)===key(t)))
+  const marker=t=>aim?Math.abs(t.x-m.x)<(t.i<0?38:16)&&Math.abs(t.y-52-m.y)<15:effects.marker(t,m)
+  const now=performance.now()
+  const prior=lock&&lock.q===q&&lock.seq===seq&&lock.live===live&&lock.aim===aim?lock:null
+  const result=fieldTarget(list,m,pick(m.x/800-1,1-m.y/450),allowed,marker,prior,now)
+  lock=result?.held?prior:result?{q,seq,live,aim,at:now,mouse:m,target:result.target}:null
+  return result?.target??null
  }
  function current(e){
   const {q,enabled}=get()
@@ -55,7 +41,10 @@ export function fieldAim({get,send,answer,points,pick,highlight,anchor,inspect,c
   return choose(point(e),points(),q)
  }
  world.addEventListener('pointermove',e=>{mouse=point(e)})
- world.addEventListener('pointerleave',()=>{mouse=hover=last=null;pressed=null})
+ world.addEventListener('pointerleave',()=>{
+  if(hover&&$('context').hidden)leave()
+  mouse=hover=lock=null;pressed=null
+ })
  world.addEventListener('pointercancel',()=>{pressed=null})
  window.addEventListener('blur',()=>{mouse=null;cancel()})
  document.addEventListener('keydown',e=>{if(e.key==='Escape')cancel()})
@@ -69,13 +58,14 @@ export function fieldAim({get,send,answer,points,pick,highlight,anchor,inspect,c
   if(e.button!==0)return
   mouse=point(e)
   const t=current(e)
-  pressed={key:key(t),q:get().q,id:e.pointerId,aim}
+  const {q,seq,live}=get()
+  pressed={key:key(t),q,seq,live,id:e.pointerId,aim}
  })
  world.addEventListener('pointerup',e=>{
   if(e.button!==0)return
   const down=pressed;pressed=null
   const {q,seq,enabled}=get()
-  if(!enabled||!down||down.q!==q||e.pointerId!==down.id||aim!==down.aim)return
+  if(!enabled||!down||down.q!==q||down.seq!==seq||down.live!==get().live||e.pointerId!==down.id||aim!==down.aim)return
   const t=current(e)
   if(key(t)!==down.key)return
   if(aim){
@@ -120,17 +110,23 @@ export function fieldAim({get,send,answer,points,pick,highlight,anchor,inspect,c
   const {q,enabled,g,live}=get()
   if(!enabled||aim&&aim.q!==q)cancel()
   const show=enabled&&!aim&&!!(live||q?.rows.some(r=>[4,8].includes(r.zone)&&r.slot<5&&r.label.startsWith('发动')))
-  const list=enabled&&(mouse||aim||show)?points():[],marks=[]
+  const menu=$('context')
+  const selected=!menu.hidden&&menu.dataset.field
+  const list=enabled&&(mouse||aim||show||selected)?points():[],marks=[]
   const by=id=>list.find(t=>key(t)===id)
+  const focus=selected&&by(selected)
   const t=enabled&&mouse?choose(mouse,list,q):null
+  if(focus)marks.push({...focus,key:selected,color:0xffce59})
   if(key(t)!==key(hover)){
-   last=mouse
-   if(t&&!aim&&$('context').hidden&&(live||t.i>=5))info(g.sides[t.p^seat].field[t.i]?.code)
+   if(t&&t.i>=0){
+    const card=g.sides[t.p^seat].field[t.i]
+    if(card?.code&&(!t.p||card.position&5))info(card.code,card)
+    else info()
+   }else if(menu.hidden)leave()
   }
   hover=t
-  if(t){
-   const usable=q?.rows.some(r=>r.enemy===!!t.p&&r.zone===(t.i<5?4:8)&&r.slot===t.i%5)
-   marks.push({...t,key:key(t),color:aim?0xff7552:usable?0x53fff3:0xf2faff})
+  if(t&&t!==focus){
+   marks.push({...t,key:key(t),color:aim?0xff7552:0x53fff3})
   }
   effects.update(g,show?q:null,show?live:null,list,t,mouse,marks)
   if(world.dataset.hover!==key(t))world.dataset.hover=key(t)

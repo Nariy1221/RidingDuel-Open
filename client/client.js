@@ -733,7 +733,9 @@ const ui=interaction({seat,names,card:preview,lookup:code=>db[code],clear:clearC
   choices.push([timing.action(q,r),()=>choose(q,j)])
  })
  if(choices.length&&q?.multi&&validSum(q.multi,[...multi]))choices.push(['确定选择',()=>answer([...multi])])
- ui.menu(event?.currentTarget?.closest?.('.tableCard')||{p,i},name(code),choices)
+ const rect=$('world').getBoundingClientRect()
+ const point=event?.currentTarget===$('world')?{x:(event.clientX-rect.left)*1600/rect.width,y:(event.clientY-rect.top)*900/rect.height}:null
+ ui.menu(event?.currentTarget?.closest?.('.tableCard')||{p,i,point},name(code),choices)
 }})
 // These two permanent field cards never enter a player's hand or deck.
 for(const [id,world] of [['w1',1],['w2',2],['round',null]]){
@@ -748,8 +750,11 @@ for(const [id,world] of [['w1',1],['w2',2],['round',null]]){
 }
 const picks=selectionUI({seat,preferTable:()=>table?.active,forecastChoice,choose,answer,info,name,card:preview,lookup:id=>db[id],multi,refresh:render,valid:()=>validSum(game.prompt.multi,[...multi])})
 const aim=fieldAim({get:()=>({live:picks.live,g:game,q:game?.prompt,seq,canRespond:!busy&&!connection.pending&&msg?.stage==='duel'&&msg.online.every(Boolean),enabled:!!game&&!table?.visible&&!busy&&!fold&&!connection.pending&&msg?.stage==='duel'&&msg.online.every(Boolean)&&(!$('controls').dataset.pick||!!picks.live)&&!grave.visible()&&$('modal').hidden&&$('log').hidden&&!$('settings').open}),
- send,answer,seat,points:aimPoints,pick:pickField,highlight:highlightField,anchor:fieldAnchor,
- inspect:ui.fieldClick,close:ui.hideMenu,info,name})
+ send,answer,seat,points:aimPoints,pick:pickField,highlight:highlightField,
+ inspect:ui.fieldClick,close:ui.hideMenu,info:(code,state)=>{
+  clearTimeout(leaveTimer)
+  ui.show(code,state)
+ },leave:leaveCard,name})
 function answer(index,automatic=false){
  if(busy||connection.pending||!game?.prompt||!msg.online.every(Boolean))return
  if(!automatic){grave.close();ui.hideMenu();window.clearDrive()}

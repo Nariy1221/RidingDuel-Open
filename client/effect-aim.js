@@ -34,7 +34,10 @@ export function effectAim(seat,name){
   const set=(el,label)=>{if(el.textContent!==label)el.textContent=label}
   for(const [n,x] of options.entries()){
    const pin=buttons[n],at=by(id(x))
-   pin.hidden=!at
+   // Keep the existing ready glow and targeting markers. Only the hovered
+   // face-down back row card needs a floating activation label.
+   const covered=!live&&!q?.trigger&&x.i>=5&&!(g.sides[x.p^seat].field[x.i]?.position&5)
+   pin.hidden=!at||covered&&(!t||id(t)!==id(x))
    if(!at)continue
    const tune=live?.tune
    const num=order.indexOf(tune?x.i:x.index)+1

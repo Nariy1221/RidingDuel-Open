@@ -93,7 +93,7 @@ export function interaction({seat,names,card,lookup,clear,pick,fieldAnchor,inspe
  function menu(target,label,choices){
   anchor=target
   if(!(target instanceof Element)){
-   anchor={...target,point:fieldAnchor(target)}
+   anchor={...target,point:target.point||fieldAnchor(target)}
    popup.dataset.field=target.p+':'+target.i
   }else delete popup.dataset.field
   popup.replaceChildren()

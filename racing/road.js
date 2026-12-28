@@ -186,22 +186,8 @@ export function fieldAnchor({p,i}){
  if(v.z>1||v.z< -1)return null
  return {x:(1+v.x)*800,y:(1-v.y)*450}
 }
-export function pickField(x,y){
- pointerRay.setFromCamera({x,y},cam)
- const hits=[]
- for(const root of cards.children){
-  if(!root.visible)continue
-  const {p,i}=root.userData
-  const meshes=i<5?[...root.children[0].children,root.tag]:root.children.slice(0,2)
-  for(const m of meshes){
-   if(!m?.visible)continue
-   if(m.isMesh&&i<5&&!m.geometry.boundingSphere)m.geometry.computeBoundingSphere()
-   const hit=pointerRay.intersectObject(m,false)[0]
-   if(hit)hits.push({p,i,d:hit.distance})
-  }
- }
- return hits.sort((a,b)=>a.d-b.d)[0]
-}
+import {fieldHit} from './field-hit.js'
+export function pickField(x,y){return fieldHit(pointerRay,cam,cards,_projVec,x,y)}
 let dist=0,t=0,offset=0,speed=0,focus=0,side=0,foeLane=2.45,ebBend=0
 const wind=document.querySelector('#wind').getContext('2d')
 import {sprintGate} from './sprint-gate.js'
