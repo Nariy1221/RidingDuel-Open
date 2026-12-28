@@ -1,11 +1,11 @@
 import {createHash} from 'node:crypto'
-import {rulesVersion,matchesRulesVersion} from './rules-version.mjs'
+import {rulesVersion,matchesRulesVersion,matchesRecording} from './rules-version.mjs'
 import {Duel,stateHash} from './engine.mjs'
 import {read} from './card-data.mjs'
 export function verifyReplay(data){
  const legacy=data?.schema===1
  if(legacy?data.rulesVersion===rulesVersion||!matchesRulesVersion(data.rulesVersion):
-    data?.schema!==2||data.rulesVersion!==rulesVersion)throw Error('复盘版本不匹配')
+    data?.schema!==2||!matchesRecording(data.rulesVersion))throw Error('复盘版本不匹配')
  const {first,world,seed,decks,steps,winner}=data
  const list=(v,n,valid)=>Array.isArray(v)&&v.length===n&&v.every(valid)
  const cards=(v,n)=>Array.isArray(v)&&v.length<=n&&v.every(id=>Number.isSafeInteger(id)&&read(id))
