@@ -1,4 +1,6 @@
+import {entrance} from '../racing/tempo.mjs'
 import {startBatch} from './review-ui.js'
+import {elapsed} from '../effects/time20.js'
 import {installAgent} from './agent.js'
 import {toolbox} from './lab-tools.js'
 import {listTracks} from '../racing/tracks.mjs'
@@ -138,12 +140,33 @@ export function lab({initial,draw,codes,models,actors,db,actorIds,available,ensu
   if(e.code==='Space'){e.preventDefault();$('pause').click()}
   if(e.code==='KeyH')$('toggle').click()
  })
+ let syncResult
  function run(kind){
   if(!slots[slot])return note('请先在选中槽位放置怪兽')
   const p=+(slot>=5),i=slot%5,target=+$('target').value
   if(kind==='攻击'&&slots[slot]<0)return note('请先切换到攻击表示')
   cancel();play(true)
-  if(kind==='攻击'){
+  if(kind.startsWith('同调')){
+   const choice=({'同调骑行':'ride','同调特写':'close','同调专场':'blue'})[kind]
+   const tuners=[],others=[]
+   for(let j=0;j<5;j++){
+    const n=5*p+j,code=codeAt(n)
+    if(!code)continue
+    const tuner=!!(db[code].type&4096)
+    ;(tuner?tuners:others).push({j,code,tuner,level:db[code].level})
+    state.departures.set(idx(n),'material');slots[n]=0
+   }
+   // 跟随原版骑行与特写的时序，保持实战渲染代码独立。
+   const anime=choice==='blue',lead=anime?0:.36
+   const stage20={result:syncResult,tuners,others,choice,anime,lead,seconds:elapsed(8,anime)+lead}
+   const plan={...entrance(state.tempo,true,false),start:stage20.seconds,stage20}
+   slots[slot]=syncResult
+   state.cast={p,i,sync:true,age:0}
+   const prior=state.arrivals
+   state.arrivals=new Map([[idx(slot),{sync:true,plan,counts:{count:tuners.reduce((a,t)=>a+t.level,0),stars:others.reduce((a,t)=>a+t.level,0)}}]])
+   try{redraw()}finally{state.arrivals=prior}
+   select(slot)
+  }else if(kind==='攻击'){
    const sides=state.fields.map((row,a)=>({field:row.map((id,k)=>id==null?null:{...db[codes[id]],code:codes[id],position:state.def[a].has(k)?4:1})}))
    const j=target%5,hit=beats({events:[{kind:'strike',p,i,j}],sides})[0]
    state.action=idx(slot);state.target=target<0?-1:idx(target)
@@ -161,6 +184,10 @@ export function lab({initial,draw,codes,models,actors,db,actorIds,available,ensu
  async function restore(x){
   if(x?.version!==1||!tracks.some(t=>t.id===x.track)||!Number.isFinite(x.meters)||!Number.isFinite(x.speed)||![.25,.5,1,2].includes(x.rate)||!Number.isInteger(x.slot)||x.slot<0||x.slot>9||!Array.isArray(x.slots)||x.slots.length!==10||!x.slots.every(c=>Number.isInteger(c)&&(!c||db[Math.abs(c)]?.type&1)))throw Error()
   play(false);tools?.apply(x.tools);route(x.track);setSpeed(x.speed);jump(x.meters);$('rate').value=x.rate
+  if(x.result&&x.slots.some(Boolean)){
+   syncResult=x.result
+   await Promise.all([loadCards([x.result,...x.slots.map(Math.abs).filter(Boolean)]),ensureModel(x.result)])
+  }
   await place(x.slots,x.slot)
   if([...$('target').options].some(o=>+o.value===x.target))$('target').value=x.target
   note(slots.some(c=>c&&!pool.includes(Math.abs(c)))?'已恢复 · 缺少专属模型的卡使用基础外观':'场景已恢复 · 点继续播放')

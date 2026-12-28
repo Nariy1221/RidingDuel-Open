@@ -194,9 +194,12 @@ export function toolbox({root,$,simulate,note,options,db,snapshot,restore,place,
    setSlots([...base.slots]);redraw();select(base.slot);$('target').value=base.target;jump(base.meters)
   }
   clear();played=false;age=0;silence()
-  const len=({'抽卡':2.1,'出牌':1.4,'受击':1.6,'翻车':6,'登场':6,'破坏':4,'攻击':5})[kind]
+  const len=kind.startsWith('同调')?7:({'抽卡':2.1,'出牌':1.4,'受击':1.6,'翻车':6,'登场':6,'破坏':4,'攻击':5})[kind]
   $('timeline').max=len
-  if(!isRider)run(kind)
+  if(!isRider){
+   if(replay&&kind.startsWith('同调')){action=null;try{simulate(0)}finally{action={kind,base,p}}}
+   run(kind)
+  }
   else{
    state.active=p
    if(kind==='抽卡'){state.drawTime=0;state.drawOwner=p;state.drawId=now()}
