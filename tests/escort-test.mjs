@@ -1,3 +1,4 @@
+import './escort-pitch-test.mjs'
 import './cruise-motion-test.mjs'
 import './escort-shadow-test.mjs'
 import './road-escort-test.mjs'
