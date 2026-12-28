@@ -1,3 +1,4 @@
+import {escortLane} from './visual-rail.js'
 import {roadSpace,groundAnchor} from './road-space.js'
 import {projectBody} from './body-anchor.js'
 import {groupView} from '../racing/rider-view.js'
@@ -598,7 +599,10 @@ export function formation(scene,renderer){
      if(course?.surface&&!active){
       const z=o.position.z
       const frame=line?.big&&course.flightSurface?course.flightSurface(z):course.surface(z)
-      o.position.set(anchor.x-road.xAt(z),o.position.y,0).applyMatrix4(frame)
+      const x=anchor.x-road.xAt(z)
+      const rig=line&&!line.big&&course.escortFrame?.(z,frame)
+      const lateral=rig?escortLane(frame,rig,x,road.space.width(z),line.w*.46+.28):x
+      o.position.set(lateral,o.position.y,0).applyMatrix4(frame)
       o.rotation.y+=road.yawAt(z)
       o.quaternion.premultiply(_roadTurn.setFromRotationMatrix(frame))
       groundAnchor(o,road.space,z)

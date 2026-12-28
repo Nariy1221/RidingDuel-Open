@@ -131,7 +131,7 @@ export function loadCourses(get,skipped,art=new Map()){
     (anime?'anime&&world':'null')+",dist)"+road.slice(finish+gate.length))
   }
   if(modules.has(sceneKey))modules.set(sceneKey,shareChaseRail(modules.get(sceneKey).toString().replace(
-   'place,surface,heightAt:z','place,surface,coverAt:(m,span)=>active?.cover?.(m,span)??0,escortRoof:(m,top,span)=>active?.cover?.drop?.(m,top,span)??0,flightSurface(z){return stable&&rail?mat().multiplyMatrices(inverse,rail.frame(dist-z)):surface(z)},get model70(){return active?.model},get courseNumber(){return active?.path.number},heightAt:z')))
+   'place,surface,heightAt:z','place,surface,coverAt:(m,span)=>active?.cover?.(m,span)??0,escortRoof:(m,top,span)=>active?.cover?.drop?.(m,top,span)??0,escortFrame(z,local){return stable&&rail?mat().multiplyMatrices(inverse,chaseFrame(dist-z,mat().multiplyMatrices(frame,local))):null},flightSurface(z){return stable&&rail?mat().multiplyMatrices(inverse,rail.frame(dist-z)):surface(z)},get model70(){return active?.model},get courseNumber(){return active?.path.number},heightAt:z')))
   if(modules.has(roadKey))modules.set(roadKey,speedBuild(modules.get(roadKey).toString()
    .replace('state.wiiRoof=wii.enabled?', 'state.escortPortal=null;state.wiiRoof=wii.enabled?')
    .replace('course:wii.enabled?wii:null','course:wii.enabled?wii:null,pavement:typeof anime!=="undefined"&&anime&&world?world.pavement:null')

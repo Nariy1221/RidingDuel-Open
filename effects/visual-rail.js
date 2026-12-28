@@ -5,6 +5,9 @@ const delta=new T.Vector3(),up=new T.Vector3(0,1,0),turn=new T.Quaternion()
 // Constrain the rail origin once per station, before both placement and
 // camera composition. Keep the filtered orientation, grade and lookahead.
 const origin=new T.Vector3(),axis=new T.Vector3(),tangent=new T.Vector3()
+export function railMargin(width,sweep=0){
+ return Math.min(width*.24,Math.max(0,width-2.95-sweep))
+}
 export function safeFrame(road,rig,width){
  axis.setFromMatrixColumn(road,0)
  tangent.setFromMatrixColumn(road,2)
@@ -13,8 +16,7 @@ export function safeFrame(road,rig,width){
  // Reserve the inner shoulder for steering and the swept bike footprint.
  // A large disagreement in tangents costs additional clearance at the axles.
  const sweep=1.6*Math.abs(tangent.dot(side.setFromMatrixColumn(rig,0)))
- const room=Math.max(0,width-2.95-sweep)
- const limit=Math.min(width*.24,room)
+ const limit=railMargin(width,sweep)
  const shift=T.MathUtils.clamp(drift,-limit,limit)
  rig.setPosition(origin.setFromMatrixPosition(rig).addScaledVector(axis,shift-drift))
  return rig
@@ -60,6 +62,17 @@ export function visualLane(b,max,road,rig){
  b.chaseX=lateral-centre
  b.chaseYaw=T.MathUtils.clamp(yaw,-.12,.12)
  return {x:T.MathUtils.clamp(lateral,-max,max),z:-delta.dot(forward)}
+}
+
+// Ground escorts follow the same visual centre as the bikes at their own
+// station. Resolve the lateral coordinate on the real banked road plane;
+// do not borrow the filtered camera elevation or translate through a wall.
+export function escortLane(road,rig,x,width,half){
+ if(!rig)return x
+ right.setFromMatrixColumn(road,0)
+ const centre=origin.setFromMatrixPosition(rig).sub(delta.setFromMatrixPosition(road)).dot(right)
+ const bound=Math.max(Math.abs(x),width-half)
+ return T.MathUtils.clamp(x+centre,-bound,bound)
 }
 
 // Formation uses road-local world positions for the board. Only the

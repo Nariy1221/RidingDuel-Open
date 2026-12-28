@@ -1,5 +1,6 @@
 import {MathUtils as M} from 'three'
 
+import {railMargin} from './visual-rail.js'
 import {roadSpace} from './road-space.js'
 
 function column(groups,space,s,speed){
@@ -63,9 +64,12 @@ export function plan70(lines,me,foe,road,s,roof,width,dt){
   // Horizontal reordering only. Roof sensors must never command a climb.
   slot.rise=0
   slot.tight=slot.column=mix
-  const lane=M.clamp(sign*(bike.position.x-road.xAt(bz))-2.4,-1.4,1.4)
+  const lane=M.clamp(sign*(bike.chaseX??(bike.position.x-road.xAt(bz)))-2.4,-1.4,1.4)
   const roll=M.clamp(road.turn,-1,1)
-  const outside=Math.max(3.4,Math.min(width,6.7))
+  // Reserve the shared rail's maximum sideways travel in a confined lane.
+  // Keep the allocation independent of the instantaneous road ripple.
+  const reserve=bike.chaseX!=null&&road.course?.escortFrame?railMargin(width):0
+  const outside=Math.max(reserve?2.4:3.4,Math.min(width-reserve,6.7))
   const trailer=Math.max(0,bz)
   const lag=.93*trailer*M.smoothstep(trailer,0,4)
   if(r.big){

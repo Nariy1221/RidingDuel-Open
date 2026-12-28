@@ -27,3 +27,12 @@ export const fullPillar=7.32
 export function pillarCut(lead,anime){
  return lead+elapsed(fullPillar,anime)+.15
 }
+
+// The end of the camera move is not the end of the shot. Both inserts
+// retain ownership through full beam width and the same wall-clock hold.
+export function insertView(choice,time,age,cutAt){
+ if(age>=cutAt)return 'ride'
+ if(choice==='close'&&time>=2.74)return 'close'
+ if(choice==='blue'&&age>=.49)return 'blue'
+ return 'ride'
+}

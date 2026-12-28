@@ -6,7 +6,7 @@ import {section,fitRadius} from './ring-fit.js'
 import {monster} from './monster.js'
 import {bindMotion} from './actor-motion.js'
 import {animatedActor} from './actor.js'
-import {elapsed,frame20,fullPillar,pillarCut} from './time20.js'
+import {elapsed,frame20,fullPillar,pillarCut,insertView} from './time20.js'
 import * as T from 'three'
 import {equation} from './equation20.js'
 import {vert as bv,frag as bf,composite} from './gold20.js'
@@ -489,8 +489,9 @@ let cutSide=1,inShot=false,shotCamera
    ;(s.cues??=[]).push(active.marker)
    active.marker=null
   }
-  const cutAt=active.choice==='close'?lead+elapsed(6.37,false):pillarCut(lead,e.stage20.anime)
-  const blue=active.choice==='blue'&&age>=.49&&age<cutAt
+  const cutAt=pillarCut(lead,e.stage20.anime)
+  const view=insertView(active.choice,time,age,cutAt)
+  const blue=view==='blue'
   active.blue=blue;active.time=time;active.n=n;active.r=ringCount;active.b=b
   $('skip20').hidden=active.choice==='ride'||age>=cutAt
   $('app').toggleAttribute('data-studio',blue)
@@ -671,7 +672,7 @@ let cutSide=1,inShot=false,shotCamera
   const o=list[j+tuners.length];o.show(time,3.48,2.78,-2.82,1-f(5.61,6.35),gate,0,1)
   path(o.root,lerp(-1.85,-middle-1.85-(j-1)*3,f(2.2,4.13)),height+.68*(1-lift))
  }
- const insert=active.choice==='close'&&time>=2.74&&time<6.37
+ const insert=view==='close'
  document.body.dataset.view=insert?'close':'ride'
  if(insert){
   shotCamera=cam
@@ -683,12 +684,12 @@ let cutSide=1,inShot=false,shotCamera
  // Change axes under full coverage, then reveal the live riding view.
  const delta=age-cutAt
  active.reveal=delta>=0
- active.cover=active.choice!=='blue'?0:ss(delta,-.25,-.045)*(1-ss(delta,.035,.33))
+ active.cover=active.choice==='ride'?0:ss(delta,-.25,-.045)*(1-ss(delta,.035,.33))
  if(active.cover>0){
   if(blue)line.set(-.287*16/9,.958,0)
   else{
    cam.updateMatrixWorld()
-   const depth=12
+   const depth=insert?middle:12
    const project=d=>new T.Vector3(root.position.x+curve(-d),height,z0-d).project(cam)
    const a=project(depth),b=project(depth+3)
    line.set(a.y-b.y,b.x-a.x,0)
@@ -727,7 +728,7 @@ let cutSide=1,inShot=false,shotCamera
  })
  const parts=others.map(m=>m.level)
  const levels=[...tuners.map(m=>m.level),...parts]
- overlayView.update(s,active.id,active.choice,blue?'blue':insert?'close':'ride',time,levels)
+ overlayView.update(s,active.id,active.choice,view,time,levels)
  document.body.dataset.stars=lit
  document.body.dataset.rings=hoops.filter(h=>h.visible&&h.scale.x>.01).length
  pillar.update({time,age,insert,blast,clear,radius,height,curve,cameraZ:cam.position.z-z0,cameraX:cam.position.x-root.position.x,cameraY:cam.position.y})

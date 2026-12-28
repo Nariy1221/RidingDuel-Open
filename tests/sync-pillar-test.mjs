@@ -31,3 +31,11 @@ for(const cameraX of [-4.25,0,3.85])for(const cameraZ of [7,15,24])for(const rad
  assert(!shaft.visible)
 }
 console.log('PASS pillar timing, 18 camera and clearance cases')
+
+import {insertView} from '../effects/time20.js'
+for(const mode of ['ride','close','blue']){
+ const anime=mode==='blue',cut=pillarCut(.36,anime)
+ for(const age of [cut-.15,cut-.001,cut,cut+.01]){
+  assert.equal(insertView(mode,frame20(age-.36,anime),age,cut),age<cut?mode:'ride')
+ }
+}

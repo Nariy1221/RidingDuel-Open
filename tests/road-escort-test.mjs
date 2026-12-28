@@ -88,3 +88,20 @@ for(const size of [2,8]){
  }
 }
 console.log('PASS: torso clearance, unclipped small actor, forward/reverse continuous roof, no wing-driven lift')
+
+import {safeFrame,escortLane,railMargin} from '../effects/visual-rail.js'
+for(const bank of [-.22,0,.3])for(const sign of [-1,1]){
+ const road=new T.Matrix4().makeRotationZ(bank).setPosition(10,2,-18)
+ const right=new T.Vector3().setFromMatrixColumn(road,0)
+ const origin=new T.Vector3().setFromMatrixPosition(road)
+ const width=4.35,half=.95
+ for(const drift of [-1,-.5,0,.5,1]){
+  const rig=safeFrame(road,road.clone().setPosition(origin.clone().addScaledVector(right,drift)),width)
+  const x=sign*(width-half-railMargin(width))
+  const mapped=escortLane(road,rig,x,width,half)
+  assert.ok(Math.abs(mapped)+half<=width+1e-6)
+  assert.ok(Math.abs(mapped-drift-x)<1e-6)
+  assert.equal(escortLane(road,null,x,width,half),x)
+  assert.ok(Math.abs(escortLane(road,rig,sign*(width-half),width,half))<=width-half)
+ }
+}
