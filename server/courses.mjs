@@ -92,6 +92,21 @@ export function loadCourses(get,skipped,art=new Map()){
   }
   // Both verified variants must expose the same tunnel and visibility hooks.
   const roadKey=resolve(base,'racing/road.js'),sceneKey=resolve(base,'racing/wii-scene.js')
+  // Use the district's own section boundaries and station units for escorts.
+  // Camera and vehicle clearance retain the original short lookahead.
+  const district=resolve(base,'racing/duel-district.js'),earth=resolve(base,'racing/earth-art.js')
+  if(modules.has(district)&&modules.has(earth)){
+   const art=modules.get(earth).toString(),source=modules.get(district).toString()
+   if(art.includes('station:()=>uni.travel.value/factor')&&source.includes('function cover(a,b,h,strength){')){
+    modules.set(earth,art.replace('station:()=>uni.travel.value/factor','stationScale:scale/factor,station:()=>uni.travel.value/factor'))
+    modules.set(district,source.replace('function cover(a,b,h,strength){',`function cover(a,b,h,strength){
+     if(strength>.54){
+      const ahead=(a-s)/art.stationScale,behind=(s-b)/art.stationScale
+      if(!state.escortPortal||Math.max(ahead,behind)<Math.max(state.escortPortal.ahead,state.escortPortal.behind))
+       state.escortPortal={ahead,behind,height:h}
+     }`))
+   }
+  }
   // Adapt the existing digest-verified course in memory. No new pack required.
   if(anime)modules.set(roadKey,anime.road.toString()
    .replace('riderView(cam,me,state)','riderView(cam,me,state,wii,curve)')
@@ -116,8 +131,10 @@ export function loadCourses(get,skipped,art=new Map()){
     (anime?'anime&&world':'null')+",dist)"+road.slice(finish+gate.length))
   }
   if(modules.has(sceneKey))modules.set(sceneKey,shareChaseRail(modules.get(sceneKey).toString().replace(
-   'place,surface,heightAt:z','place,surface,get model70(){return active?.model},get courseNumber(){return active?.path.number},heightAt:z')))
-  if(modules.has(roadKey))modules.set(roadKey,speedBuild(modules.get(roadKey).toString()))
+   'place,surface,heightAt:z','place,surface,coverAt:(m,span)=>active?.cover?.(m,span)??0,escortRoof:(m,top,span)=>active?.cover?.drop?.(m,top,span)??0,flightSurface(z){return stable&&rail?mat().multiplyMatrices(inverse,rail.frame(dist-z)):surface(z)},get model70(){return active?.model},get courseNumber(){return active?.path.number},heightAt:z')))
+  if(modules.has(roadKey))modules.set(roadKey,speedBuild(modules.get(roadKey).toString()
+   .replace('state.wiiRoof=wii.enabled?', 'state.escortPortal=null;state.wiiRoof=wii.enabled?')
+   .replace('course:wii.enabled?wii:null','course:wii.enabled?wii:null,pavement:typeof anime!=="undefined"&&anime&&world?world.pavement:null')))
   return {scenes,data,anime,install(build){
    build.onResolve({filter:/[.]m?js$/},args=>{
     if(!args.path.startsWith('.'))return
@@ -175,7 +192,9 @@ export function shareChaseRail(src){
  const place='function place(b,x,z){',pos='const pos=V(b.roadX,b.position.y+.012,0)'
  if(start<0||end<start||!src.includes(place)||!src.includes(pos))throw Error('Unknown chase renderer')
  const init=src.slice(start,end)
- return "import {adaptiveGuide} from '../effects/adaptive-guide.js'\n"+src.replace(init,'  ensureRail()\n')
+ return "import {surveyRoad} from '../effects/road-cover.js'\nimport {adaptiveGuide} from '../effects/adaptive-guide.js'\n"+src.replace(init,'  ensureRail()\n')
+  .replace('const pipe=managed?compileScene', 'const cover=surveyRoad(path,model,guide)\n  const pipe=managed?compileScene')
+  .replace('groups.set(id,{model,background,path,pipe,lab,rings','groups.set(id,{model,background,path,pipe,cover,lab,rings')
   .replace(place,'function ensureRail(){\n  const {path}=active\n'+init+' }\n function place(b,x,z,visualLane){')
   .replace('rail=chaseRail(path.length,at)','rail=chaseRail(path.length,adaptiveGuide(path,at,laneWidth))')
   .replace(pos,'if(stable&&visualLane)ensureRail()\n  const lane=stable&&visualLane?visualLane(b,max,mat().multiplyMatrices(frame,local),rail.frame(dist-z)):{x:b.roadX,z:0}\n  const pos=V(lane.x,b.position.y+.012,lane.z)')

@@ -970,5 +970,5 @@ function gatePose(z,out){
  out.makeBasis(across.applyQuaternion(inv),vertical.applyQuaternion(inv),forward.negate().applyQuaternion(inv))
  out.setPosition(center)
 }
-return {update,draw,ground,forwardPitch,gatePose}
+return {update,draw,ground,forwardPitch,gatePose,pavement:(x,z)=>height(x,z,station-z)}
 }

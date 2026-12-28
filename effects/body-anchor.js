@@ -83,7 +83,7 @@ function bind(root,body){
  return [...groups.values()]
 }
 
-export function bodyAnchor(root,out=new Vector3()){
+export function bodyAnchor(root,out=new Vector3(),extent=null){
  const body=root.children[0]
  if(!body?.visible)return null
  let entry=bindings.get(root)
@@ -102,7 +102,14 @@ export function bodyAnchor(root,out=new Vector3()){
   const pos=mesh.geometry.attributes.position
   for(const i of ids){
    v.fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld)
-   if(Number.isFinite(v.lengthSq())){out.add(v);count++}
+   if(Number.isFinite(v.lengthSq())){
+    if(extent){
+     const h=v.dot(extent.axis)
+     extent.high=Math.max(extent.high,h)
+     extent.low=Math.min(extent.low,h)
+    }
+    out.add(v);count++
+   }
   }
  }
  if(count)return out.divideScalar(count)
