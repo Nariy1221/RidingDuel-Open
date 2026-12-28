@@ -298,3 +298,76 @@ console.log('PASS simultaneous summons and sets each use one protected call')
  assert.deepEqual(log,[true,'world','shown',false])
 }
 console.log('PASS destruction timing, grouped exits, layers, stale completion and reset')
+
+// 连锁先反馈。只有同一批离场、变更姿态或交战的演员需要等登场结束。
+{
+ const flush=()=>new Promise(done=>setImmediate(done))
+ for(const seat of [0,1])for(const mode of ['sweep','frames','reset','other','position','target','attacker','direct']){
+  const before={sides:[0,1].map(()=>({field:Array(10).fill(null),hand:[]}))}
+  before.sides[1].field[2]={code:42,position:1}
+  const after=structuredClone(before)
+  const log=[]
+  let finish,retire
+  const entrance=new Promise(done=>{finish=done})
+  let active=true
+  const state={fields:[[],[]],departures:new Map(),
+   waitForEntries:matches=>{
+    if(active&&matches(1^seat,2)){log.push('waiting');return entrance}
+   }}
+  const chain={kind:'chain',link:1,p:1,i:2,zone:4,monster:true,code:42}
+  const leave={kind:'leave',p:0,i:5,why:'destroy'}
+  after.events=[chain]
+  if(mode==='position')after.sides[1].field[2].position=4
+  else if(['direct','target','attacker'].includes(mode)){
+   after.events=[{kind:'declare',p:0,i:2,j:mode==='target'?2:-1}]
+   if(mode==='attacker')after.events[0].p=1
+  }else{
+   after.events.push(leave)
+   if(mode!=='other'){
+    after.events.push({...leave,p:1,i:2})
+    after.sides[1].field[2]=null
+    if(mode==='frames')after.frames=[{at:0,...before}]
+   }
+  }
+  const presenter=createPresentation({
+   seat,names:[],current:()=>true,now:()=>0,wait:async()=>{},
+   assets:{level:noop,name:noop,codes:[],ensureModel:noop,loadCards:async()=>{}},sound:{voice:noop,tone:noop},
+   view:{announce:noop,say:noop,lock:v=>{if(!v)log.push('unlock')},failed:e=>{throw e},
+    chain:kind=>log.push(kind),battle:kind=>{if(kind==='declare')log.push(kind)},
+    settle:()=>log.push('settled'),commit:slice=>{
+     log.push('commit')
+     if(slice.events.includes(leave)&&mode==='sweep')state.waitForDestruction=()=>new Promise(done=>{retire=done})
+    }}
+  })
+  const playing=presenter.present(state,before,after,1)
+  await flush()
+  if(mode==='direct'||mode==='other'){
+   assert(!log.includes('waiting'))
+   assert.equal(log.at(-1),'unlock')
+  }else{
+   assert.equal(log.at(-1),'waiting',mode)
+   if(after.events.includes(chain))assert.equal(log[0],'build')
+   else assert(!log.includes('declare'))
+   assert.equal(log.filter(x=>x==='commit').length,mode==='frames'?1:0)
+   assert.equal(state.departures.size,0)
+   if(mode==='reset')presenter.reset()
+  }
+  active=false
+  finish()
+  await flush()
+  if(mode==='sweep'){
+   assert.equal(log.at(-1),'commit')
+   assert.equal(state.departures.size,2)
+   retire()
+  }
+  await playing
+  if(mode==='reset'){
+   assert.equal(log.at(-1),'waiting')
+   assert.equal(state.departures.size,0)
+  }else{
+   assert.deepEqual(log.slice(-2),['settled','unlock'])
+   if(!after.events.includes(chain))assert(log.includes('declare'))
+  }
+ }
+}
+console.log('PASS entry dependencies, link feedback, mirrored slots, frames and cancellation')
