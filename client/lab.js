@@ -14,7 +14,7 @@ export function lab({initial,draw,codes,models,actors,db,actorIds,available,ensu
  root.innerHTML=`<style>
  #app{left:var(--lab-left,50%)!important;transform:scale(var(--lab-scale)) translate(-50%,-50%)!important}
  #world,#wind{transform:none!important;visibility:visible!important;pointer-events:none!important}
- #app>:not(#world,#wind){display:none!important}
+ #app>:not(#world,#wind,[data-lab-close]>.equation){display:none!important}
  #lab{position:fixed;inset:0;pointer-events:none;font:14px/1.5 "Microsoft YaHei",sans-serif;color:#e8f4ff;z-index:50}
  #lab aside,#lab header,#lab footer,#lab #note{pointer-events:auto;background:#081422f5;border:1px solid #365166;border-radius:12px;padding:12px;box-shadow:0 8px 32px #0005}
  #lab aside{position:absolute;right:12px;top:64px;width:290px;bottom:82px;overflow:auto}
@@ -145,6 +145,7 @@ export function lab({initial,draw,codes,models,actors,db,actorIds,available,ensu
   const p=+(slot>=5),i=slot%5,target=+$('target').value
   if(kind==='攻击'&&slots[slot]<0)return note('请先切换到攻击表示')
   cancel();play(true)
+  document.getElementById('app').toggleAttribute('data-lab-close',kind==='同调特写')
   if(kind.startsWith('同调')){
    const choice=({'同调骑行':'ride','同调特写':'close','同调专场':'blue'})[kind]
    const anime=choice==='blue',lead=.36,seconds=lead+elapsed(8,anime)

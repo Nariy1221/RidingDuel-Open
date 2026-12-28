@@ -13,9 +13,13 @@ for(const aspect of [9/16,4/3,16/9])for(const side of [-1,1])for(const widths of
   return {root,size}
  })
  const shot={}
- for(let i=0;i<=20;i++){
+ for(const slope of [0,.25,-.25])for(let i=0;i<=20;i++){
   actors[0].root.rotation.y=i*.03
-  passCamera(cam,shot,group,actors,side,i/20,3,()=>0,1/60)
+  passCamera(cam,shot,group,actors,side,i/20,3,z=>slope*z,1/60)
+  const eye=cam.getWorldDirection(new T.Vector3()).negate()
+  assert(Math.abs(eye.y+Math.sin(Math.PI/60))<1e-6)
+  const angle=Math.atan2(eye.x,-eye.z)+Math.atan(slope)
+  assert(Math.abs(angle-side*76*Math.PI/180)<1e-6)
   for(const a of actors){
    const m=a.root.children[0].children[0],pos=m.geometry.attributes.position
    for(let j=0;j<pos.count;j++){
