@@ -88,7 +88,7 @@ article{max-height:825px;overflow:auto}
 </style><div id="app" inert><div id="flash20"></div><button id="skip20" hidden>跳过特写</button>
 <canvas id="world"></canvas><canvas id="wind" width="1600" height="900"></canvas><div id="shade"></div><div id="impact"></div>
 <header><div id="p0" class="player" style="--c:#72f4ff"></div><div id="center"><div id="round"></div><div id="phase"></div></div><div id="p1" class="player r" style="--c:#ffab73"></div></header>
-<div id="msg"></div><div id="tools"><button id="settingsOpen" aria-haspopup="dialog">⚙ 设置</button><button id="help">规则</button><button id="reset">重开</button></div>
+<div id="msg"></div><div id="tools"><button id="tableOpen" hidden>驾驶舱 <kbd>Z</kbd></button><button id="settingsOpen" aria-haspopup="dialog">⚙ 设置</button><button id="help">规则</button><button id="reset">重开</button></div>
 <dialog id="settings" aria-labelledby="settingsTitle">
 <div class="settingsHead"><strong id="settingsTitle">设置</strong><button id="settingsClose" aria-label="关闭设置" autofocus>×</button></div>
 <div class="settingsPane"><div class="settingsCols"><div>
@@ -129,7 +129,7 @@ article{max-height:825px;overflow:auto}
 <div class="pref">背景音乐<small id="noMusic">未找到 MP3</small><button id="music" role="switch" hidden>开</button></div>
 <label class="musicLevel" hidden>音乐音量<input type="range" id="musicVolume" aria-label="背景音乐音量" min="0" max="100" value="30"><output for="musicVolume">30%</output></label>
 </section>
-</div></div><div class="settingsUtils"><div class="pref">本机诊断<small>本机保留近期记录，不含手牌</small><button id="diagnostics">导出诊断包</button></div><div id="matchLinks" class="pref" hidden><span>对局</span><a href="/replays" target="_blank" rel="noopener" style="color:#78eee2">本地录像 ↗</a><button id="viewBoard" hidden>查看场况</button></div></div></div>
+</div></div><div class="settingsUtils"><div class="pref">本机诊断<small>本机保留近期记录，不含手牌</small><button id="diagnostics">导出诊断包</button></div><div id="matchLinks" class="pref" hidden><span>对局</span><a href="/replays" target="_blank" rel="noopener" style="color:#78eee2">本地录像 ↗</a></div></div></div>
 <footer>同调镜头从下次召唤起生效。打开设置时对局仍在进行。</footer>
 </dialog>
 <div id="field" hidden></div><div id="foe"></div>

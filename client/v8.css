@@ -558,3 +558,112 @@ use.attackEdge,use.attackGlow{--attack-tip:none}
 :is(.publicGain,.handTransfer) :is(img,canvas){display:block;width:100%;height:100%;border-radius:6px;box-shadow:0 0 0 2px #85fff0,0 0 28px #44ddd866}
 .publicGain span{position:absolute;left:50%;top:calc(100% + 10px);transform:translateX(-50%);white-space:nowrap;background:#061526ef;color:#dcfffa;padding:6px 16px;font-size:18px;border-radius:4px}
 #app:has(.publicGain) #msg{visibility:hidden}
+
+.duelTable .shell{position:absolute;inset:474px 44px -60px;clip-path:polygon(0 30%,12% 9%,32% 0,68% 0,88% 9%,100% 30%,95% 100%,5% 100%);background:linear-gradient(110deg,#8192a8,#182844 9%,#050b18 19%,#283957 50%,#050b18 81%,#182844 91%,#8192a8);z-index:-1}
+.duelTable .shell:after{content:"";position:absolute;inset:7px 5px 0;clip-path:inherit;background:linear-gradient(114deg,#25374c,#0b1122 22%,#172439 55%,#0a1225 78%,#34485d)}
+.duelTable .panel{position:absolute;background:linear-gradient(153deg,#172c47f7,#081325fc 77%);border:2px solid #69829f;box-shadow:0 0 0 5px #081123,0 0 0 7px #3e5069,0 17px 33px #02081ca8,inset 0 1px 8px #6aa8cf16;border-radius:16px}
+.duelTable .boards{--a:#77f8ff;left:417px;width:766px;padding:9px 16px 13px;border-color:var(--a);top:425px;transform:perspective(1120px) rotateX(12deg)}
+.duelTable .foe{--a:#ffad84;top:111px;transform:perspective(1400px) rotateX(-6deg)}
+.duelTable .label{height:38px;display:flex;align-items:center;color:var(--a);font-size:19px;gap:13px;padding-bottom:7px}
+.duelTable .label strong{letter-spacing:2px}
+.duelTable .label small{font-size:15px;color:#bdcde1}
+.duelTable .label b{margin-left:auto;letter-spacing:1px;font:700 21px Consolas,monospace}
+.duelTable .label i{font-style:normal;color:#69819c}
+.duelTable .pilot{width:74px;height:33px;clip-path:polygon(12% 0,100% 0,88% 100%,0 100%);background-size:490%;background-position:49% 35%}
+.duelTable .foe .pilot{background-position:59% 32%}
+.duelTable .row{display:grid;grid-template-columns:86px repeat(5,1fr) 86px;gap:10px}
+.duelTable .row+.row{margin-top:9px}
+.duelTable .slot{height:106px;position:relative;display:grid;place-items:center;border-radius:6px;background:linear-gradient(150deg,#0c192d,#101d32);border:1px solid #364e6b;color:#627c97;font-size:15px}
+.duelTable .slot img{max-width:100%;height:102px;box-shadow:0 2px 6px #0009}
+.duelTable .slot.def img{height:93px;rotate:90deg}
+.duelTable .slot.face{background:#081323}
+.duelTable .slot .stat{position:absolute;bottom:0;left:0;right:0;font-size:14px;background:#050f1ff2;color:#fff;text-align:center;padding:1px 0;font-weight:bold;line-height:18px;border-radius:0 0 5px 5px}
+.duelTable .stat i{font-style:normal;color:var(--a);margin-right:6px}
+.duelTable .slot.focus{outline:2px solid var(--a);box-shadow:0 0 14px #71edf876;background:#1b465d}
+.duelTable .slot.zone{border:1px dashed #4d6682;background:#1b2b4380;display:flex;justify-content:center;gap:3px;flex-direction:column;color:#b1c5da}
+.duelTable .zone b{font:700 24px Consolas,monospace;color:#e2effe}
+.duelTable .zone kbd{font-size:13px;line-height:17px;color:var(--a);border-color:#597f96}
+.duelTable kbd{font:600 15px Consolas,monospace;border:1px solid #6385a5;border-radius:4px;padding:1px 6px;color:#bcf0ff}
+.duelTable .feed{right:44px;top:147px;width:318px;padding:13px}
+.duelTable .feed img{width:100%;display:block;margin-top:10px;border-radius:6px}
+.duelTable .feed span{color:#77f2ff;font:700 16px Consolas;letter-spacing:1px}
+.duelTable .feed small{color:#c9ddf4;float:right;font-size:15px}
+.duelTable .lip{position:absolute;bottom:0;left:425px;width:750px;height:24px;background:linear-gradient(#74dce0,#425e7c 12%,#11213b 24%,#263852);clip-path:polygon(0 0,100% 0,95% 100%,5% 100%)}
+.duelTable .wrist{position:absolute;bottom:-18px;left:290px;transform:rotate(-15deg) skewX(-6deg);width:136px;height:164px;border:5px solid #465a76;background:linear-gradient(130deg,#081728,#273d5d);box-shadow:0 0 0 5px #0a1324,0 16px 0 12px #182238;border-radius:18px;text-align:center;padding:10px;font-size:14px;color:#98faff}
+.duelTable .wrist img{display:block;height:96px;margin:6px auto;box-shadow:3px 3px #668199,6px 6px #273e5c}
+
+#app .duelTable{position:absolute;inset:0;pointer-events:none;isolation:isolate;animation:extraIn .14s ease-out}
+.duelTable[hidden]{display:none}
+.duelTable .panel{pointer-events:auto}
+.duelTable .slot.zone{font-size:15px;padding:0}
+.duelTable .slot.tableCard{padding:0;background:#09182a;opacity:1;overflow:hidden}
+.duelTable .slot :is(canvas,img){width:auto;max-width:100%;height:102px;display:block}
+.duelTable .slot.def :is(canvas,img){height:92px;rotate:90deg}
+.duelTable .slot.ready{border-color:var(--a);box-shadow:inset 0 0 12px #8cffff24}
+.duelTable button.slot:enabled:is(:hover,:focus-visible),.duelTable .dropping{outline:2px solid #86fbff;box-shadow:0 0 14px #71edf876;background:#1b465d}
+.duelTable .slot.dim{opacity:.48}
+.duelTable .tableCard[aria-pressed=true]{outline:3px solid #ffdc70;box-shadow:0 0 16px #ffc5427a}
+.duelTable .tableCard[aria-pressed=true] .stat{color:#ffdf75}
+.duelTable .stat{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.duelTable .tableMid{position:absolute;top:397px;left:420px;width:760px;max-height:33px;font-size:14px;background:#041528ed;overflow:auto}
+.duelTable .tableMid:empty{display:none}
+#app .duelTable button.feed{font-size:16px;text-align:left;color:white;opacity:1;background:linear-gradient(153deg,#172c47fa,#081325fc 77%);border:2px solid #69829f;border-radius:16px}
+#app .duelTable button.feed:enabled:hover{background:#172c47;border-color:#8effff}
+#app .duelTable button.slot{border-radius:6px;border:1px solid #425972;background:#0b1729;color:#d7e6f5}
+#app .duelTable button.slot.ready{outline:2px solid #7ff6ed;box-shadow:inset 0 0 12px #52e6ec38}
+#app .duelTable button.slot.dim{opacity:.47}
+#app .duelTable button.slot[aria-pressed=true]{outline-color:#ffdc70}
+#app .duelTable .slot.tableCard:disabled{cursor:default}
+#app .duelTable .feed:disabled{cursor:default}
+#app .cockpitExit{display:none}
+.duelTable .feed canvas{display:block;width:100%;height:auto;margin-top:10px;border-radius:6px}
+.duelTable .wrist :is(canvas,img){display:block;width:68px;height:96px;margin:6px auto}
+#app:has(.zoneShelf:not([hidden])) .duelTable{visibility:hidden}
+#app:has(.duelTable:not([hidden])){
+ & :is(#foe,#msg,#actionNote,#info,.zoneDock,#interval,.mutedMonster,#field){display:none}
+ & header{visibility:hidden}
+ & #tools{top:22px;right:38px}
+ & #tableOpen{background:#175975;color:#a6fffb}
+ & #timing{top:24px}
+ & #controls{z-index:2;bottom:13px;left:0;right:0;justify-content:center}
+ & #hand{max-width:820px;padding:0}
+ & #hand .handStrip .card{rotate:var(--tilt);transform-origin:center bottom}
+ & #hand .handStrip .card small{display:none}
+ & #hand .handStrip .card :is(canvas,img){height:149px;width:105px}
+ & #controls:not(.asking,.respond) #ops{position:absolute;right:55px;bottom:182px;width:294px;padding:18px;max-height:282px;min-height:200px;overflow:auto;scrollbar-width:thin;scrollbar-color:#599ba9 #112337}
+ & #ops .fieldCommand{display:none}
+ & #ops .actionList:not(:has(button:not(.fieldCommand))){display:none}
+ & #ops .actionBar{display:grid;grid-template-columns:1fr;gap:7px}
+ & #ops .actionBar button{margin:0;padding:10px}
+ & #speedbox{left:46px;bottom:40px;z-index:2}
+ & #large:not([hidden]),& .worldRail{top:132px;left:52px;width:300px;max-height:550px;padding:15px 18px}
+ & #large :is(canvas,img){width:185px}
+ & #large strong{font-size:21px}
+ & #large .cardText{font-size:16px}
+ & #large:not([hidden]),& .worldRail,& #controls:not(.asking,.respond) #ops{background:linear-gradient(153deg,#172c47fa,#081325fc 77%);border:2px solid #69829f;box-shadow:0 0 0 5px #081123,0 0 0 7px #3e5069,0 17px 33px #02081ca8;border-radius:16px}
+ & #controls[data-pick] #hand,& .duelMat,& .attackRow,& #linkStage{display:none}
+ & .fieldPick{pointer-events:none;background:none}
+ & .attackPanel{top:797px;padding:8px 24px}
+ & .attackPanel .attackSource{margin:0}
+ &:has(#controls[data-pick=field]) .pickBar:not([hidden]){top:746px;max-width:1260px;white-space:normal}
+ & .attackSource:before,& #battleGuide{display:none}
+ & #controls:not(.asking,.respond) #ops .cockpitExit{display:block;color:#c8f6ff;background:#213853;padding:10px}
+ & #controls:not(.asking,.respond) #ops .cockpitExit:hover{background:#2d536e}
+ & #ops .cockpitExit kbd{margin-left:8px}
+ & #ops .actionList{max-height:110px}
+ & #ops .actionList.columns{grid-template-columns:1fr}
+ & #ops .actionBar button.main{background:#83eff7;color:#071e31}
+ & .cockpitTurn{position:absolute;top:28px;left:46px;font-size:20px;font-weight:700;color:#e7f6ff;text-shadow:0 2px 7px #031020}
+ & .fieldPick.leaving{display:none}
+ &:has(.choosing) #tools{visibility:hidden}
+ & #controls[data-pick] #ops{display:none}
+}
+#app .duelTable .shell{z-index:-1}
+#app #tools #tableOpen[hidden]{display:none}
+#app #tools:has(#tableOpen:not([hidden])) button{padding-inline:7px}
+
+.extraTab small:after{content:' E'}
+#graveBtn small:after{content:' G'}
+#banishedBtn small:after{content:' X'}
+#hand .zoneDock .zoneTab small{font-size:15px}
+.zoneTab small:after{color:#84dcd9;font-size:13px}

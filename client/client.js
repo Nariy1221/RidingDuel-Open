@@ -5,6 +5,7 @@ import {timingHint} from './timing-hint.js'
 import {extraDeck} from './extra-deck.js'
 import {handDrag} from './hand-drag.js'
 import {cockpit} from './response-v8.js'
+import {duelTable} from './duel-table.js'
 import {selectionUI} from './selection.js'
 import {validSum} from '../engine/material-sum.mjs'
 import {diagnostics,guardedFrames} from './diagnostics.js'
@@ -672,7 +673,7 @@ const ui=interaction({seat,names,card:preview,lookup:code=>db[code],clear:clearC
   choices.push([timing.action(q,r),()=>choose(q,j)])
  })
  if(choices.length&&q?.multi&&validSum(q.multi,[...multi]))choices.push(['确定选择',()=>answer([...multi])])
- ui.menu({p,i},name(code),choices)
+ ui.menu(event?.currentTarget?.closest?.('.tableCard')||{p,i},name(code),choices)
 }})
 // These two permanent field cards never enter a player's hand or deck.
 for(const [id,world] of [['w1',1],['w2',2],['round',null]]){
@@ -685,8 +686,8 @@ for(const [id,world] of [['w1',1],['w2',2],['round',null]]){
   if($('large').classList.contains('worldCard'))ui.show(game?focusCode():undefined)
  }
 }
-const picks=selectionUI({seat,forecastChoice,choose,answer,info,name,card:preview,lookup:id=>db[id],multi,refresh:render,valid:()=>validSum(game.prompt.multi,[...multi])})
-const aim=fieldAim({get:()=>({live:picks.live,g:game,q:game?.prompt,seq,canRespond:!busy&&!connection.pending&&msg?.stage==='duel'&&msg.online.every(Boolean),enabled:!!game&&!busy&&!fold&&!connection.pending&&msg?.stage==='duel'&&msg.online.every(Boolean)&&(!$('controls').dataset.pick||!!picks.live)&&!grave.visible()&&$('modal').hidden&&$('log').hidden&&!$('settings').open}),
+const picks=selectionUI({seat,preferTable:()=>table?.active,forecastChoice,choose,answer,info,name,card:preview,lookup:id=>db[id],multi,refresh:render,valid:()=>validSum(game.prompt.multi,[...multi])})
+const aim=fieldAim({get:()=>({live:picks.live,g:game,q:game?.prompt,seq,canRespond:!busy&&!connection.pending&&msg?.stage==='duel'&&msg.online.every(Boolean),enabled:!!game&&!table?.visible&&!busy&&!fold&&!connection.pending&&msg?.stage==='duel'&&msg.online.every(Boolean)&&(!$('controls').dataset.pick||!!picks.live)&&!grave.visible()&&$('modal').hidden&&$('log').hidden&&!$('settings').open}),
  send,answer,seat,points:aimPoints,pick:pickField,highlight:highlightField,anchor:fieldAnchor,
  inspect:ui.fieldClick,close:ui.hideMenu,info,name})
 function answer(index,automatic=false){
@@ -694,7 +695,7 @@ function answer(index,automatic=false){
  if(!automatic){grave.close();ui.hideMenu();window.clearDrive()}
  if(!connection.submit(seq,index))return
  aim.cancel()
- picks.dismiss()
+ picks.dismiss(table?.visible)
  $('slots').hidden=true
  displayControls(true)
  return true
@@ -702,6 +703,7 @@ function answer(index,automatic=false){
 // Preserve the last presented hand, never the next server hand, while waiting.
 function displayControls(pending,arriving=false){
  const controls=$('controls'),locked=busy||pending
+ if(locked)table?.suspend()
  const visible=!!game&&!fold&&msg.stage==='duel'&&msg.online.every(Boolean)
  const keep=visible&&locked&&handFaces.length>0&&(pending||arriving||game.prompt?.kind==='SELECT_PLACE'||game.links?.length||
   game.events.some(e=>['draw','chain','solving','resolve','reveal'].includes(e.kind))||
@@ -778,6 +780,7 @@ strip.onwheel=e=>{
  strip.scrollLeft+=(e.deltaY||e.deltaX)*(e.deltaMode===1?36:1)
 }
 const handFaces=[]
+let table
 // Match each copy once. A cost can shift every later slot, even for duplicate cards.
 function handOrigins(hand,incoming=[]){
  const remaining=handFaces.map(f=>f.code)
@@ -845,15 +848,10 @@ function syncPresentedHand(hand,draw=false,flights=null,travel=0,incoming=[]){
   ],{duration:540,delay:stagger*i,fill:'backwards',easing:'ease-in-out'})
  })
 }
-function refreshPublicHands(){
- for(const row of $('panel')?.querySelectorAll?.('[data-public-hand]')??[]){
-  const cards=game?.sides[Number(row.dataset.publicHand)]?.publicHand??[]
-  row.hidden=!cards.length
-  row.textContent=cards.length?'公开手牌　'+cards.map(name).join(' / '):''
- }
-}
 function render(){
- refreshPublicHands()
+ try{return renderMain()}finally{table?.paint()}
+}
+function renderMain(){
  drag.cancel();extra.reset()
  picks.reset(!busy&&!fold&&!connection.pending&&msg?.stage==='duel'&&msg.online.every(Boolean)?extra.prompt||game?.prompt:null)
  ui.hideMenu();grave.refresh()
@@ -871,7 +869,6 @@ function render(){
   (q.kind!=='SELECT_CHAIN'||q.forced||q.trigger||game.links.some(l=>l.done))))
  $('app').dataset.phase=s.phase
  $('matchLinks').hidden=!solo&&!game
- $('viewBoard').hidden=!game
  $('tools').hidden=stage==='count'&&!$('retryRender')
  $('tools').classList.toggle('lobby',waitRoom)
  $('start').hidden=!waitRoom;$('race').hidden=!['race','count'].includes(stage)
@@ -971,6 +968,7 @@ function render(){
   const motion=handFaces[i].motion
   if(motion?.playState==='running')motion.effect.target=b
   else delete handFaces[i].motion
+  b.style.setProperty('--tilt',Math.max(-6,Math.min(6,(i-(hand.length-1)/2)*2))+'deg')
   b.append(handFaces[i].canvas);b.setAttribute('aria-label',name(code));
   const caption=document.createElement('small');caption.textContent=name(code);b.append(caption);b.onmouseenter=b.onfocus=()=>info(code);b.onmouseleave=leaveCard
  })
@@ -1033,6 +1031,7 @@ function render(){
   const label=status?(r.direct?'直接攻击':status.used?'再攻击':'攻击')+' · '+name(r.code):r.direct?'直接攻击 · '+name(r.code):actionLabel(r)
   const fixed=/^(战斗阶段|主要阶段|结束回合|确认素材|取消$)/.test(label)
   const b=btn('ops',(multi.has(i)?'✓ ':'')+label,()=>choose(q,i),multi.has(i)?'on':/战斗阶段|^同调|确认素材/.test(label)?'main':'')
+  if([4,8].includes(r.zone)&&!r.enemy&&!status&&r.slot<5&&game.sides[seat].field[r.slot+(r.zone===8?5:0)]?.code)b.classList.add('fieldCommand')
   if(q.kind==='SELECT_BATTLECMD'&&r.label.startsWith('攻击 '))b.classList.add('attackChoice')
   if(status){
    const tag=document.createElement('span');tag.className='attempts'
@@ -1115,16 +1114,9 @@ settings.onclick=e=>{
 }
 settings.onclose=()=>$('settingsOpen').blur()
 if(solo)btn('matchLinks','本地双人',()=>location.assign('/'))
-$('viewBoard').onclick=()=>{
- if(!game)return
- settings.close()
- panel('场况 · 第 '+game.turn+' 回合',[seat,other].map(p=>{
-  const d=game.sides[p]
-  return '<h3>'+names[p]+'</h3><div class="line" data-public-hand="'+p+'"></div>'+['怪兽','魔陷'].map((t,k)=>'<div class="line">'+t+'　'+d.field.slice(k*5,k*5+5).map(c=>(c?(c.position&5?'':'盖·')+name(c.code)+(!k&&c.code&&(c.position&5)?' ★'+(c.level??db[c.code]?.level):''):'—')).join('　')+'</div>').join('')+'<div class="line">墓地　'+(d.grave.map(name).join(' / ')||'—')+'</div><small>额外 '+d.extra_size+'　'+d.extra.map(name).join(' / ')+'</small>'
- }).join(''))
- refreshPublicHands()
-}
 const grave=graveUI({seat,card,choose,menu:ui.menu,hover:code=>code?info(code):leaveCard(),get:()=>({game:game&&busy&&visibleBoard||game,db,busy:busy||connection.pending,multi,online:msg?.online.every(Boolean)}),clear:()=>{clearCardFocus();ui.hideMenu();window.clearDrive()}})
+table=duelTable({seat,names,media:LOBBY_MEDIA,selection:picks.cockpit,ui,grave,extra,card:preview,name,info,leave:leaveCard,clear:clearCardFocus,
+ get:()=>({game,world:msg?.world,online:!watching&&msg?.stage==='duel'&&msg.online.every(Boolean),busy:busy||connection.pending,fold})})
 import {musicControl} from './music.js'
 const timing=cockpit({seat,fieldAnchor,grave,choose,send:answer,name,show:info,card:preview,get:()=>({g:game,db,multi,valid:()=>validSum(game.prompt.multi,[...multi]),ready:!busy&&!connection.pending&&msg?.stage==='duel'&&msg.online.every(Boolean),rejected:connection.rejected})})
 const startMusic=musicControl($('music'))
@@ -1240,6 +1232,7 @@ function tick(now){
  // current presentation until the controls actually accept a response.
  s.interrupt20=!!(!busy&&game?.prompt&&game.prompt.kind!=='SELECT_IDLECMD'&&!game.summoning&&game.prompt.kind!=='SELECT_BATTLECMD')||!!s.fall||!!s.closeup||s.action>=0
  const speed=String(road(dt,s))
+ table.frame(now)
  if(audio)mix.roadside(moving&&!s.fall?roadsideView():null)
  aim.draw(now)
  drag.draw()
