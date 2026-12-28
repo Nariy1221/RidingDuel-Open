@@ -210,14 +210,14 @@ console.log('PASS simultaneous summons and sets each use one protected call')
  const board=()=>({sides:[0,1].map(()=>({hand:[],field:Array(10).fill(null)}))})
  const flush=()=>new Promise(done=>setImmediate(done))
  for(const tempo of ['full','standard','fast'])for(const mode of ['beat','exit','reset','supersede','frames','none']){
-  const locks=[],commits=[],ticks=[],retire=[]
+  const locks=[],commits=[],settled=[],ticks=[],retire=[]
   const state={tempo,fields:[[],[]],departures:new Map()}
   const g={...board(),events:sweep}
   if(mode==='frames')g.frames=[{at:1,...board()}]
   const presenter=createPresentation({
    seat:0,names:[],current:()=>true,now:()=>0,wait:ms=>new Promise(done=>ticks.push(done)),
    assets:{name:noop,codes:[],ensureModel:noop,loadCards:async()=>{}},sound:{voice:noop,tone:noop},
-   view:{say:noop,lock:v=>locks.push(v),failed:e=>{throw e},commit:slice=>{
+   view:{say:noop,lock:v=>locks.push(v),failed:e=>{throw e},settle:slice=>settled.push(slice),commit:slice=>{
     commits.push(slice)
     state.waitForDestruction=()=>mode==='none'?undefined:Promise.all(slice.events.map(()=>new Promise(done=>retire.push(done))))
    }}
@@ -225,6 +225,7 @@ console.log('PASS simultaneous summons and sets each use one protected call')
   const playing=presenter.present(state,board(),g,1)
   await flush()
   assert.equal(commits.length,1)
+  assert.deepEqual(settled,[])
   assert.equal(ticks.length,1)
   if(mode==='beat'){
    retire.splice(0).forEach(done=>done())
@@ -241,6 +242,7 @@ console.log('PASS simultaneous summons and sets each use one protected call')
    await flush()
    assert.equal(commits.length,mode==='supersede'?2:1)
    if(mode!=='supersede')assert.deepEqual(locks,[true])
+   assert.equal(settled.length,mode==='supersede'?1:0)
    last()
   }
   if(mode==='frames'){
@@ -250,7 +252,21 @@ console.log('PASS simultaneous summons and sets each use one protected call')
    retire.splice(0).forEach(done=>done())
   }
   await playing
+  assert.deepEqual(settled,mode==='reset'?[]:mode==='supersede'?commits.slice(1):commits)
   assert.equal(locks.filter(v=>!v).length,mode==='reset'?0:1)
  }
+}
+// A spent spell has no exit actor. Publish immediately without a phantom wait.
+{
+ const before={sides:[0,1].map(()=>({field:Array(10).fill(null),hand:[]}))}
+ const after=structuredClone(before)
+ before.sides[0].field[5]={position:1,code:1}
+ after.events=[{kind:'leave',p:0,i:5,why:'resolved'}]
+ const log=[]
+ await createPresentation({seat:0,names:[],current:()=>true,wait:async ms=>log.push(ms),
+  assets:{name:noop,codes:[],ensureModel:noop,loadCards:async()=>{}},sound:{voice:noop,tone:noop},
+  view:{lock:v=>log.push(v),commit:()=>log.push('world'),settle:()=>log.push('shown'),failed:e=>{throw e}}
+ }).present({fields:[[],[]],departures:new Map()},before,after,1)
+ assert.deepEqual(log,[true,'world','shown',false])
 }
 console.log('PASS destruction timing, grouped exits, layers, stale completion and reset')

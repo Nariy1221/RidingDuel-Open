@@ -9,7 +9,7 @@ import {duelTable} from './duel-table.js'
 import {selectionUI} from './selection.js'
 import {validSum} from '../engine/material-sum.mjs'
 import {diagnostics,guardedFrames} from './diagnostics.js'
-import {liveDelivery} from './live-delivery.js'
+import {liveDelivery,hasMovement} from './live-delivery.js'
 import {roomConnection} from './room-connection.js'
 import {createPresentation} from './presentation.js'
 import {loadout} from './loadout.js'
@@ -333,10 +333,10 @@ function receive(a){
   if(!game){if(watching){s.countdown=null;s.rev=0}track(a);s.x=s.race.x;s.finishFrame=true}
   stream.add(a,performance.now())
   if(a.game.prompt&&a.game.prompt.kind!=='SELECT_IDLECMD'&&settings.open)settings.close()
-  const old=game;game=a.game;picks.enter(game,old);guide.enter(game);visibleBoard=game.frames?.length?old:null;timing.enter(game,seq,old)
+  const old=game;game=a.game;picks.enter(game,old);guide.enter(game);visibleBoard=!a.still&&old&&hasMovement(game)?old:game;timing.enter(game,seq,old)
   if((game.prompt&&!timing.skipping(seq))||game.winner!=null){grave.close();$('modal').hidden=true}
-  ui.update(game.frames?.length&&old?old:game);inspected=null;selected=-1;multi.clear()
-  if(!game.frames?.length&&!game.events.some(e=>e.onSummon))updateAction(old,game)
+  ui.update(visibleBoard);inspected=null;selected=-1;multi.clear()
+  if(visibleBoard===game&&!game.events.some(e=>e.onSummon))updateAction(old,game)
   else $('actionNote').hidden=true
   if(game.prompt&&!timing.skipping(seq))fold=false
   transmit();if(!old&&game.turn===1)say(names[game.first]+'率先过线，获得先攻')
@@ -533,8 +533,8 @@ const presentation=createPresentation({
     const paid=moves.flatMap(m=>m.items)
     const side=old.sides[seat]
     if(!paid.every(a=>a.to===16)||side.hand.length!==hand.length+paid.length)return
-    const grave=side.grave.concat(paid.map(a=>a.code)),sides=old.sides.slice()
-    sides[seat]={...side,hand,hand_size:hand.length,grave,publicHand:undefined}
+    const paidGrave=side.grave.concat(paid.map(a=>a.code)),sides=old.sides.slice()
+    sides[seat]={...side,hand,hand_size:hand.length,grave:paidGrave,publicHand:undefined}
     const snapshot={...old,sides,turn:source.turn}
     display($('p0'),names[seat]+' · 我方',sides[seat])
     table?.commit(snapshot)
@@ -666,12 +666,16 @@ const presentation=createPresentation({
   drawHand(hand){
    if(busy&&!fold&&$('controls').inert)syncPresentedHand(hand,true)
   },
-  commit(g,previous){
+  commit(g){board(g)},
+  settle(g,previous){
    if(previous&&busy&&!fold&&$('controls').inert)syncPresentedHand(g.sides[seat].hand)
-   visibleBoard=g;board(g);header(g);table?.commit(g)
-   if(g.zoneMoves?.length||g.handMoves?.some(m=>m.out))grave.syncDocks(g)
+   visibleBoard=g;header(g);table?.commit(g)
+   if(hasMovement(g))grave.syncDocks(g)
    grave.refresh()
-   if(g===game&&game.frames?.length)ui.update(game)
+   if(g===game&&hasMovement(game)){
+    ui.update(game)
+    if(!game.frames?.length&&!game.events.some(e=>e.onSummon))updateAction(previous,game)
+   }
   },
   trigger(code,old,g){ui.show(code);updateAction(old,g)},
   hit(p,owner,side){
@@ -686,8 +690,8 @@ function header(state=game){
   const a=seat^p,d=state?.sides[a]
   display($('p'+p),names[a]+(p?(solo?' · 电脑':' · 对方'):' · 我方'),d)
  }
- $('round').textContent='高速世界 '+(msg.world===2?'Ⅱ':'Ⅰ')+'　/　'+(game?'TURN '+game.turn:solo?'CPU':'LOCAL 02')
- $('phase').textContent=game?names[game.active]+' · '+({1:'抽牌',2:'准备',4:'主要 Ⅰ',8:'战斗开始',16:'战斗',32:'伤害',64:'计算',128:'战斗结束',256:'主要 Ⅱ',512:'结束'}[game.phase]||'结算'):msg.stage==='wait'?'等待起跑':'争夺先攻'
+ $('round').textContent='高速世界 '+(msg.world===2?'Ⅱ':'Ⅰ')+'　/　'+(state?'TURN '+state.turn:solo?'CPU':'LOCAL 02')
+ $('phase').textContent=state?names[state.active]+' · '+({1:'抽牌',2:'准备',4:'主要 Ⅰ',8:'战斗开始',16:'战斗',32:'伤害',64:'计算',128:'战斗结束',256:'主要 Ⅱ',512:'结束'}[state.phase]||'结算'):msg.stage==='wait'?'等待起跑':'争夺先攻'
 }
 let inspected=null,visibleBoard=null
 function focusCode(){
@@ -761,7 +765,7 @@ function displayControls(pending,arriving=false){
  const controls=$('controls'),locked=busy||pending
  if(locked)table?.suspend()
  const visible=!!game&&!fold&&msg.stage==='duel'&&msg.online.every(Boolean)
- const keep=visible&&locked&&handFaces.length>0&&(game.zoneMoves?.length||game.handMoves?.some(m=>m.out)||table?.visible||pending||arriving||game.prompt?.kind==='SELECT_PLACE'||game.links?.length||
+ const keep=visible&&locked&&handFaces.length>0&&(hasMovement(game)||table?.visible||pending||arriving||game.prompt?.kind==='SELECT_PLACE'||game.links?.length||
   game.events.some(e=>['draw','chain','solving','resolve','reveal'].includes(e.kind))||
   handOrigins(game.sides[seat].hand).includes(-1))
  controls.hidden=!visible||!!(locked&&!keep)
@@ -937,7 +941,7 @@ function renderMain(){
  $('auto').textContent=manual?'手动驾驶 · 松开自动':fold?'展开手牌':'收起手牌 · 驾驶'
  displayControls(connection.pending)
  $('foe').replaceChildren()
- picks.world(stage==='duel'&&world===2?game:null,!$('controls').hidden&&!busy&&!connection.pending)
+ picks.world(stage==='duel'&&world===2?(busy?visibleBoard:game):null,!$('controls').hidden&&!busy&&!connection.pending)
  if(!busy)header()
  if(stage==='error'){say(msg.notice);return}
  if(!online[seat]){say(connection.disconnectHint());return}

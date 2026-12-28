@@ -213,6 +213,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
      const next=g.events[at]
      const turnEnd=at===0&&next?.kind==='draw'&&next.turnDraw&&old.phase===512
      landed=view.handExit?.(batch,old,turnEnd)
+     if(landed)flights.push(landed)
     }else view.gain?.(batch,old,false)?.land(380)
    }
    return landed
@@ -436,7 +437,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
    }
    if(e.kind==='solving'&&(e.depth>1||e.stack.at(-1)?.targets.length>1||e.denials?.length)){
     say('')
-    view.cost?.(g)
+    view.cost?.(old??g)
     view.chain?.('resolve',e,g)
     // With samples, decide once at resolve/negate, even across frame boundaries.
     // A single multi-target layer has no release sample.
@@ -660,6 +661,8 @@ export function createPresentation({seat,names,assets,view,sound,current,
      const reveal=i<5&&c&&(c.position&5)
      if(c&&i<5)fx('change')
      if(reveal)announce(c,name(c.code),c.level??assets.level(c.code),0,1230,was)
+     // Formation silently clears a spent spell/trap. There is no exit to wait for.
+     if(!c&&s.departures.get(10*p+i)==='resolved')return
      duration=Math.max(duration,reveal?1250:fast?exitTime:900)
     }
    })
@@ -670,7 +673,8 @@ export function createPresentation({seat,names,assets,view,sound,current,
   const returns=zones.filter(m=>m.from.slot!=null)
   const returning=returns.length?view.transfer?.(returns,fast):null
   cueChanges(s,old,g,seat)
-  view.commit(final?source:g,old)
+  const snapshot=final?source:g
+  view.commit(snapshot,old)
   // commit creates the exits for this slice, including back-row losses.
   // Capture them now so their clock runs alongside narration and recovery.
   const retiring=s.waitForDestruction?.()
@@ -694,6 +698,9 @@ export function createPresentation({seat,names,assets,view,sound,current,
   if(returning&&valid())await returning
   if(flights.length&&valid())await Promise.all(flights)
   if(!valid())return
+  // Publish just this slice, after its concurrent actors and flights have landed.
+  // A reset or seek while waiting must never publish a superseded board.
+  view.settle?.(snapshot,old)
   const triggered=g.events.find(e=>e.onSummon)
   if(triggered){
    view.trigger(triggered.code,old,g)

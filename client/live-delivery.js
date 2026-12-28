@@ -1,8 +1,9 @@
-import {hasDestruction} from '../racing/beats.mjs'
-
-// Live scenes normally allow a later decision to supersede an animation.
-// A destruction is different: both its source board and the resulting empty
-// slots must be presented in order. Do not block vehicle or connection traffic.
+// A later packet must not replace the source or the landing frame of a move.
+// Vehicle samples and connection traffic still bypass the presentation queue.
+export function hasMovement(g){
+ return !!(g.frames?.length||g.zoneMoves?.length||g.handMoves?.length||
+  g.events?.some(e=>e.kind==='arrival'||e.kind==='leave'&&(e.why!=='resolved'||e.visual)))
+}
 export function liveDelivery(apply,sample){
  let current=null
  const queue=[]
@@ -41,8 +42,8 @@ export function liveDelivery(apply,sample){
    pending.state.reset=a.reset
    return
   }
-  const item={state:a,hints:[],destroy:hasDestruction(a.game.events)}
-  if(current&&(current.destroy||item.destroy||queue.length)){
+  const item={state:a,hints:[],moving:hasMovement(a.game)}
+  if(current&&(current.moving||item.moving||queue.length)){
    sample(a)
    queue.push(item)
   }else present(item)

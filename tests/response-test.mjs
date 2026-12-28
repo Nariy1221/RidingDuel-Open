@@ -1,4 +1,4 @@
-import {liveDelivery} from '../client/live-delivery.js'
+import {liveDelivery,hasMovement} from '../client/live-delivery.js'
 import {graveUI} from '../client/grave.js'
 import {actionLabel} from '../client/card-location.js'
 import {roomConnection} from '../client/room-connection.js'
@@ -12,7 +12,7 @@ const section=(a,b)=>src.slice(src.indexOf(a),src.indexOf(b,src.indexOf(a)))
 const socketCode=section('const delivery=liveDelivery(', "$('speedbox').insert")
 const code=socketCode+section('function answer(', 'const drag=handDrag(')+section('const handFaces=', 'function panel(')
 const noop=()=>{}
-const controls={liveDelivery,watching:false,actionLabel,drag:{cancel:noop},extra:{reset:noop,paint:noop},picks:{enter:noop,reset:noop,dismiss:noop,prompt:noop,world:noop},
+const controls={liveDelivery,hasMovement,visibleBoard:null,watching:false,actionLabel,drag:{cancel:noop},extra:{reset:noop,paint:noop},picks:{enter:noop,reset:noop,dismiss:noop,prompt:noop,world:noop},
  timing:{auto:noop,paint:noop,prompt:noop,release:noop,reset:noop,enter:noop,skipping:noop},guide:{reset:noop,enter:noop},aim:{cancel:noop},handFaces:[]}
 const element=()=>({dataset:{},classList:{remove:noop,add:noop,toggle:noop},append:noop,
  replaceChildren:noop,setAttribute:noop,remove:noop,querySelector:noop})

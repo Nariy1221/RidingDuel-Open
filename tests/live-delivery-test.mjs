@@ -69,4 +69,20 @@ done.get(12).resolve()
 await ticks()
 assert(!delivery.waiting)
 assert.equal(issued.at(-1),13)
+// A revival, a material batch and a pile move each own their landing frame.
+delivery.reset()
+send(state(14,{kind:'arrival',revived:true}))
+send(state(15,{kind:'leave',why:'material'}))
+const pile=state(16,attack)
+pile.game.zoneMoves=[{at:0}]
+send(pile)
+send(state(17,attack))
+for(const n of [14,15,16]){
+ assert.equal(issued.at(-1),n)
+ assert(delivery.waiting)
+ done.get(n).resolve()
+ await ticks()
+}
+assert.equal(issued.at(-1),17)
+assert(!delivery.waiting)
 console.log('PASS live destruction order, prompts, uninterrupted riding, reset, disconnect and final attack')
