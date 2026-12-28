@@ -429,6 +429,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
     if(!valid())return
    }
    if(e.kind==='target'&&!source.frames?.length)view.chain?.('target',e,g)
+   if(e.kind==='solving')view.detail?.(e.stack.at(-1),e.depth)
    if(e.kind==='solving'&&e.stack.at(-1)?.negated==='发动无效'){
     view.chain?.('skip',e,g)
     await wait(250)
@@ -464,6 +465,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
     if(e.depth===1&&!source.frames?.length)view.chain?.('pop',e,g)
    }
    if(e.kind==='chain'){
+    view.detail?.(e,e.link)
     view.battle?.('chain',e,old)
     if(view.chain)view.chain('build',e,source)
     else info(e.code)
@@ -475,7 +477,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
      const before=zone&&old?.sides[e.p].field[i]
      const light=()=>{if(valid())fx('glow')}
      if(zone&&!activated.has(slot)&&before&&!(before.position&5)){
-      s.flip={p,i,age:0,face:codes.indexOf(e.code),draw,onTurn:()=>{if(valid())fx('open')},onLight:light}
+      s.flip={p,i,age:0,started:now(),face:codes.indexOf(e.code),draw,onTurn:()=>{if(valid())fx('open')},onLight:light}
      }else if(zone&&!activated.has(slot)&&!before){
       s.fields[p][i]=8
       s.revealed[p][i]=codes.indexOf(e.code)
@@ -483,6 +485,14 @@ export function createPresentation({seat,names,assets,view,sound,current,
       view.showCards(s)
      }else light()
      if(zone)activated.add(slot)
+    }
+    if(e.link===1&&!e.monster){
+     // No synthetic dock delay. Keep the motion clock and recorded cue
+     // lengths intact, including SPC payments and old movies.
+     const duration=timing[j]??650
+     if(timed)await step(duration)
+     else await wait(duration)
+     continue
     }
     if(!sound.cue)chainTone(800)
     const lead=e.link===1?560:e.link===2?675:480

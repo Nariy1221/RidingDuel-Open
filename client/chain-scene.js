@@ -421,7 +421,9 @@ export function chainScene({card,name,fieldAnchor,seat}){
    ensure(e)
    board=g
    top=e.link;multi=top>1;active=0
-   layout(multi?'build':'single')
+   // Keep the first link at its field origin. A second link expands both
+   // existing faces without replaying the first activation.
+   layout(multi?'build':e.monster?'single':'rest')
   }else if(mode==='dock'){
    if(top)layout(multi?'dock':'rest')
   }else if(mode==='resolve'){
@@ -433,7 +435,7 @@ export function chainScene({card,name,fieldAnchor,seat}){
    for(const l of e.stack){ensure(l);faces.get(l.link).targets=l.targets}
    active=top=e.link;multi=e.depth>1
    root.classList.toggle('counter',!!e.denials?.some(d=>d.reason==='发动无效'))
-   layout('resolve')
+   layout(!multi&&stack.at(-1)?.zone===8?'rest':'resolve')
    if(resume)title.textContent='继续结算 '+(numbers[top]||top)+' '+short(stack.at(-1).code)+(stack.at(-1).code===53582587?' · 破坏场上所有怪兽':'')
    if(e.stopTune)title.textContent=e.stopTune
    if(e.depth>=6){

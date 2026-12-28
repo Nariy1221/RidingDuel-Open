@@ -16,6 +16,33 @@ assert.deepEqual(beats({...game,events:[{kind:'phase',phase:512},{kind:'chain'},
 recordPlay(race,{...game,events:[]})
 assert.equal(race[1].impulses.length,1)
 
+// The first spell uses just the hand release, flip or pulse. A later link
+// keeps its build and dock, and a recorded duration remains authoritative.
+{
+ const field=card=>({sides:[{hand:[],field:[null,null,null,null,null,card]},{hand:[],field:[]}]})
+ const face={code:100100516,position:1},back={...face,position:8}
+ for(const [before,link,ms] of [[null,1,1080],[back,1,890],[face,1,510],[back,2,1200]]){
+  const e={kind:'chain',link,p:0,i:5,zone:8,monster:false,code:face.code}
+  const g={...field(face),events:[e]},prior=field(before)
+  assert.deepEqual(beats(g,prior),[ms])
+  const actions=[],noop=()=>{}
+  const presenter=createPresentation({seat:0,names:['a','b'],current:()=>true,
+   now:()=>0,wait:async t=>actions.push(t),assets:{codes:[face.code],loadCards:async()=>{},ensureModel:noop,name:String},
+   sound:{voice:noop,tone:noop,cue:noop},
+   view:{failed:e=>{throw e},say:noop,showCards:noop,lock:noop,commit:noop,
+    detail:l=>actions.push(l.code),chain:mode=>actions.push(mode)}})
+  const scene=()=>({fields:[[],[]],revealed:[[],[]],departures:new Map()})
+  await presenter.present(scene(),prior,g,1)
+  assert.deepEqual(actions,link===1?[face.code,'build',ms]:[face.code,'build',675,'dock',525])
+  if(link===1){
+   actions.length=0
+   await presenter.present(scene(),prior,{...g,lines:{events:[null],timing:[1270]}},2)
+   assert.deepEqual(actions,[face.code,'build',1270])
+  }
+ }
+}
+console.log('PASS spell motion timing, first link without dock, subsequent chain and recorded duration')
+
 // Exercise the actual presentation loop with a controlled clock and no browser.
 const noop=()=>{}
 function harness(ctx){

@@ -316,7 +316,7 @@ function receive(a){
  msg=a;seq=a.seq
  if(a.stage==='wait'){
   warmGeneration++
-  timing.reset();guide.reset()
+  activation=null;timing.reset();guide.reset()
   handFaces.length=0;selected=-1;multi.clear()
   $('hand').replaceChildren();$('ops').replaceChildren();$('info').replaceChildren()
   delete $('ops').prompt
@@ -598,7 +598,13 @@ const presentation=createPresentation({
    // Never expose an obsolete choice or auto-pass between two queued boards.
    if(!value&&delivery.waiting)return
    busy=value
-   if(!value)guide.unlock(game)
+   if(!value){
+    if(activation&&!game?.links?.length&&!game?.summoning){
+     activation=null
+     ui.show()
+    }
+    guide.unlock(game)
+   }
    diag.record(value?'presentation-start':'presentation-end',seq)
    render()
   },
@@ -607,6 +613,11 @@ const presentation=createPresentation({
    if(watching)parent.movieError?.(window,'本步演出中断，请检查诊断包')
    console.error('演出中断',error)
    say('演出已中断，请核对场面。若无法操作请点重开')
+  },
+  detail(link,depth){
+   activation=link&&(depth>1||link.zone===8||db[link.code]?.type&6)?link.code:null
+   clearTimeout(leaveTimer)
+   ui.show(activation)
   },
   chain: (...args)=>timing.chain(...args),
   lateResponse(){
@@ -693,7 +704,7 @@ function header(state=game){
  $('round').textContent='高速世界 '+(msg.world===2?'Ⅱ':'Ⅰ')+'　/　'+(state?'TURN '+state.turn:solo?'CPU':'LOCAL 02')
  $('phase').textContent=state?names[state.active]+' · '+({1:'抽牌',2:'准备',4:'主要 Ⅰ',8:'战斗开始',16:'战斗',32:'伤害',64:'计算',128:'战斗结束',256:'主要 Ⅱ',512:'结束'}[state.phase]||'结算'):msg.stage==='wait'?'等待起跑':'争夺先攻'
 }
-let inspected=null,visibleBoard=null
+let inspected=null,visibleBoard=null,activation=null
 function focusCode(){
  return inspected??game.sides[seat].hand[selected]
 }
@@ -704,14 +715,14 @@ function leaveCard(){
 }
 function info(code){
  clearTimeout(leaveTimer)
- ui.show(code)
+ ui.show(code??activation)
  $('info').innerHTML='<b>驾驶辅助</b><br>W 加速 · S 刹车 · A / D 转向<br>松开自动驾驶 · 空格收起手牌'
 }
 function clearCardFocus(){
  selected=-1;inspected=null;clearTimeout(leaveTimer)
  $('hand').querySelector('.card.on')?.classList.remove('on')
 }
-const ui=interaction({seat,names,card:preview,lookup:code=>db[code],clear:clearCardFocus,pick:pickField,fieldAnchor,inspect({p,i},event){
+const ui=interaction({seat,names,detail:()=>activation,card:preview,lookup:code=>db[code],clear:clearCardFocus,pick:pickField,fieldAnchor,inspect({p,i},event){
  if(!game||busy||connection.pending)return
  if(picks.hit(p,i))return
  const c=game.sides[p^seat].field[i]
@@ -753,7 +764,7 @@ const aim=fieldAim({get:()=>({live:picks.live,g:game,q:game?.prompt,seq,canRespo
  send,answer,seat,points:aimPoints,pick:pickField,highlight:highlightField,
  inspect:ui.fieldClick,close:ui.hideMenu,info:(code,state)=>{
   clearTimeout(leaveTimer)
-  ui.show(code,state)
+  ui.show(code??activation,state)
  },leave:leaveCard,name})
 function answer(index,automatic=false){
  if(busy||connection.pending||!game?.prompt||!msg.online.every(Boolean))return
@@ -815,8 +826,18 @@ const drag=handDrag({card,seat,onSlot:(q,index,slot)=>{
 },riderAnchor,aimPoints,choose,info,ui,
  current:()=>!busy&&!fold&&!connection.pending&&msg?.online.every(Boolean)&&$('modal').hidden&&$('log').hidden&&!grave.visible()&&!$('settings').open?game?.prompt:null})
 // Keep the preview alive while crossing the gap to its scrollable text.
+// Inspection during a locked animation is read-only. Use the last
+// presented board, never the pending result or a private opponent card.
+$('world').addEventListener('pointermove',e=>{
+ if(!busy||!activation||!visibleBoard||table?.visible)return
+ const r=$('world').getBoundingClientRect()
+ const hit=pickField((e.clientX-r.left)*2/r.width-1,1-(e.clientY-r.top)*2/r.height)
+ const c=hit&&visibleBoard.sides[hit.p^seat].field[hit.i]
+ if(c?.code&&(!hit.p||c.position&5))ui.show(c.code,c)
+ else ui.show(activation)
+})
 $('large').onmouseenter=()=>clearTimeout(leaveTimer)
-$('large').onmouseleave=()=>{if(!busy&&game)info()}
+$('large').onmouseleave=()=>{if(game&&(!busy||activation))info()}
 $('app').addEventListener('mouseleave',e=>{
  if(e.target.matches('.extraCard,.pickTile,.opponentCard,.matCard,.candidate,#entries .inspect'))leaveCard()
 },true)
@@ -1042,7 +1063,15 @@ function renderMain(){
   else delete handFaces[i].motion
   b.style.setProperty('--tilt',Math.max(-6,Math.min(6,(i-(hand.length-1)/2)*2))+'deg')
   b.append(handFaces[i].canvas);b.setAttribute('aria-label',name(code));
-  const caption=document.createElement('small');caption.textContent=name(code);b.append(caption);b.onmouseenter=b.onfocus=()=>info(code);b.onmouseleave=leaveCard
+  const caption=document.createElement('small');caption.textContent=name(code);b.append(caption)
+  // Removing a response panel may expose a card under a stationary cursor.
+  // During an activation wait for real pointer motion or keyboard focus.
+  b.onfocus=()=>info(code)
+  b.onmouseenter=()=>{
+   if(activation)b.onmousemove=()=>{b.onmousemove=null;info(code)}
+   else info(code)
+  }
+  b.onmouseleave=()=>{b.onmousemove=null;leaveCard()}
  })
  if(hand.length){
   strip.replaceChildren(...$('hand').children)
@@ -1273,7 +1302,7 @@ function tick(now){
  if($('foe').hidden!==airborne)$('foe').hidden=airborne
  const flipping=!!s.flip&&s.flip.age<1.4
  if($('speedbox').hidden!==flipping)$('speedbox').hidden=flipping
- if(s.flip)s.flip.age+=dt
+ if(s.flip)s.flip.age=(performance.now()-s.flip.started)/1000
  if(s.cast)s.cast.age=s.cast.spell?(performance.now()-s.cast.started)/1000:s.cast.age+dt
  if(s.drawTime>=0)s.drawTime+=dt
  if(s.fall)s.fall.age=Math.max(0,(performance.now()-s.fall.start)/1000)

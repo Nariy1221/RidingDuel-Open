@@ -89,7 +89,13 @@ export function beats(game,prior,cues=[],chainMs={}){
    case 'chain':{
     const payment=paymentPlan(e,game,prior)
     if(payment)return payment.duration
-    if(e.zone===8&&e.i<10)return prior?.sides[e.p].field[e.i]?1200:1280
+    if(e.zone===8&&e.i<10){
+     const before=prior?.sides[e.p].field[e.i]
+     // First link has no centre-stage build or dock. Cover the actual
+     // hand release (.62 + .42), flip (.59 + glow), or face-up pulse.
+     if(e.link===1)return !before?1080:before.position&5?510:890
+     return before?1200:1280
+    }
     return chainMs[cues[j]]??650
    }
    default:return 0

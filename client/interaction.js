@@ -1,6 +1,6 @@
 import {monsterTraits} from './monster-traits.js'
 const $=id=>document.getElementById(id)
-export function interaction({seat,names,card,lookup,clear,pick,fieldAnchor,inspect}){
+export function interaction({seat,names,card,lookup,clear,pick,fieldAnchor,inspect,detail}){
  $('app').insertAdjacentHTML('beforeend',`
  <aside id="large" hidden></aside>
  <div id="context" hidden></div>
@@ -46,7 +46,10 @@ export function interaction({seat,names,card,lookup,clear,pick,fieldAnchor,inspe
  log.querySelector('button').onclick=()=>toggle(false)
  tab.onclick=()=>toggle(log.hidden)
  function update(g){
-  popup.hidden=true;show()
+  popup.hidden=true
+  // Placement is an intermediate answer. Keep the card being played until
+  // its activation arrives, including the transition into a lower link.
+  if(g?.prompt?.kind!=='SELECT_PLACE')show(g?detail?.():undefined)
   tab.hidden=!g
   if(!g){
    anchor=null;popup.replaceChildren();large.replaceChildren()
