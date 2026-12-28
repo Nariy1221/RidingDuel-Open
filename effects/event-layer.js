@@ -180,7 +180,7 @@ export function cueEvent(s,e,seat,previous,current){
    // One wave per successful resolving link. Existing signature wipes
    // retain their own presentation, including a protected source.
    if(l.destroyed?.size>1&&!l.clear&&!l.flash&&!l.sweepDenied)
-    enqueue(s,'sweep',l.key,l.code,{slots:l.destroyed,trap:l.type==='trap',len:.88*tempo(s.tempo).chain})
+    enqueue(s,'sweep',l.key,l.code,{started:performance.now(),slots:l.destroyed,trap:l.type==='trap',len:.88*tempo(s.tempo).chain})
    if(l.code===40583194&&l.steelTarget!=null&&!e.missing?.length)enqueue(s,'arc20',l.steelTarget,l.code,{from:l.key})
    if(e.code===8487449&&l.home76?.size===2)for(const seat of l.home76)enqueue(s,'smoke76',seat,e.code)
    if(e.code===80321197)enqueue(s,'seal67',l.key<10?19:9,e.code)
@@ -599,6 +599,9 @@ export function effectLayer(scene){
  return (s,cards,me,foe,dt)=>{
   frame={s,cards,me,foe}
   if(s.phase==='ready'){s.cues=null;s.layers=null;s.resolving=null}
-  else if(s.cues?.length)s.cues=s.cues.filter(e=>(e.age+=dt)<e.len)
+  else if(s.cues?.length)s.cues=s.cues.filter(e=>{
+   e.age=e.started==null?e.age+dt:(performance.now()-e.started)/1000
+   return e.age<e.len
+  })
  }
 }

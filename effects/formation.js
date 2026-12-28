@@ -27,7 +27,7 @@ import * as T from 'three'
 import {tiers,fullField,fitSlot,placeLabels} from './tiers.js'
 import {placeField,watchField} from './field-actor.js'
 import {entryCamera} from './entry-camera.js'
-import {tempo,entrance} from '../racing/tempo.mjs'
+import {tempo,entrance,destructionMs} from '../racing/tempo.mjs'
 import {bindMotion,flightInput} from './actor-motion.js'
 import {animatedActor} from './actor.js'
 import {profile,styles} from './profiles.js'
@@ -263,9 +263,12 @@ export function formation(scene,renderer){
      const cues=state.cues??=[]
      cues.push({kind:'redirect936',key:10*p+i,code:redirect,target:21+2*p,age:0,len:absorb?.68:1.1,last:o.position.clone().add(new T.Vector3(0,o.height*o.scale.y*.5,0))})
     }
-    add(o,p,i,id,'exit',0,absorb?.68:i<5&&reason==='destroy'&&o.actor?(o.guard?1.46:1.62):i<5?.91:1.18)
+    add(o,p,i,id,'exit',0,absorb?.68:destructionMs(i,reason==='destroy'&&o.actor,o.guard)/1000)
     const exit=events.at(-1)
     exit.reason=reason
+    // A slow riding frame is clamped for physics. A destruction still runs
+    // on the presentation clock, including during paused or sped-up replay.
+    if(reason==='destroy')exit.started=performance.now()
     if(reason==='destroy')for(const cue of state.cues??[]){
      if(cue.kind!=='sweep'||!cue.slots.has(10*p+i)||cue.slots.get(10*p+i))continue
      cue.slots.set(10*p+i,o.position.clone().add(new T.Vector3(0,i<5?o.height*o.scale.y*.49:.7,0)))

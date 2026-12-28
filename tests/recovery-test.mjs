@@ -1,3 +1,4 @@
+import './live-delivery-test.mjs'
 import assert from 'node:assert/strict'
 import {roomConnection} from '../client/room-connection.js'
 import {createPresentation} from '../client/presentation.js'

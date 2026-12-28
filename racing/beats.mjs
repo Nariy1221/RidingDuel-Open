@@ -1,3 +1,4 @@
+import {destructionMs} from './tempo.mjs'
 import {styles,ranged} from '../effects/profiles.js'
 export function paymentPlan(e,game,prior){
  if(e.kind!=='chain'||e.code!==511600374||e.zone!==8||e.i!==10)return null
@@ -39,9 +40,7 @@ export function departureBeat(events,fields,actors){
   let exit=930
   if(destroyed(e)){
    const c=fields?.[e.p]?.[e.i]
-   if(e.i>=5)exit=1180
-   else if((c?.position&5)&&actors.has(c.code))exit=c.position&4?1460:1620
-   else exit=910
+   exit=destructionMs(e.i,(c?.position&5)&&actors.has(c.code),c?.position&4)
   }
   ms=Math.max(ms,exit)
  }

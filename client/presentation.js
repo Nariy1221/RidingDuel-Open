@@ -3,7 +3,7 @@ import {summonLines} from './summon-lines.js'
 import {cueEvent,cueChanges} from '../effects/event-layer.js'
 import {meteorEvent} from '../effects/meteor.js'
 import {exchange} from '../effects/combat.js'
-import {tempo,entrance} from '../racing/tempo.mjs'
+import {tempo,entrance,destructionMs} from '../racing/tempo.mjs'
 const voiceGroups=typeof PACK_VOICE==='undefined'?{routine:[],special:[],summon:[]}:PACK_VOICE
 import {paymentPlan,layerTime,handoff,exitTime,summonTime,beats,clock,drawRate,drawFrame,drawPeak,drawVoiceLead,hitRecovery,strikeRecovery} from '../racing/beats.mjs'
 
@@ -520,7 +520,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
     else duration=Math.max(duration,hitRecovery)
    }
    if(e.kind==='leave'){
-    if(!fast&&e.why==='destroy')duration=Math.max(duration,i<5?Math.round(910*pace.release):1180)
+    if(!fast&&e.why==='destroy')duration=Math.max(duration,i<5?Math.round(destructionMs(i)*pace.release):destructionMs(i))
     if(e.binding&&source.events[source.events.indexOf(e)+1]?.viaCall)view.chain?.('bond',e)
     if(e.viaCall){view.chain?.('follow',e,old);await wait(1000);if(!valid())return}
     if(e.why==='destroy'&&i<5&&g.events.find(x=>x.kind==='resolve')?.code===44095762){
@@ -534,7 +534,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
     if(e.visual?.removed936)(s.redirect936??=new Map()).set(10*p+i,e.visual.removed936)
     s.departures.set(10*p+i,kind)
     if(i<5&&e.visual&&kind!=='material'){
-     duration=Math.max(duration,Math.round(910*pace.release))
+     duration=Math.max(duration,Math.round(destructionMs(i)*pace.release))
      if(kind==='control')(s.transfers??=new Map()).set((e.visual.p^seat)*10+e.visual.i,10*p+i)
     }
     if(e.why==='material'&&g.summoning&&!materials)materials=old

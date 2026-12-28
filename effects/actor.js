@@ -1,3 +1,4 @@
+import {destructionMs} from '../racing/tempo.mjs'
 import {poseBounds} from './pose-bounds.js'
 import {rig983} from './rig983.js'
 import {spec983} from './spec983.js'
@@ -384,7 +385,7 @@ export function animatedActor(data,env={}){
   }
   if(clip==='Hit'||clip==='Death'){
    const dying=clip==='Death'
-   const elapsed=dying?u*(root.guard>.5?1.46:1.62):Math.max(0,u*1.32-.15)
+   const elapsed=dying?u*destructionMs(0,true,root.guard>.5)/1000:Math.max(0,u*1.32-.15)
    // Preserve the actual contact pose. The captured recoil has several
    // rebounds, so use only its first displacement from neutral to peak.
    if(dying){if(!rig)departurePose??=tracks.map(({pos})=>pos.array.slice())}
@@ -429,7 +430,7 @@ export function animatedActor(data,env={}){
   dragon?.clear()
   if(effect)effect.root.visible=false
   if(clip!=='Death')departurePose=null
-  const hit=clip==='Hit'||clip==='Death',j=clip==='Death'?u*(root.guard>.5?1.46:1.62):hit?u*1.32-.15:0
+  const hit=clip==='Hit'||clip==='Death',j=clip==='Death'?u*destructionMs(0,true,root.guard>.5)/1000:hit?u*1.32-.15:0
   contact.hit15.value=j>0?(root.guard>.5?.11:.31)*Math.exp(-15*j):0
   contact.fade15.value=clip==='Death'?T.MathUtils.smoothstep(u,.18,.93):0
   if(hit&&!emit){

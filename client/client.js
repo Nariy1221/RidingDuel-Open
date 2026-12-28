@@ -9,6 +9,7 @@ import {duelTable} from './duel-table.js'
 import {selectionUI} from './selection.js'
 import {validSum} from '../engine/material-sum.mjs'
 import {diagnostics,guardedFrames} from './diagnostics.js'
+import {liveDelivery} from './live-delivery.js'
 import {roomConnection} from './room-connection.js'
 import {createPresentation} from './presentation.js'
 import {loadout} from './loadout.js'
@@ -227,11 +228,12 @@ import {lab} from './lab.js'
 import {zipSync,strToU8} from 'three/addons/libs/fflate.module.js'
 const testing=typeof RD_LAB!=='undefined'&&RD_LAB&&location.pathname==='/dev'
 const diag=diagnostics(BUILD_INFO,zipSync,strToU8,testing)
+const delivery=liveDelivery(receive,a=>stream.add(a,performance.now()))
 const connection=roomConnection({
- seat,solo,say,record:diag.record,track:()=>tracks.payload(),state:()=>msg,receive,
+ seat,solo,say,record:diag.record,track:()=>tracks.payload(),state:()=>msg,receive:delivery.receive,
  occupied:()=>{globalThis.stageCurtain?.hide();$('start').hidden=true},
  offline:()=>{
-  timing.release();msg.online[seat]=false
+  delivery.reset();timing.release();msg.online[seat]=false
   $('go').disabled=true
   render()
  }
@@ -545,6 +547,8 @@ const presentation=createPresentation({
   },
   battle:guide.play,say,info,announce,showCards:scene=>showCards(scene,draw),
   lock(value){
+   // Never expose an obsolete choice or auto-pass between two queued boards.
+   if(!value&&delivery.waiting)return
    busy=value
    if(!value)guide.unlock(game)
    diag.record(value?'presentation-start':'presentation-end',seq)
