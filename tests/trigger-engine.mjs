@@ -1,3 +1,5 @@
+import {catalog} from '../engine/decks.mjs'
+import {builtinName} from '../engine/chinese.mjs'
 import {scenario} from './lab.mjs'
 import {journal} from '../server/journal.mjs'
 import assert from 'node:assert/strict'
@@ -49,3 +51,13 @@ for(const [k,actions,ix] of cases){
   console.log('PASS',k,ix,links,resolved,mine.lp)
  }finally{d.destroy()}
 }
+
+// The log and card inspector must agree even when the printed card uses an alias ID.
+for(const [code,name] of [[63184228,'星尘衍生物'],[73915055,'羊衍生物'],[53855411,'二重身衍生物']]){
+ const card=catalog[code]
+ assert.equal(card.name,name)
+ const side=field=>({field,lp:4000,sp:0})
+ const log=journal()({turn:1,active:0,phase:4,events:[],sides:[side([{code,position:1}]),side([])]})
+ assert.equal(log.find(row=>row.code===code)?.text,'召唤 '+name+' · 攻击')
+}
+assert.equal(builtinName(catalog[63184228]),'Stardust Token')
