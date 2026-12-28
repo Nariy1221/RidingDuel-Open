@@ -316,7 +316,7 @@ function receive(a){
   handFaces.length=0;selected=-1;multi.clear()
   $('hand').replaceChildren();$('ops').replaceChildren();$('info').replaceChildren()
   delete $('ops').prompt
-  grave.close();ui.update(null);inspected=null;lastContact=0;s.rev=0;s.countdown=null;$('contact').hidden=$('actionNote').hidden=true
+  requestedSlot=null;grave.close();ui.update(null);inspected=null;lastContact=0;s.rev=0;s.countdown=null;$('contact').hidden=$('actionNote').hidden=true
   document.querySelectorAll('.summon-readout').forEach(el=>el.remove())
   silence();mix.reset();delete s.fall;delete $('app').dataset.fall
   $('interval').hidden=true
@@ -743,7 +743,10 @@ function choose(q,i,origin){
  for(const j of multi)forecastChoice(q,j)
  render()
 }
-const drag=handDrag({card,seat,riderAnchor,aimPoints,choose,info,ui,
+let requestedSlot=null
+const drag=handDrag({card,seat,onSlot:(q,index,slot)=>{
+ if(choose(q,index))requestedSlot={seq,slot}
+},riderAnchor,aimPoints,choose,info,ui,
  current:()=>!busy&&!fold&&!connection.pending&&msg?.online.every(Boolean)&&$('modal').hidden&&$('log').hidden&&!grave.visible()&&!$('settings').open?game?.prompt:null})
 // Keep the preview alive while crossing the gap to its scrollable text.
 $('large').onmouseenter=()=>clearTimeout(leaveTimer)
@@ -927,7 +930,10 @@ function renderMain(){
  delete $('ops').dataset.triggerSlot
  $('ops').prompt=q
  if(!connection.rejected&&q?.kind==='SELECT_PLACE'&&!q.multi){
-  for(const n of [0,1,4,2,3]){
+  const preferred=requestedSlot?.seq===seq-1?requestedSlot.slot:null
+  requestedSlot=null
+  for(const n of [preferred,0,1,4,2,3]){
+   if(n==null)continue
    const i=q.rows.findIndex(r=>r.place===n)
    if(i>=0)return answer(i)
   }

@@ -15,13 +15,13 @@ function options(q,i,code,data,me){
   actions.push({j,label:verb==='特召'?'特殊召唤':verb,note,set,guard:verb==='守备召唤',monster,act,order:set||verb==='守备召唤'?3:act?2:verb==='特召'?1:0})
  })
  if(!monster&&(data.type&2)&&actions.some(a=>a.set)&&!actions.some(a=>a.act)){
-  actions.push({label:'发动',order:2,note:speed&&me.sp<+speed[2]?'还差 '+(+speed[2]-me.sp)+' SPC':'当前不可发动'})
+  actions.push({monster,label:'发动',order:2,note:speed&&me.sp<+speed[2]?'还差 '+(+speed[2]-me.sp)+' SPC':'当前不可发动'})
  }
  // Identical effects need the full click menu to disambiguate them.
  if(new Set(actions.map(a=>a.label)).size<actions.length)return []
  return actions.sort((a,b)=>a.order-b.order)
 }
-export function handDrag({card,riderAnchor,aimPoints,choose,info,ui,current}){
+export function handDrag({card,onSlot,riderAnchor,aimPoints,choose,info,ui,current}){
  const layer=document.createElement('div')
  layer.id='handDrag';layer.hidden=true
  layer.innerHTML='<div class="drops"></div><div class="landing"></div><div class="held"></div><small>拖入动作松手 · 右键取消</small>'
@@ -30,6 +30,11 @@ export function handDrag({card,riderAnchor,aimPoints,choose,info,ui,current}){
  let d=null,suppress=false
  function cancel(){
   if(!d)return
+  d.slot?.classList.remove('dropping')
+  if(d.cockpit){
+   $('context').inert=false
+   ui.hideMenu()
+  }
   const {b,id}=d;d=null
   layer.hidden=true;b.classList.remove('lifting')
   if(b.hasPointerCapture(id))b.releasePointerCapture(id)
@@ -39,11 +44,22 @@ export function handDrag({card,riderAnchor,aimPoints,choose,info,ui,current}){
   return {x:(e.clientX-r.left)*1600/r.width,y:(e.clientY-r.top)*900/r.height}
  }
  function start(){
+  d.cockpit=onSlot&&document.querySelector?.('.duelTable:not([hidden])')
   const {b,actions,x,y,code}=d
   suppress=true;d.active=true;ui.hideMenu();info(code)
   b.classList.add('lifting')
   held.replaceChildren(card(code),card(0))
   rail.replaceChildren()
+  layer.classList.toggle('cockpitDrag',!!d.cockpit)
+  if(d.cockpit){
+   layer.hidden=false
+   held.className='held'
+   landing.hidden=true
+   // Pointer capture owns this gesture. Enable the choices only on release.
+   cockpitMenu(held,d)
+   $('context').inert=true
+   return
+  }
   const center=clamp(x,110+actions.length*80,1490-actions.length*80)
   const top=clamp(y-218,340,544)
   for(const [k,a] of actions.entries()){
@@ -59,6 +75,44 @@ export function handDrag({card,riderAnchor,aimPoints,choose,info,ui,current}){
   pos(hint,center,top+68)
   layer.hidden=false
  }
+ function cockpitMenu(anchor,{q,actions,cockpit,slot}){
+  const choices=actions.map(a=>[a.label,()=>{
+   if(!slot||a.j==null||q!==current()||!slot.isConnected||cockpit.hidden)return
+   if(a.act&&a.monster)choose(q,a.j)
+   else onSlot(q,a.j,+slot.dataset.drop%5)
+  }])
+  ui.menu(anchor,'选择出牌方式',choices)
+  const buttons=$('context').querySelectorAll('button')
+  actions.forEach((a,i)=>{
+   if(a.j==null){
+    buttons[i].disabled=true
+    buttons[i].textContent+=' · '+a.note
+   }
+  })
+ }
+ function moveInCockpit(e,x,y){
+  const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-drop]')
+  const monster=d.monster
+  const slot=hit&&d.cockpit.contains(hit)&&monster===(Number(hit.dataset.drop)<5)?hit:null
+  if(d.slot!==slot){
+   d.slot?.classList.remove('dropping')
+   d.slot=slot
+   slot?.classList.add('dropping')
+  }
+  if(slot){
+   const rect=slot.getBoundingClientRect()
+   const at=point({clientX:rect.left+rect.width/2,clientY:rect.top})
+   x=at.x;y=at.y+51
+  }
+  // Keep the action bar attached to the card, including at viewport edges.
+  const margin=$('context').offsetWidth/2+10
+  x=clamp(x,margin,1600-margin)
+  y=clamp(y,$('context').offsetHeight+75,798)
+  pos(held,x,y)
+  pos(hint,x,y+75)
+  hint.textContent=slot?'松手选择出牌方式 · 右键取消':monster?'拖到我方怪兽区':'拖到我方魔陷区'
+  ui.position()
+ }
  function move(e){
   if(!d||e.pointerId!==d.id)return
   if(e.buttons&2)return cancel()
@@ -68,6 +122,7 @@ export function handDrag({card,riderAnchor,aimPoints,choose,info,ui,current}){
    if(d.y-y<16)return
    start()
   }
+  if(d.cockpit)return moveInCockpit(e,x,y)
   const action=d.actions.find(a=>Math.abs(a.x-x)<72&&Math.abs(a.y-y)<44)
   for(const a of d.actions)a.el.classList.toggle('over',a===action)
   d.pick=action?.j!=null?action:null
@@ -77,7 +132,7 @@ export function handDrag({card,riderAnchor,aimPoints,choose,info,ui,current}){
   draw()
  }
  function preview(p){
-  if(!p||p.tune||p.act&&p.monster||p.label==='特殊召唤'&&/丢弃|送墓/.test(p.note))return null
+  if(d?.cockpit||!p||p.tune||p.act&&p.monster||p.label==='特殊召唤'&&/丢弃|送墓/.test(p.note))return null
   const rider=riderAnchor(0)
   if(!rider)return null
   return {x:rider.x-(p.monster?152:48),y:rider.y+(p.monster?-16:106)}
@@ -96,8 +151,17 @@ export function handDrag({card,riderAnchor,aimPoints,choose,info,ui,current}){
   if(!d.active){cancel();return}
   move(e)
   if(!d)return
-  const {q,pick,me}=d
+  const {q,pick,me,slot,actions,cockpit}=d
   cancel()
+  if(cockpit){
+   if(!slot||q!==current())return
+   cockpitMenu(slot,{q,actions,cockpit,slot})
+   const ghost=held.firstChild
+   ghost.classList.add('slotPreview')
+   $('context').append(ghost)
+   ui.position()
+   return
+  }
   if(!pick||q!==current())return
   const at=preview(pick)
   if(at&&!pick.act){
@@ -122,7 +186,7 @@ export function handDrag({card,riderAnchor,aimPoints,choose,info,ui,current}){
   b.ondragstart=e=>e.preventDefault()
   b.onpointerdown=e=>{
    if(!e.isPrimary||e.button!==0||q!==current())return
-   d={b,id:e.pointerId,q,actions,code,me,...point(e)}
+   d={b,id:e.pointerId,q,actions,code,me,monster:!!(data.type&1),...point(e)}
    b.setPointerCapture(e.pointerId)
   }
   b.onpointermove=move;b.onpointerup=finish

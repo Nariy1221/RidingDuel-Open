@@ -667,3 +667,7 @@ use.attackEdge,use.attackGlow{--attack-tip:none}
 #banishedBtn small:after{content:' X'}
 #hand .zoneDock .zoneTab small{font-size:15px}
 .zoneTab small:after{color:#84dcd9;font-size:13px}
+#handDrag.cockpitDrag .held,#app #context .slotPreview{width:72px;height:102px;pointer-events:none;box-shadow:0 0 0 2px #90ffea,0 0 15px #63fbe577;border-radius:4px}
+#app #context .slotPreview{position:absolute;left:50%;top:calc(100% + 12px);translate:-50% 0}
+#app #context[inert]{pointer-events:none}
+#app #context button:disabled{cursor:default;opacity:.65;border-color:#8697a4}
