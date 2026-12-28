@@ -54,13 +54,14 @@ export function cue(name,delay=0,valid=()=>true,pan=0,passFx=null){
  }
  const t=ctx.currentTime
  if(name.startsWith('sync20:')){
-  const [,n,l,d,anime]=name.split(':').map(Number)
+  const [,n,l,d,anime,grouped]=name.split(':').map(Number)
   const count=Math.max(1,Math.min(12,n))
   const id=bank.fxepisode150?'dynamic'+count:'ring'+count
   if(bank.fxepisode150)bank['fx'+id]??=cutRing(ctx,bank.fxepisode150,count)
   const at=r=>elapsed(r,anime)+Math.max(0,d-elapsed(8,anime))
   sample(id,.46,.99,at(1.78),.045)
-  for(let i=0;i<l;i++)sample('point',l===1?.72:l===2?.59:.43,.36,at(4.97+i*Math.min(.23,1.37/Math.max(1,l-1))),.1)
+  if(grouped)sample('point',.72,.36,at(4.97),.1)
+  else for(let i=0;i<l;i++)sample('point',l===1?.72:l===2?.59:.43,.36,at(4.97+i*Math.min(.23,1.37/Math.max(1,l-1))),.1)
   if(!bank.fxrise&&bank.fxpillar){
    const b=bank.fxpillar,n=Math.min(b.length,Math.round(ctx.sampleRate*.56))
    bank.fxrise=ctx.createBuffer(b.numberOfChannels,n,ctx.sampleRate)

@@ -548,7 +548,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
        const allow=!p||document.getElementById('op20').getAttribute('aria-checked')==='true'
        const choice=allow?document.getElementById('sync20').value:'ride'
        const anime=choice==='blue'
-       const jump=choice==='ride'||choice==='close'
+       const jump=choice==='ride'||choice==='close'||anime
        const lead=jump?.36:0,seconds=elapsed(8,anime)+lead
        plan.stage20={result:c.code,tuners,others,choice,seconds,anime,lead}
        plan.start=seconds;plan.title=seconds*1000;plan.voice=seconds*1000-310
@@ -584,7 +584,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
        if(plan.stage20){
         const {tuners,others,seconds}=plan.stage20
         s.syncCounts={count:tuners.reduce((a,m)=>a+m.level,0),stars:others.reduce((a,m)=>a+m.level,0)}
-        fx('sync20:'+s.syncCounts.count+':'+s.syncCounts.stars+':'+seconds+':'+Number(plan.stage20.anime))
+        fx('sync20:'+s.syncCounts.count+':'+s.syncCounts.stars+':'+seconds+':'+Number(plan.stage20.anime)+(plan.stage20.anime&&others.length>1?':1':''))
        }else fx('sync:'+count+':'+s.syncCounts.stars)
       }else{
        rings.set(10*p+i,squad&&!waveDone||repeat?'followup':'summon')
