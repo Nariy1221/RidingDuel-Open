@@ -87,7 +87,10 @@ export function createPresentation({seat,names,assets,view,sound,current,
    })
   }
  }
+ let generation=0
  async function present(s,old,g,version){
+  const ticket=++generation
+  const active=()=>ticket===generation&&current(g,version)
   dialogue.begin(version,g.summoning)
   if(batch&&!g.events.some(member)){
    // The optional trigger of a just-arrived tuner belongs to the entrance.
@@ -110,7 +113,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
     frames.push(f)
    }
    for(const {at,sides,entrance} of [...frames,{at:g.events.length,sides:g.sides}]){
-    if(!current(g,version))return
+    if(!active())return
     const end=at+1,lines=g.lines,final=at===g.events.length
     const field=[{},{}]
     // Only the arrivals in this slice may speak, including the synthetic
@@ -123,13 +126,13 @@ export function createPresentation({seat,names,assets,view,sound,current,
      handMoves:g.handMoves?.filter(m=>m.at>=start&&m.at<end).map(m=>({...m,at:m.at-start})),
      lines:lines&&{...(final?lines:{}),field,events:lines.events?.slice(start,end),timing:lines.timing?.slice(start,end)}}
     await run(s,old,partial,version,g,final)
-    if(!current(g,version))return
+    if(!active())return
     if(entrance){
      const step=g.events[end]
      if(step?.missedEffects?.length)view.missed?.(step)
      else if(step?.stack.at(-1)?.code===53582587&&sides[g.events[at].p].field[g.events[at].i]?.code===24696097)view.lateResponse?.()
      await wait(700)
-     if(!current(g,version))return
+     if(!active())return
     }
     if(g.events[at]?.kind==='resolve'){
      view.chain?.('pop',g.events[at],partial);await wait(g.events[at].depth>=6?handoff:245)
@@ -138,7 +141,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
    }
   }
   catch(error){
-   if(!current(g,version))return
+   if(!active())return
    materials=null
    s.arrivals=s.cast=s.flip=s.onDraw=null
    s.action=s.drawTime=-1
@@ -157,7 +160,8 @@ export function createPresentation({seat,names,assets,view,sound,current,
    const c=old?.sides?.[p]?.field?.[i],attack=battleStats.get(p*10+i)
    return c?.code===77075360&&attack!=null?{...c,attack}:c
   }
-  const valid=()=>current(source,version)
+  const ticket=generation
+  const valid=()=>ticket===generation&&current(source,version)
   const activated=new Set()
   const fx=(key,delay=0)=>sound.cue?.(key,delay,valid)
   const lines=g.lines,timing=lines?.timing??beats(g,old,lines?.events)
@@ -640,6 +644,9 @@ export function createPresentation({seat,names,assets,view,sound,current,
   if(sets.length)fx(sets.length>1?'pair':'set',980)
   cueChanges(s,old,g,seat)
   view.commit(final?source:g,old)
+  // commit creates the exits for this slice, including back-row losses.
+  // Capture them now so their clock runs alongside narration and recovery.
+  const retiring=s.waitForDestruction?.()
   if(fast&&g.events.some(e=>e.kind==='resolve'))view.chain?.('result',g.events.find(e=>e.kind==='resolve'),g)
   if(g.winner!=null&&s.fall){
    const fall=s.fall
@@ -656,6 +663,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
   s.arrivals=null
   if(recoverUntil&&!s.fall)duration=Math.max(duration,recoverUntil-now())
   if(duration)await wait(duration)
+  if(retiring&&valid())await retiring
   if(!valid())return
   const triggered=g.events.find(e=>e.onSummon)
   if(triggered){
@@ -666,5 +674,5 @@ export function createPresentation({seat,names,assets,view,sound,current,
   if(final&&(g.phase===256||g.phase===512||g.winner!=null))s.stars=null
   s.cast=null;s.action=-1;s.drawTime=-1;if(final)view.lock(false)
  }
- return {present,cancelWave,reset(){cancelWave();dialogue.reset();materials=null;depth=0;denied.clear();genericAt.clear()}}
+ return {present,cancelWave,reset(){generation++;cancelWave();dialogue.reset();materials=null;depth=0;denied.clear();genericAt.clear()}}
 }

@@ -190,3 +190,67 @@ console.log('PASS monster silence, chain denial, SPC payments, lethal call and o
  assert.deepEqual(calls,[['first',false],['YOU33',false]])
 }
 console.log('PASS simultaneous summons and sets each use one protected call')
+
+// Destruction clocks start at commit. The next layer and input unlock must
+// follow both the ordinary beat and every rendered exit, in either order.
+{
+ const {hasDestruction,departureBeat}=await import('../racing/beats.mjs')
+ const leave=i=>({kind:'leave',why:'destroy',p:0,i})
+ const sweep=[leave(0),leave(1),leave(5)]
+ const fields=[[{code:10,position:4},{code:11,position:1}]]
+ const actors=new Set([10,11])
+ assert.equal(departureBeat(sweep,fields,actors),1620)
+ assert.equal(departureBeat([leave(0)],fields,actors),1460)
+ assert.equal(departureBeat(sweep,fields,new Set()),1180)
+ assert.equal(departureBeat([leave(0)],fields,new Set()),910)
+ assert.equal(departureBeat([{...leave(0),why:'material'}],fields,actors),0)
+ assert.equal(hasDestruction([{kind:'negate',targets:[1,2]}]),false)
+ assert(hasDestruction([{...leave(5),why:'other',visual:{kind:'destroy'}}]))
+ assert(hasDestruction(sweep))
+ const board=()=>({sides:[0,1].map(()=>({hand:[],field:Array(10).fill(null)}))})
+ const flush=()=>new Promise(done=>setImmediate(done))
+ for(const tempo of ['full','standard','fast'])for(const mode of ['beat','exit','reset','supersede','frames','none']){
+  const locks=[],commits=[],ticks=[],retire=[]
+  const state={tempo,fields:[[],[]],departures:new Map()}
+  const g={...board(),events:sweep}
+  if(mode==='frames')g.frames=[{at:1,...board()}]
+  const presenter=createPresentation({
+   seat:0,names:[],current:()=>true,now:()=>0,wait:ms=>new Promise(done=>ticks.push(done)),
+   assets:{name:noop,codes:[],ensureModel:noop,loadCards:async()=>{}},sound:{voice:noop,tone:noop},
+   view:{say:noop,lock:v=>locks.push(v),failed:e=>{throw e},commit:slice=>{
+    commits.push(slice)
+    state.waitForDestruction=()=>mode==='none'?undefined:Promise.all(slice.events.map(()=>new Promise(done=>retire.push(done))))
+   }}
+  })
+  const playing=presenter.present(state,board(),g,1)
+  await flush()
+  assert.equal(commits.length,1)
+  assert.equal(ticks.length,1)
+  if(mode==='beat'){
+   retire.splice(0).forEach(done=>done())
+   await flush()
+   assert.deepEqual(locks,[true])
+  }
+  ticks.shift()()
+  await flush()
+  if(mode==='reset')presenter.reset()
+  if(mode==='supersede')await presenter.present(state,board(),{...board(),events:[]},2)
+  if(retire.length){
+   const last=retire.pop()
+   retire.splice(0).forEach(done=>done())
+   await flush()
+   assert.equal(commits.length,mode==='supersede'?2:1)
+   if(mode!=='supersede')assert.deepEqual(locks,[true])
+   last()
+  }
+  if(mode==='frames'){
+   await flush()
+   assert.equal(commits.length,2)
+   ticks.shift()()
+   retire.splice(0).forEach(done=>done())
+  }
+  await playing
+  assert.equal(locks.filter(v=>!v).length,mode==='reset'?0:1)
+ }
+}
+console.log('PASS destruction timing, grouped exits, layers, stale completion and reset')
