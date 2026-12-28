@@ -155,6 +155,7 @@ export function cueEvent(s,e,seat,previous,current){
  if(e.kind==='solving'){
   s.resolving=e.link??e.stack.at(-1)?.link
   const l=e.stack.at(-1)
+  if((l?.negated||l?.lostSource)&&s.layers?.[s.resolving])s.layers[s.resolving].sweepDenied=true
   if(l&&!l.negated&&!l.lostSource){
    const k=s.layers?.[l.link]?.key??((l.sourceP??l.p)^seat)*10+l.slot+(l.zone===8?5:0)
    if(s.layers?.[l.link])s.layers[l.link].protect=!!e.denials?.length
@@ -176,6 +177,10 @@ export function cueEvent(s,e,seat,previous,current){
   if(l?.tuner){l.tuner.end=performance.now()/1000;if(!l.denied&&!e.lostSource)l.tuner.fire=l.tuner.end;else l.tuner.denied=true}
   if(l?.rise)l.rise.end??=performance.now()/1000
   if(l&&!l.denied&&!e.lostSource){
+   // One wave per successful resolving link. Existing signature wipes
+   // retain their own presentation, including a protected source.
+   if(l.destroyed?.size>1&&!l.clear&&!l.flash&&!l.sweepDenied)
+    enqueue(s,'sweep',l.key,l.code,{slots:l.destroyed,trap:l.type==='trap',len:.88*tempo(s.tempo).chain})
    if(l.code===40583194&&l.steelTarget!=null&&!e.missing?.length)enqueue(s,'arc20',l.steelTarget,l.code,{from:l.key})
    if(e.code===8487449&&l.home76?.size===2)for(const seat of l.home76)enqueue(s,'smoke76',seat,e.code)
    if(e.code===80321197)enqueue(s,'seal67',l.key<10?19:9,e.code)
@@ -203,6 +208,10 @@ export function cueEvent(s,e,seat,previous,current){
   // A protected source can survive its own wipe. Only the resolving
   // link can claim cards destroyed during this resolution.
   const layer=s.layers?.[s.resolving]
+  if(layer&&!layer.denied&&!e.viaCall&&e.i>=0&&e.i<10&&(!e.visual?.kind||e.visual.kind==='destroy')){
+   layer.destroyed??=new Map()
+   layer.destroyed.set((e.p^seat)*10+e.i,null)
+  }
   if((layer?.code===73580471||layer?.code===77336644)&&!layer.denied)layer.clear=true
  }
  if(e.kind==='leave'&&e.visual?.kind?.startsWith('stop'))enqueue(s,e.visual.kind==='stopSync'?'columnOff':'gateOff',key)
@@ -322,6 +331,18 @@ export function effectLayer(scene){
    }
    for(let j=0;j<5;j++)curve(x=>polar(p,Math.sin(x*Math.PI)*r*.52,j*tau/5+x*1.48+u),19,.044,c,alpha)
   }
+   if(type==='sweep'){
+    const tint=e.trap?0x47dfff:0xff6436
+    const wave=S(0,.43,phase),power=1-S(.36,1,phase)
+    ring(p,.55+wave*R,tint,power,.70,age*3,1,.085)
+    for(const at of e.slots.values()){
+     if(!at)continue
+     const tip=p.clone().lerp(at,wave)
+     draw(p,tip,.060,tint,power*.76)
+     star(tip,.32+power*.36,h,power)
+     if(phase>.32)ring(at,.29+2.12*S(.32,.98,phase),tint,power,.63,age*4,1,.09)
+    }
+   }
    if(type==='rose'){
     const origin=me.position.clone().lerp(foe.position,.5).add(V(0,4,-4))
     rose(origin,S(0,2.25,phase*2.27),112,11,1-S(1.4,2.27,phase*2.27))
