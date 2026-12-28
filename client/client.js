@@ -1,3 +1,4 @@
+import {bindHandHover} from './hand-hover.js'
 import {syncHandLayout} from './sync-hand.js'
 import {lane,actionLabel} from './card-location.js'
 import * as mix from './duel-audio.js'
@@ -1100,14 +1101,7 @@ function renderMain(){
   b.style.setProperty('--tilt',Math.max(-6,Math.min(6,(i-(hand.length-1)/2)*2))+'deg')
   b.append(handFaces[i].canvas);b.setAttribute('aria-label',name(code));
   const caption=document.createElement('small');caption.textContent=name(code);b.append(caption)
-  // Removing a response panel may expose a card under a stationary cursor.
-  // During an activation wait for real pointer motion or keyboard focus.
-  b.onfocus=()=>info(code)
-  b.onmouseenter=()=>{
-   if(activation)b.onmousemove=()=>{b.onmousemove=null;info(code)}
-   else info(code)
-  }
-  b.onmouseleave=()=>{b.onmousemove=null;leaveCard()}
+  bindHandHover(b,()=>info(code),leaveCard)
  })
  if(hand.length){
   strip.replaceChildren(...$('hand').children)
