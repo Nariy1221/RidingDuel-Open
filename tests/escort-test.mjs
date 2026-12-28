@@ -1,3 +1,4 @@
+import './escort-shadow-test.mjs'
 import './road-escort-test.mjs'
 import {spec983} from '../effects/spec983.js'
 import assert from 'node:assert/strict'
