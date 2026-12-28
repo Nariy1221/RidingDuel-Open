@@ -1,3 +1,4 @@
+import {original} from '../server/diagnostics.mjs'
 import {spawn} from 'node:child_process'
 import {createWriteStream} from 'node:fs'
 import {pipeline} from 'node:stream/promises'
@@ -12,7 +13,10 @@ export async function download(url,file,{total,timeout=300,limit,signal,onProgre
  const args=['-fsSL','--connect-timeout','8','--speed-time','15','--speed-limit','8192','--max-time',String(timeout)]
  if(compressed)args.push('--compressed')
  if(limit)args.push('--max-filesize',String(limit))
- const child=spawn(process.platform==='win32'?'curl.exe':'curl',[...args,url],{stdio:['ignore','pipe','inherit']})
+ const child=spawn(process.platform==='win32'?'curl.exe':'curl',[...args,url],{stdio:['ignore','pipe','pipe']})
+ let stderr=''
+ child.stderr.setEncoding('utf8').on('data',text=>{stderr+=text})
+ child.on('close',()=>{if(stderr.trim())original(stderr.trim())})
  const cancel=()=>child.kill()
  signal?.addEventListener('abort',cancel,{once:true})
  const target=createWriteStream(file)

@@ -16,29 +16,30 @@ if not exist ".runtime" mkdir ".runtime"
 pushd ".runtime" || exit /b 1
 if exist "%folder%\.ready" if exist "%folder%\node.exe" if exist "%folder%\npm.cmd" goto ready
 if exist "%folder%.zip" (
- echo Checking local Node.js archive...
+ echo %RD_MSG_verify%
  copy /y "%folder%.zip" node.part >nul
  if not errorlevel 1 (
   call :verify
   if not errorlevel 1 goto extract
  )
- echo Local archive invalid. Trying online sources.
+ echo %RD_MSG_badNode%
 )
 set "sources=https://npmmirror.com/mirrors/node https://nodejs.org/dist"
 if /i "%RD_SOURCE%"=="official" set "sources=https://nodejs.org/dist https://npmmirror.com/mirrors/node"
 for %%S in (%sources%) do (
- echo Downloading portable Node.js from %%S
- curl.exe -fL --connect-timeout 8 --speed-time 15 --speed-limit 8192 --max-time 300 "%%S/%version%/%folder%.zip" -o node.part
+ echo %RD_MSG_download% %%S
+ curl.exe -fsSL --connect-timeout 8 --speed-time 15 --speed-limit 8192 --max-time 300 "%%S/%version%/%folder%.zip" -o node.part
  if not errorlevel 1 (
   call :verify
   if not errorlevel 1 goto extract
-  echo SHA256 check failed.
+  echo %RD_MSG_checksum%
+  echo SHA256 check failed: %folder%.zip 1>&2
  )
 )
 popd
 exit /b 1
 :extract
-echo Extracting portable Node.js...
+echo %RD_MSG_extract%
 tar.exe -xf node.part || (popd & exit /b 1)
 echo %sha%>"%folder%\.ready"
 :ready

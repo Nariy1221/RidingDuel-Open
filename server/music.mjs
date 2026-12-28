@@ -1,3 +1,4 @@
+import {report} from './diagnostics.mjs'
 import {readdirSync,lstatSync,createReadStream} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -14,7 +15,7 @@ export function musicHandler(dir=fileURLToPath(new URL('../assets/music/',import
         const names=readdirSync(dir,{withFileTypes:true})
           .filter(e=>e.isFile() && /\.mp3$/i.test(e.name)).map(e=>e.name).sort(order.compare)
         for(const name of names)files.set('/music/'+encodeURIComponent(name),join(dir,name))
-      }catch(e){if(e.code!=='ENOENT')console.warn('Music directory:',e.code)}
+      }catch(e){if(e.code!=='ENOENT')report('无法读取背景音乐目录。','不影响对战。要播放音乐，请检查 assets/music 的读取权限。',{raw:['Music directory: '+e.code,e]})}
       res.writeHead(200,{'Content-Type':'application/json'})
       return res.end(JSON.stringify([...files.keys()]))
     }

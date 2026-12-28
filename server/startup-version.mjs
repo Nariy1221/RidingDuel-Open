@@ -53,15 +53,16 @@ function compare(a,b){
  return 0
 }
 
-export function versionLine(game,pack,requested){
+export function startupStatus(game,pack,requested){
  const build=parse(game)
- let label=requested?'未知':'未启用',wrongGame=false,wrongPack=false
+ let label=requested?'未知':'未启用',wrongGame=false,wrongPack=false,targetGame
  if(requested){
   const r=pack.release
   if(pack.skipped?.includes('pack'))label='未加载'
   else if(r?.original){
    const {version,target}=r.historic
    label='v'+version
+   targetGame='v'+target
    if(build){
     const diff=compare(build,parse(target))
     wrongGame=diff<0
@@ -77,6 +78,14 @@ export function versionLine(game,pack,requested){
    }
   }
  }
+ return {game:build?'v'+game:'未知',label,wrongGame,wrongPack:!!wrongPack,targetGame}
+}
+
+export function versionLine(game,pack,requested){
+ return formatVersionLine(startupStatus(game,pack,requested))
+}
+
+export function formatVersionLine(status){
  const part=(text,red)=>red?'<span class="mismatch">'+text+'</span>':'<span>'+text+'</span>'
- return part('游戏本体 '+(build?'v'+game:'未知'),wrongGame)+' ｜ '+part('素材包 '+label,wrongPack)
+ return part('游戏本体 '+status.game,status.wrongGame)+' ｜ '+part('素材包 '+status.label,status.wrongPack)
 }

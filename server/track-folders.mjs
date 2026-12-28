@@ -1,3 +1,4 @@
+import {packWarning} from './startup-messages.mjs'
 import {buildClosedRoute,centerTarget} from '../racing/route-core.mjs'
 import {wiiIdentity} from '../racing/wii-ids.mjs'
 import {createHash} from 'node:crypto'
@@ -90,9 +91,9 @@ function parse(dir,id,old,catalog,skipped){
  check(m.direction==='forward'||(!old&&m.direction==='both'))
  check(m.preview===undefined||m.preview==='preview.jpg')
  let image=null
- if(m.preview)try{image=preview(dir,old?.theme==='wii')}catch{
+ if(m.preview)try{image=preview(dir,old?.theme==='wii')}catch(error){
   skipped.push('preview:'+id)
-  console.warn('赛道预览图缺失或损坏，使用原图或路线轮廓',id)
+  packWarning(skipped,null,'赛道预览图缺失或损坏，使用原图或路线轮廓 '+id,error)
  }
  const r=m.route
  if(old?.theme==='wii')check(r===undefined)
@@ -148,7 +149,7 @@ export function extendCatalog(root,catalog,skipped){
   dir=entry(entry(root,'maps'),'tracks')
   ids=readdirSync(dir).sort()
  }catch(e){
-  if(e.code!=='ENOENT')skipped.push('tracks')
+  if(e.code!=='ENOENT'){skipped.push('tracks');packWarning(skipped,null,'maps/tracks',e)}
   return catalog
  }
  const routes=catalog.routes.slice()
@@ -167,14 +168,18 @@ export function extendCatalog(root,catalog,skipped){
    check(fixed.has(id)||i>=0||/^local-[a-z0-9]/.test(id))
    const addition=i<0&&!fixed.has(id)
    if(addition&&localReads++>=24){
-    if(!skipped.includes('tracks-limit'))skipped.push('tracks-limit')
+    if(!skipped.includes('tracks-limit')){skipped.push('tracks-limit');packWarning(skipped,null,'maps/tracks > 24')}
     continue
    }
    const pair=parse(entry(dir,id),id,fixed.get(id)??routes[i],catalog,skipped)
    if(fixed.has(id))overlays[id]=pair[0]
    else if(i<0)routes.push(...pair)
    else routes.splice(i,1,...pair)
-  }catch{skipped.push('track:'+(/^[a-z0-9-]{1,40}$/.test(id)?id:'invalid'))}
+  }catch(error){
+   const name=/^[a-z0-9-]{1,40}$/.test(id)?id:'invalid'
+   skipped.push('track:'+name)
+   packWarning(skipped,null,'maps/tracks/'+name,error)
+  }
  }
  return {...catalog,routes,overlays}
 }

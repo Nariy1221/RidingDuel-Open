@@ -1,7 +1,10 @@
-import {versionLine} from './startup-version.mjs'
+import {report,record,monitorFailure,logLocation} from './diagnostics.mjs'
+import {startupStatus,formatVersionLine} from './startup-version.mjs'
+import {startupMessages} from './startup-messages.mjs'
+import {BUILTIN_TRACKS} from '../racing/tracks.mjs'
 import {inkTarget} from '../racing/ink-target.mjs'
 import {installProfiles,validateProfile} from '../effects/profiles.js'
-import {actorFiles,readProfiles} from './actor-files.mjs'
+import {actorFiles,readProfiles,profileReporter} from './actor-files.mjs'
 import {serialize} from '../editor/deck-format.mjs'
 import {cardFiles} from './pictures.mjs'
 import {director} from './direction.mjs'
@@ -25,6 +28,7 @@ import {read as readCard} from '../engine/card-data.mjs'
 import {catalog,presets,resolveChoice} from '../engine/decks.mjs'
 import {raceStep} from '../racing/race.mjs'
 import {resolveTrackSpec,wireTrackSpec} from '../racing/track-physics.mjs'
+monitorFailure('【服务已停止】当前无法游玩。请保留报错并重启游戏。')
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const read=f=>readFileSync(f,'utf8')
 const prints=cardFiles(catalog,pack.files)
@@ -33,7 +37,10 @@ const dev=process.env.RD_DEV==='1'
 const bundle=(await build({plugins:[pack.plugin],absWorkingDir:process.cwd(),define:{HAS_RING_SAMPLE:JSON.stringify(pack.files.has("assets/episode150.wav")),RD_LAB:JSON.stringify(dev),LOBBY_MEDIA:JSON.stringify(lobbyMedia),BUILD_INFO:JSON.stringify({rules:rulesVersion.slice(0,12),version:JSON.parse(read('../package.json')).version,started:Date.now(),packFiles:pack.files.size,missingVoice:pack.voices.missing,skipped:pack.skipped,models:pack.embeddedCount}),PACK_NAMES:JSON.stringify(pack.names),PACK_VOICE:JSON.stringify(pack.voices.client),PACK_SOUNDS:JSON.stringify(pack.sounds),CARD_SOURCES:JSON.stringify(prints.sources)},entryPoints:['../client/client.js'],bundle:true,write:false,minify:true})).outputFiles[0].contents
 const assets=new Set(readdirSync('../assets/media').filter(n=>/^[a-zA-Z0-9]+[.](json|png|wav)$/.test(n)).map(n=>'/assets/'+n))
 for(const name of pack.files.keys())if(name.startsWith('assets/'))assets.add('/'+name)
-const versions=versionLine(JSON.parse(read('../package.json')).version,pack,!!process.env.RD_PACK)
+const gameVersion=JSON.parse(read('../package.json')).version
+const requested=!!process.env.RD_PACK
+const status=startupStatus(gameVersion,pack,requested)
+const versions=formatVersionLine(status)
 const page=()=>read('../client/page.html').replace('<!--lobby-->',()=>read('../client/lobby.html').replace('<!--versions-->',versions)).replace('<!--curtain-->',()=>read('../client/curtain.html')).replace('</style>',read('../client/local.css')+read('../client/hud.css')+read('../client/v8.css')+read('../client/lobby.css')+'</style>').replace('逐光环道 · 双车对决','骑乘决斗 · 本地双人')
 import {statSync} from 'node:fs'
 import {modelIndex} from '../engine/model-cards.mjs'
@@ -43,18 +50,24 @@ const displayCatalog=Object.fromEntries(Object.entries(catalog).map(([id,d])=>
 const actors=new Map([...actorFiles(process.env.RD_PACK),...actorFiles(process.env.RD_MODEL_PACK)])
 const finishes=new Map([...actorFiles(process.env.RD_PACK,true),...actorFiles(process.env.RD_MODEL_PACK,true)])
 const actorIds=new Set([...actors.keys()].filter(code=>catalog[code]?.type&1))
-const profiles={...readProfiles(process.env.RD_PACK,actorIds),...readProfiles(process.env.RD_MODEL_PACK,actorIds)}
+const {warn:profileWarning,flush:showProfileWarnings}=profileReporter(catalog)
+const profiles={...readProfiles(process.env.RD_PACK,actorIds,profileWarning),...readProfiles(process.env.RD_MODEL_PACK,actorIds,profileWarning)}
 // Only physical pack entries may supply geometry. Never alias card or event IDs.
 for(const [key,p] of Object.entries(profiles)){
  if(!p.baseModel)continue
  if(actors.has(+key)||!(catalog[key]?.type&1)||!actors.has(p.baseModel)){
+  profileWarning('跳过借用模型的演出配置',key,'卡号或借用模型冲突 '+p.baseModel,'卡号或借用模型冲突')
   delete profiles[key];continue
  }
  const inherited={...profiles[p.baseModel],...p}
- if(!validateProfile(inherited,+key)){delete profiles[key];continue}
+ if(!validateProfile(inherited,+key)){
+  profileWarning('跳过借用模型的演出配置',key,'合并后校验失败')
+  delete profiles[key];continue
+ }
  profiles[key]=inherited
  actorIds.add(+key)
 }
+showProfileWarnings()
 installProfiles(actorIds,profiles)
 import {createHash} from 'node:crypto'
 function flightData(){
@@ -227,14 +240,15 @@ const http=createServer((req,res)=>{
 // Keep regular and pack sessions on separate, predictable fallback ports.
 const candidates=preferred===5210||preferred===5211
  ?[preferred,preferred+2,preferred+4,0]:preferred?[preferred,0]:[0]
+const occupied=[]
 for(const candidate of candidates){
  try{
   http.listen(candidate,'127.0.0.1')
   await once(http,'listening')
   break
  }catch(error){
-  if(candidate!==0&&error.code==='EADDRINUSE')continue
-  console.error('本机服务启动失败，请检查端口设置。',error.code??error.message)
+  if(candidate!==0&&error.code==='EADDRINUSE'){occupied.push(error);continue}
+  report('本机游戏服务无法监听端口。','无法启动，请检查本机网络权限和端口设置。',{raw:['本机服务启动失败 '+(error.code??error.message),error]})
   process.exit(1)
  }
 }
@@ -292,7 +306,7 @@ function sync(replay=false,reply=null){
    const record=duel.recording
    delete duel.recording
    writeFile(pathJoin(replayDir,randomUUID()+'.json'),JSON.stringify(record),{flag:'wx',mode:0o600})
-    .catch(()=>console.warn('复盘文件写入失败，请检查本地目录'))
+    .catch(error=>report('无法保存本局复盘。','不影响对战，本局复盘可能缺失。请检查磁盘空间和写入权限。',{raw:['复盘文件写入失败，请检查本地目录',error]}))
   }
  let lines
  if(replay&&duel){
@@ -338,7 +352,7 @@ function sync(replay=false,reply=null){
  }
 }
 function attempt(fn){
- try{fn()}catch(e){console.error(e);stage='error';notice='内核异常，请双方重开 · '+e.message.slice(0,70);cancelTiming(duel);duel?.destroy();duel=null;sync()}
+ try{fn()}catch(e){report('决斗引擎处理本次操作时出错。','本局无法继续，请双方重开并保留日志。',{raw:[e]});stage='error';notice='内核异常，请双方重开 · '+e.message.slice(0,70);cancelTiming(duel);duel?.destroy();duel=null;sync()}
 }
 function startTrial(){
  leader=trial.first
@@ -563,7 +577,11 @@ wss.on('connection',(ws,req)=>{
  privateRoom.join(ws)
  ws.on('close',()=>privateRoom.dispose())
 })
-if(preferred&&preferred!==port)console.log('端口 '+preferred+' 已被占用，本次改用 '+port+'。请使用下方新链接。')
+const messages=startupMessages(status,pack,BUILTIN_TRACKS.length)
+record(messages.join('\n'))
+for(const line of messages)console.log(line)
+if(pack.skipped.length||status.wrongPack||status.wrongGame)logLocation()
+if(occupied.length)report('端口 '+preferred+' 已被占用，本次改用 '+port+'。','可以继续游玩，请使用下方新链接。',{raw:occupied})
 const base='http://127.0.0.1:'+port
 if(dev)console.log('开发调试台 '+base+'/dev')
 console.log('游戏已就绪，请保留此窗口，按 Ctrl+C 退出。')

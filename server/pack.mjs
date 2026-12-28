@@ -1,3 +1,4 @@
+import {packWarning} from './startup-messages.mjs'
 import {identifyRelease} from './startup-version.mjs'
 import {speedBuild} from './speed988.mjs'
 import {courseCover} from '../racing/wii-ids.mjs'
@@ -61,7 +62,12 @@ export function openPack(path){
  ]){
   const names=keys.map(k=>k+'.json'),paths=names.map(n=>get('sprint/'+n))
   if(!paths.some(Boolean))continue
-  if(!paths.every(Boolean)){skipped.push(keys[0]);console.warn('跳过不完整的素材组',names);continue}
+  if(!paths.every(Boolean)){
+   skipped.push(keys[0])
+   const missing='缺少 '+names.filter((_,i)=>!paths[i]).join(', ')
+   packWarning(skipped,missing,'跳过不完整的素材组 '+names.join(', '),missing)
+   continue
+  }
   const staged=new Map()
   try{
    for(const [i,p] of paths.entries()){
@@ -71,8 +77,8 @@ export function openPack(path){
     if(names[i]==='monsters.json'&&Array.isArray(value))embeddedCount=value.length
     staged.set(names[i],data)
    }
-  }catch{
-   skipped.push(keys[0]);console.warn('跳过损坏的素材组',names);continue
+  }catch(error){
+   skipped.push(keys[0]);packWarning(skipped,names.join('、'),'跳过损坏的素材组 '+names.join(', '),error);continue
   }
   for(const [name,data] of staged)json.set(name,data)
   for(const name of group)modules.add(name+'.js')
@@ -86,13 +92,12 @@ export function openPack(path){
  .filter(key=>key.startsWith('lobby/')||/^speed-art\/51160037[34]\.webp$/.test(key))
  .map(key=>[key.split('/')[1].split('.')[0],'/'+key]))
  const maps=readMaps(get,skipped)
- const art=loadArt(root&&(process.env.RD_ART||get('art')))
+ const art=loadArt(root&&(process.env.RD_ART||get('art')),skipped)
  const courses=maps&&loadCourses(get,skipped,art)
  const legacy=courses?{...maps.catalog,courses:courses.data}:maps?.catalog??baseCatalog
  const extended=extendCatalog(root,legacy,skipped)
  const catalog=courses?.anime?{...extended,anime:courses.anime.route}:extended
  if(root&&!catalog.overlays?.classic&&!catalog.routes.length&&!files.size&&!json.size&&!get('local/cache/cn.json'))throw Error('未找到可用素材，请选择包含 local 或 sprint 的目录')
- if(root)console.log('已启用本地素材',root,files.size,'个文件',json.size,'份模型和贴图数据')
  const manifest=get('pack.json')
  const settings=manifest?JSON.parse(readFileSync(manifest,'utf8').replace(/^\uFEFF/,'')):null
  const names=settings?.names
@@ -137,9 +142,12 @@ export function openPack(path){
 }
 
 export function loadPack(path){
- try{return openPack(path)}catch{
-  console.warn('无法读取素材包，使用内置资源')
+ try{return openPack(path)}catch(error){
   const fallback=openPack()
+  fallback.packIssue=!existsSync(path)?'找不到素材包目录':existsSync(join(path,'Pack'))?'素材包多套了一层 Pack 文件夹':
+   error instanceof SyntaxError||error.message.startsWith('pack.json')?'素材包配置 pack.json 格式错误':
+   ['EACCES','EPERM'].includes(error.code)?'没有权限读取素材包':'目录中没有可用素材，或文件无法读取'
+  packWarning(fallback.skipped,null,'无法读取素材包，使用内置资源',error)
   fallback.skipped.push('pack')
   return fallback
  }

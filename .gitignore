@@ -4,6 +4,7 @@
 /sprint/
 /maps/
 /replays/
+/logs/
 node_modules/
 .runtime/
 engine/cache/

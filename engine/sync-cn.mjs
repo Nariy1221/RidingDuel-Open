@@ -1,3 +1,4 @@
+import {report} from '../server/diagnostics.mjs'
 // Cache text only. Keep the same format as sync-cn.py and local packs.
 import {download} from '../tools/download.mjs'
 import {execFileSync} from 'node:child_process'
@@ -41,7 +42,7 @@ export async function prepareChinese(){
  if(process.env.RD_CN==='0'||existsSync(out)||existsSync(join(folder,'.attempted'))||
     (process.env.RD_PACK&&existsSync(join(process.env.RD_PACK,'local/cache/cn.json'))))return
  try{await syncChinese()}catch(e){
-  console.warn('中文资料未更新，将使用内置预组摘要。可运行 node engine/sync-cn.mjs 重试。',e.message)
+  report('中文卡片资料未更新。','不影响对战。已使用内置预组摘要，部分卡片可能显示英文。',{raw:['中文资料未更新，可运行 node engine/sync-cn.mjs 重试。',e]})
   try{writeFileSync(join(folder,'.attempted'),'1')}catch{}
  }
 }

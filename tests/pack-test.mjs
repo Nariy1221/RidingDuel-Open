@@ -1,8 +1,9 @@
-import {actorFiles} from '../server/actor-files.mjs'
+import {spawnSync} from 'node:child_process'
+import {actorFiles,readProfiles,profileReporter} from '../server/actor-files.mjs'
 import {openPack,loadPack} from '../server/pack.mjs'
 import {cardFiles} from '../server/pictures.mjs'
 import assert from 'node:assert/strict'
-import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs'
+import {mkdtempSync,mkdirSync,writeFileSync,rmSync,readFileSync,copyFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 
@@ -52,5 +53,34 @@ try{
  put('sprint/rider-joints.json','[]')
  assert(openPack(root).skipped.includes('riders'))
  assert.equal(openPack().files.size,0)
+ const warnings=[]
+ put('local/assets/actor-profiles.json',JSON.stringify({version:1,cards:{42:{attack:'invalid'},123:{}}}))
+ readProfiles(root,new Set([42]),(...args)=>warnings.push(args))
+ assert.deepEqual(warnings.map(args=>args.slice(1,3)),[['42','配置未通过校验'],['123','未找到可用模型 123']])
+ const rendered=[]
+ const reporter=profileReporter({42:{name:'卡甲'}},(...args)=>rendered.push(args))
+ for(const w of [...warnings,...warnings])reporter.warn(...w)
+ reporter.flush()
+ assert.equal(rendered.length,1)
+ assert.deepEqual(rendered[0][2].details.map(line=>line.replace(/\s+/g,' ').trim()),
+  ['配置校验失败（1）','42 卡甲','未找到模型（1）','123 卡名未知'])
+ assert.equal(rendered[0][2].raw.length,4)
+ // Run against a temporary copy so no test warnings leak into a player's logs.
+ mkdirSync(join(root,'server'))
+ copyFileSync(new URL('../server/diagnostics.mjs',import.meta.url),join(root,'server/diagnostics.mjs'))
+ const run=spawnSync(process.execPath,['--input-type=module','-e',`
+  import {report} from './server/diagnostics.mjs'
+  report('配置缺失','不影响决斗',{raw:Array.from({length:10},(_,i)=>'card '+i)})
+  report('读取失败','可重试',{raw:[new Error('EACCES')]})
+ `],{cwd:root,env:{...process.env,RD_RUN_ID:'123'},encoding:'utf8',windowsHide:true})
+ assert.equal(run.status,0,run.stderr)
+ const log=readFileSync(join(root,'logs/start-123.log'),'utf8')
+ for(const output of [log,run.stderr]){
+  assert.match(output,/【问题】配置缺失\s+【影响】不影响决斗/)
+ }
+ assert.doesNotMatch(run.stderr,/原始报错|card \d|Error: EACCES/)
+ assert.equal(log.match(/card \d/g).length,10)
+ assert.match(log,/Error: EACCES/)
+ assert.match(log,/at file:/)
  console.log('Partial pack, name validation, allowlist and fallback passed')
 }finally{rmSync(root,{recursive:true,force:true})}

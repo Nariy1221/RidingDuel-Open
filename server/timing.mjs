@@ -1,3 +1,4 @@
+import {report} from './diagnostics.mjs'
 import {Worker} from 'node:worker_threads'
 import {stateHash} from '../engine/engine.mjs'
 
@@ -29,6 +30,9 @@ function dispatch(entry){
  running.set(entry.id,entry)
  worker.postMessage({...entry.job,id:entry.id,offset:entry.checked})
 }
+function previewFailure(error){
+ report('无法预判部分卡片的发动时机。','不影响实际结算，请以游戏中的操作提示为准。',{raw:['timing preview',error]})
+}
 function start(){
  worker=new Worker(new URL('./timing-worker.mjs',import.meta.url))
  worker.on('message',m=>{
@@ -46,7 +50,7 @@ function start(){
     dispatch(entry)
    }else{
     detach(entry)
-    if(m.error)console.warn('timing preview',m.error)
+    if(m.error)previewFailure(m.error)
    }
    return
   }
@@ -56,7 +60,7 @@ function start(){
   entry.hits.set(m.index,hit)
   for(const fn of entry.listeners)deliver(entry,fn,hit)
  })
- worker.on('error',e=>console.warn('timing preview',e.message))
+ worker.on('error',previewFailure)
  worker.on('exit',()=>{
   worker=null
   for(const entry of running.values())detach(entry)

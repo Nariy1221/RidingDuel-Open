@@ -1,3 +1,4 @@
+import {packWarning} from './startup-messages.mjs'
 import {createHash} from 'node:crypto'
 import {readFileSync,statSync} from 'node:fs'
 
@@ -21,8 +22,8 @@ export function readMaps(get,skipped){
   const catalog=JSON.parse(checked(routes,'811f1afe1e90ecd23b69f8b374826da63147e738d87ee90ae4d0e906d3edfe34'))
   const source=checked(themes,'027a56aad6cf617d244d7fdc951d21a891c1230a3a9e2b4833a49e7e14434973')
   return {catalog,source}
- }catch{
+ }catch(error){
   skipped.push('maps')
-  console.warn('地图包未通过版本校验，使用初始赛道')
+  packWarning(skipped,null,'地图包未通过版本校验，使用初始赛道',error)
  }
 }

@@ -1,3 +1,4 @@
+import {report} from './diagnostics.mjs'
 import {handView} from '../engine/hand-moves.mjs'
 import {journal} from './journal.mjs'
 import {mkdir,open,readdir,rename,unlink} from 'node:fs/promises'
@@ -14,7 +15,10 @@ export function movies(dir=join(homedir(),'.ridingduel','movies')){
  if(dir&&!isAbsolute(dir))throw Error('录像目录须为绝对路径')
  const path=id=>join(dir,id+suffix)
  let warning='',saving=0
- const fail=message=>{warning=message;console.warn(message)}
+ const fail=(message,error)=>{
+  warning=message
+  report('无法完整保存本局录像。','可以继续对战，本局录像可能无法回看。请检查磁盘空间和目录权限。',{raw:[message,error]})
+ }
  async function save(meta,content){
   const temp=path(meta.id)+'.part'
   saving++
@@ -26,7 +30,7 @@ export function movies(dir=join(homedir(),'.ridingduel','movies')){
    const h=await open(temp,'wx',0o600)
    try{await h.writeFile(Buffer.concat([header,body]))}finally{await h.close()}
    await rename(temp,path(meta.id))
-  }catch{await unlink(temp).catch(()=>{});fail('录像保存失败，请检查本机目录和磁盘空间')}
+  }catch(error){await unlink(temp).catch(()=>{});fail('录像保存失败，请检查本机目录和磁盘空间',error)}
   finally{saving--}
  }
  function begin({world,cpu,first,track,names,version,countdown,controls=()=>[],now=()=>performance.now()}){
@@ -44,7 +48,7 @@ export function movies(dir=join(homedir(),'.ridingduel','movies')){
    if(pass)passes.push([at,pass])
    if(path.at(-1)?.[0]===at)path.pop()
    bytes+=JSON.stringify(row).length+1
-   if(bytes>limit-65536){closed=true;path.length=frames.length=0;fail('轨迹超出本局录像容量，对局不受影响');return}
+   if(bytes>limit-65536){closed=true;path.length=frames.length=0;fail('轨迹超出本局录像容量，对局不受影响','bytes='+bytes+' limit='+(limit-65536));return}
    path.push(row)
   }
   return {id,sample,
@@ -80,7 +84,7 @@ export function movies(dir=join(homedir(),'.ridingduel','movies')){
     if(closed)return
     const row=JSON.stringify({seq,race,events,lines,views,...(countdown?{at}:{})})
     bytes+=Buffer.byteLength(row)+1
-    if(bytes>limit-65536||frames.length>=5000)throw Error()
+    if(bytes>limit-65536||frames.length>=5000)throw Error('bytes='+bytes+' frames='+frames.length)
     frames.push(row)
     if(stage==='end'){
      closed=true
@@ -89,10 +93,10 @@ export function movies(dir=join(homedir(),'.ridingduel','movies')){
      const meta={id,started,ended:Date.now(),schema:full?2:1,world,cpu,first,names,version,track:track.name.slice(0,64),steps:frames.length+(full?3:0),turns:views[0].turn,winner:views[0].winner,...timing}
      const content='{"track":'+JSON.stringify(track)+',"frames":['+frames.join(',')+']'+(full?',"path":'+JSON.stringify(path)+',"passes":'+JSON.stringify(passes)+',"voices":'+JSON.stringify(voices):'')+'}'
      frames.length=path.length=0
-     if(Buffer.byteLength(content)>limit)throw Error()
+     if(Buffer.byteLength(content)>limit)throw Error('bytes='+Buffer.byteLength(content)+' limit='+limit)
      void save(meta,content)
     }
-   }catch{closed=true;frames.length=0;fail('本局录像超出容量或记录失败，对局不受影响')}
+   }catch(error){closed=true;frames.length=0;fail('本局录像超出容量或记录失败，对局不受影响',error)}
   }}
  }
  async function read(id,seat){

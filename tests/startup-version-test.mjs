@@ -3,7 +3,8 @@ import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {openPack} from '../server/pack.mjs'
-import {versionLine,legacyLayout} from '../server/startup-version.mjs'
+import {startupMessages} from '../server/startup-messages.mjs'
+import {versionLine,legacyLayout,startupStatus} from '../server/startup-version.mjs'
 
 const game='0.13.0'
 const notice=(release,build=game,skipped=[])=>versionLine(build,{release,skipped},true)
@@ -24,6 +25,18 @@ const historic={version:game,target:game}
 assert.match(notice({historic,original:true},'0.9.0'),/mismatch">游戏本体/)
 assert.match(notice({historic,original:false}),/素材包 未知/)
 assert.match(notice({historic,original:true},'0.14.0',['enhanced']),/mismatch">素材包/)
+const output=(pack,count=1,requested=true)=>startupMessages(startupStatus(game,pack,requested),pack,count).join('\n')
+assert.match(output({},1,false),/基础模式/)
+assert.match(output({skipped:['pack'],packIssue:'找不到素材包目录'}),/找不到素材包目录.*\n.*可以继续游玩.*\n.*StartPack/)
+const old={release:{historic:{version:'1.1.0',target:'0.9.0'},original:true},skipped:['enhanced','track:wii-city']}
+assert.match(output(old,9),/可选路线 9 个.*\n.*游戏 v0\.9\.0.*\n.*Wii 赛道未加载/)
+const current={release:{historic,original:true},skipped:[]}
+assert.equal(output(current,23).split('\n').length,1)
+const partial=output({...current,skipped:['art','enhanced']},9)
+assert.match(partial,/基础画面.*Wii 赛道/)
+assert.doesNotMatch(partial,/版本偏旧/)
+assert.match(output({release:{declared:{version:'2.0.0',minGame:'0.14.0'}},skipped:[]}),/游戏本体版本偏旧/)
+assert.doesNotMatch(output({skipped:[]}),/版本偏旧|不可用/)
 const root=mkdtempSync(join(tmpdir(),'rd-version-'))
 try{
  mkdirSync(join(root,'local/cache'),{recursive:true})

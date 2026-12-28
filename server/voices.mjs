@@ -1,3 +1,4 @@
+import {packWarning} from './startup-messages.mjs'
 import {readFileSync,statSync} from 'node:fs'
 import {legacyVoices} from './legacy-voices.mjs'
 
@@ -49,7 +50,7 @@ export function readVoices(ids,get,sounds,skipped){
   return voiceConfig(ids.map(id=>profile(get('local/voices/'+id+'.json'),available)))
  }catch(err){
   skipped.push('voices')
-  console.warn('跳过损坏的语音配置',err.message)
+  packWarning(skipped,null,'跳过损坏的语音配置 '+err.message,err)
   const fallback=voiceConfig([0,1].map(()=>({events:{},cards:{}})))
   if(/^missing:[A-Za-z0-9]{1,48}$/.test(err.message))fallback.missing=err.message.slice(8)+'.wav'
   return fallback

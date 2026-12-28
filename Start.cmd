@@ -1,15 +1,47 @@
 @echo off
 setlocal
-cd /d "%~dp0"
+for /f "tokens=2 delims=:" %%C in ('chcp') do set "OLD_CP=%%C"
+chcp 65001 >nul
+rem ASCII batch commands also work in source ZIPs with LF line endings.
+if not exist "%~dp0tools\startup-zh.txt" (
+ echo [Problem] Missing startup messages.
+ echo [Impact] Cannot start. Extract the complete game ZIP first.
+ echo [Error] Missing tools\startup-zh.txt.
+ pause
+ if defined OLD_CP chcp %OLD_CP% >nul
+ exit /b 1
+)
+for /f "usebackq tokens=1,* delims==" %%K in ("%~dp0tools\startup-zh.txt") do set "RD_MSG_%%K=%%L"
+set "PACK_PATH="
+if "%~1"=="--pack" (
+ set "PACK_PATH=%~dp0Pack"
+ if not "%~2"=="" set "PACK_PATH=%~f2"
+)
+set "MISSING=game directory"
+set "RD_RUN_ID=%RANDOM%%RANDOM%%RANDOM%"
+set "RD_LOG=%~dp0logs\start-%RD_RUN_ID%.log"
+if not exist "%~dp0logs" mkdir "%~dp0logs" 2>nul
+(> "%RD_LOG%" echo %DATE% %TIME%) 2>nul || set "RD_LOG="
+call :launch
+set "RESULT=%errorlevel%"
+if defined OLD_CP chcp %OLD_CP% >nul
+exit /b %RESULT%
+
+:launch
+cd /d "%~dp0" || goto files
+for %%F in (server\server.mjs server\diagnostics.mjs setup.mjs package-lock.json) do if not exist "%%F" (
+ set "MISSING=%%F"
+ goto files
+)
 set "PORT=5210"
 set "RD_PACK="
-if "%~1"=="--pack" (
+if defined PACK_PATH (
  set "PORT=5211"
- set "RD_PACK=%~dp0Pack"
- if not "%~2"=="" set "RD_PACK=%~f2"
+ set "RD_PACK=%PACK_PATH%"
 )
 if "%RD_DEV%"=="1" set "PORT=21142"
-echo [1/4] Checking Node.js...
+echo %RD_MSG_node%
+set "NODE_EXE=node"
 set "ARCH=x64"
 if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set "ARCH=arm64"
 if /i "%PROCESSOR_ARCHITEW6432%"=="ARM64" set "ARCH=arm64"
@@ -17,52 +49,94 @@ set "LOCAL_NODE=.runtime\offline-win-%ARCH%\node.exe"
 if exist "%LOCAL_NODE%" (
  "%LOCAL_NODE%" tools\offline-check.mjs
  if not errorlevel 1 goto offline
- echo Offline dependencies do not match. See README.md.
+ echo %RD_MSG_offlineMismatch%
  goto failed
 )
 if exist ".runtime\offline-win-x64\node.exe" goto wrongarch
 if exist ".runtime\offline-win-arm64\node.exe" goto wrongarch
 call :checknode
 if errorlevel 1 (
- call tools\node-portable.cmd
- if errorlevel 1 goto failed
+ call :installer portable
+ if errorlevel 1 goto nodefailed
  call :checknode
- if errorlevel 1 goto failed
+ if errorlevel 1 goto nodefailed
 )
-echo [2/4] Checking npm packages...
+echo %RD_MSG_deps%
 if not exist "node_modules\.package-lock.json" (
- call :deps
- if errorlevel 1 goto failed
+ call :installer deps
+ if errorlevel 1 goto depsfailed
 )
-if "%RD_DEV%"=="1" (
- node setup.mjs
- if errorlevel 1 goto failed
- node tools/dev-host.mjs
- exit /b
-)
-call npm start
-if not errorlevel 1 exit /b 0
-goto failed
+goto prepare
+
 :offline
-echo [2/4] Using local offline dependencies...
+echo %RD_MSG_offline%
+set "NODE_EXE=%LOCAL_NODE%"
 set "RD_CN=0"
 set "RD_OFFLINE=1"
-"%LOCAL_NODE%" setup.mjs
+
+:prepare
+"%NODE_EXE%" setup.mjs
 if errorlevel 1 goto failed
 if "%RD_DEV%"=="1" (
- "%LOCAL_NODE%" tools/dev-host.mjs
- exit /b
+ "%NODE_EXE%" tools/dev-host.mjs
+) else (
+ "%NODE_EXE%" --no-warnings server/server.mjs
 )
-"%LOCAL_NODE%" --no-warnings server/server.mjs
 if not errorlevel 1 exit /b 0
+echo %RD_MSG_stopped%
+goto failed
+
+:files
+call :fatal "%RD_MSG_files%" "Missing or inaccessible: %MISSING%"
+goto failed
+
+:nodefailed
+call :fatal "%RD_MSG_nodeFailed%" "Node.js 22.22+ / npm.cmd / node-portable.cmd"
+goto failed
+
+:depsfailed
+call :fatal "%RD_MSG_depsFailed%" "npm ci failed"
+goto failed
+
+:wrongarch
+call :fatal "%RD_MSG_arch% %ARCH%" "Missing %LOCAL_NODE%"
+
 :failed
-echo Startup failed. See README.md for troubleshooting.
+echo %RD_MSG_help%
 pause
 exit /b 1
 
-:wrongarch
-echo Please use the Windows %ARCH% offline ZIP.
-goto failed
+:fatal
+echo %RD_MSG_problem%%~1
+echo %RD_MSG_impact%
+if not defined RD_LOG echo %RD_MSG_original% %~2
+if defined RD_LOG (
+ >>"%RD_LOG%" echo %RD_MSG_problem%%~1
+ >>"%RD_LOG%" echo %RD_MSG_impact%
+ >>"%RD_LOG%" echo %RD_MSG_original% %~2
+ echo %RD_MSG_log% logs/start-%RD_RUN_ID%.log
+)
+exit /b 1
+
+rem The first install may run before Node is available. Preserve native stderr
+rem in the same session log without changing the exit code.
+:installer
+if not defined RD_LOG goto installDirect
+call :installDirect %1 2>"%RD_LOG%.tmp"
+set "INSTALL_RESULT=%errorlevel%"
+if exist "%RD_LOG%.tmp" (
+ type "%RD_LOG%.tmp" >>"%RD_LOG%" || type "%RD_LOG%.tmp"
+ del /q "%RD_LOG%.tmp" >nul 2>nul
+)
+exit /b %INSTALL_RESULT%
+
+:installDirect
+if "%1"=="portable" (
+ call tools\node-portable.cmd
+) else (
+ call :deps
+)
+exit /b %errorlevel%
 
 :checknode
 where npm.cmd >nul 2>nul || exit /b 1
@@ -73,8 +147,9 @@ exit /b %errorlevel%
 set "sources=https://registry.npmmirror.com https://registry.npmjs.org"
 if /i "%RD_SOURCE%"=="official" set "sources=https://registry.npmjs.org https://registry.npmmirror.com"
 for %%S in (%sources%) do (
- echo Installing dependencies from %%S
- call npm.cmd ci --registry=%%S --fetch-retries=0 --fetch-timeout=30000 --no-fund --no-audit --loglevel=http
+ echo %RD_MSG_install% %%S
+ call npm.cmd ci --registry=%%S --fetch-retries=0 --fetch-timeout=30000 --no-fund --no-audit --loglevel=error
  if not errorlevel 1 exit /b 0
+ if not "%%S"=="%sources:* =%" echo %RD_MSG_retry%
 )
 exit /b 1

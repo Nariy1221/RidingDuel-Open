@@ -1,3 +1,4 @@
+import {packWarning} from './startup-messages.mjs'
 import {existsSync,readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {createHash} from 'node:crypto'
@@ -37,7 +38,7 @@ const coastFiles={
   "span952-data.js": "d36b42ed0e56570bf64709022ee00487a03d321f9be7428704bb12596537cc6d",
   "wrgp-art.js": "4d8388e8b7ee1e2d66079de5526e6d1f763ee8a9173d16e68b13cb1cbeeac779"
 }
-function loadCoast(root,assets){
+function loadCoast(root,assets,skipped){
  const folder=join(root,'coast')
  if(!existsSync(folder))return
  const verified=new Map()
@@ -47,8 +48,9 @@ function loadCoast(root,assets){
    if(hash(bytes)!==digest)throw Error(name)
    verified.set(name,bytes)
   }
- }catch{
-  console.warn('海湾增量不完整，沿用原赛道')
+ }catch(error){
+  skipped.push('coast')
+  packWarning(skipped,null,'海湾增量不完整，沿用原赛道',error)
   return
  }
  for(const [name,bytes] of verified)assets.set(name,bytes)
@@ -61,7 +63,7 @@ const maps={
 }
 const hash=data=>createHash('sha256').update(data).digest('hex')
 // Optional local overlay. Never execute unverified modules or mix map generations.
-export function loadArt(root){
+export function loadArt(root,skipped=[]){
  const assets=new Map()
  if(!root)return assets
  try{
@@ -73,9 +75,11 @@ export function loadArt(root){
    if(hash(data)!==digest)throw Error(name)
    assets.set(name,data)
   }
-  if(expected===circuitFiles)loadCoast(root,assets)
- }catch{
-  console.warn('美术增量不完整，使用基础资源')
+  if(expected===circuitFiles)loadCoast(root,assets,skipped)
+ }catch(error){
+  skipped.push('art')
+  const name=Object.keys({...files,...circuitFiles}).find(n=>error.path===join(root,n)||error.message===n)
+  packWarning(skipped,name?'art/'+name:null,'美术增强文件缺失或校验失败'+(name?'（art/'+name+'）':'')+'，使用基础画面。',error)
   assets.clear()
  }
  return assets

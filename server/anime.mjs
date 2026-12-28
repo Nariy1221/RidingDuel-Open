@@ -1,3 +1,4 @@
+import {packWarning} from './startup-messages.mjs'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import files from './anime-files.mjs'
@@ -23,9 +24,9 @@ export function readAnime(get,skipped){
   const bytes=readFileSync(new URL('../racing/anime-scene.mjs',import.meta.url))
   resources.set(prefix+'scene.mjs',{bytes,type:'text/javascript',tag:'"'+createHash('sha256').update(bytes).digest('hex')+'"'})
   return {resources,route,road}
- }catch{
+ }catch(error){
   skipped.push('wrgp-anime')
-  console.warn('动画赛道缺失或校验失败，保留原有地图')
+  packWarning(skipped,null,'动画赛道缺失或校验失败，保留原有地图',error)
  }
 }
 

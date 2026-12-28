@@ -1,3 +1,4 @@
+import {packWarning} from './startup-messages.mjs'
 import {speedBuild} from './speed988.mjs'
 import {readAnime} from './anime.mjs'
 import {supportsArt} from './art.mjs'
@@ -153,9 +154,9 @@ export function loadCourses(get,skipped,art=new Map()){
      .replace('  timing.submitted()', '  theatre.overlay(renderer);timing.submitted()'):modules.get(path),loader:'js',resolveDir:dirname(path)
    }))
   }}
- }catch{
+ }catch(error){
   skipped.push('enhanced')
-  console.warn('增强地图不完整或版本不匹配，保留原有赛道')
+  packWarning(skipped,null,'增强地图不完整或版本不匹配，保留原有赛道',error)
  }
 }
 

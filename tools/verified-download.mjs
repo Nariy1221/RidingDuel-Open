@@ -1,3 +1,4 @@
+import {report,original} from '../server/diagnostics.mjs'
 import {createHash,randomUUID} from 'node:crypto'
 import {mkdirSync,readFileSync,renameSync,rmSync,writeFileSync,statSync} from 'node:fs'
 import {homedir} from 'node:os'
@@ -42,13 +43,14 @@ export async function ensureArtifact(file,urls,sha,total,{cache,interval=3000}={
  console.log('已校验',label)
  if(!cached){
   try{mkdirSync(cache,{recursive:true});install(saved,data)}
-  catch{console.warn('无法写入共享缓存，本次使用项目内卡库。')}
+  catch(error){report('无法保存 '+label+' 的共享缓存。','本次可以继续，下次安装可能需要重新下载。',{raw:['无法写入共享缓存，本次使用项目内卡库。',error]})}
  }
 
  // Keep a slow transfer alive until another source actually passes the hash check.
  async function fastest(){
   const controller=new AbortController()
   const gates=urls.map(()=>Promise.withResolvers())
+  const unavailable=new Set()
   const received=urls.map(()=>0)
   gates[0].resolve()
   const jobs=urls.map(async (url,i)=>{
@@ -79,7 +81,9 @@ export async function ensureArtifact(file,urls,sha,total,{cache,interval=3000}={
    }catch(err){
     received[i]=-1
     if(!signal.aborted){
-     console.warn(file,new URL(url).host,err.message)
+     const host=new URL(url).host
+     unavailable.add(host)
+     original(file+' '+host,err)
      next?.resolve()
     }
     throw err
@@ -88,8 +92,12 @@ export async function ensureArtifact(file,urls,sha,total,{cache,interval=3000}={
     rmSync(part,{force:true})
    }
   })
-  try{return await Promise.any(jobs)}
-  catch{throw Error(label+' 所有来源均失败，请检查网络与目录写入权限后重试。')}
+  try{
+   const result=await Promise.any(jobs)
+   if(unavailable.size)report(label+' 已从其他来源下载成功。','不影响游玩，无需重试。',{details:['未成功的下载源  '+[...unavailable].join('、')]})
+   return result
+  }
+  catch(cause){throw Error(label+' 所有来源均失败，请检查网络与目录写入权限后重试。',{cause})}
   finally{
    controller.abort()
    for(const gate of gates)gate.resolve()

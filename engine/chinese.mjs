@@ -1,3 +1,4 @@
+import {packWarning} from '../server/startup-messages.mjs'
 import {currentPack} from '../server/pack.mjs'
 import {readFileSync} from 'node:fs'
 const read=f=>readFileSync(new URL(f,import.meta.url),'utf8')
@@ -14,12 +15,14 @@ const originals=new WeakMap()
 export const builtinName=card=>originals.get(card)??card?.name
 export function localize(catalog){
  let cards={}
- try{cards=JSON.parse(read('cache/cn.json')).cards||{}}catch{}
+ try{cards=JSON.parse(read('cache/cn.json')).cards||{}}catch(error){
+  if(error.code!=='ENOENT'){currentPack.skipped.push('cn');packWarning(currentPack.skipped,'engine/cache/cn.json','跳过本地中文缓存 engine/cache/cn.json',error)}
+ }
  if(currentPack.cn)try{
   const packed=JSON.parse(readFileSync(currentPack.cn,'utf8').replace(/^\uFEFF/,'')).cards
   if(Array.isArray(packed)||!packed||typeof packed!=='object')throw Error('无效的中文卡片数据')
   cards={...cards,...packed}
- }catch{currentPack.skipped.push('cn');console.warn('跳过损坏的中文卡片数据')}
+ }catch(error){currentPack.skipped.push('cn');packWarning(currentPack.skipped,'local/cache/cn.json','跳过损坏的中文卡片数据',error)}
  for(const [id,c] of Object.entries(catalog)){
   if(c.world){
    c.desc='仅发动非高速魔法卡时受到2000点伤害，盖放无伤害。从第2回合起，每次准备阶段双方各加1点SPC，上限12点。\n'+(id==='511600373'?'每次受到伤害时，每满1000点伤害移除自己1点SPC。':'移除自己的SPC发动以下效果。\n● 4点：展示手牌中全部高速魔法，每张给予对方800点伤害。\n● 7点：抽1张卡。\n● 10点：破坏场上1张卡。')
