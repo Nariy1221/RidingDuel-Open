@@ -11,6 +11,7 @@ import {battleWindow} from '../client/window70.js'
 import {updateCrossing} from './crossing.js'
 import {backlight} from './backlight70.js'
 import {fitFlight} from './cruise-body.js'
+import {flightEntry,flightEntryHeight,respectFlightFloor,ENTRY_MARGIN} from './entry-floor.js'
 import {plan70,align70} from './escort70.js'
 import {order58} from './procession.js'
 import {measure,cruise} from './cruise.js'
@@ -1024,7 +1025,14 @@ export function formation(scene,renderer){
        const strength=1-T.MathUtils.smoothstep(elapsed,body*.68,body+e.tail)
        o.position.y-=strength*Math.min(2.3,Math.max(0,o.position.y-.9))
       }
-      o.clearRoad(.07)
+      if(raw&&(isDragon(id,s)||o.actor.lift>.5)){
+       if(e.flightPlan===undefined)e.flightPlan=flightEntry(o,slotHeight,e.tail,o.position.y)
+       if(e.flightPlan){
+        e.flightFloor=flightEntryHeight(e.flightPlan,elapsed,o.scale.y,slotHeight)
+        respectFlightFloor(e)
+       }
+      }
+      o.clearRoad(ENTRY_MARGIN)
       if(!meta)o.fade(ease(elapsed/.17),.68*(1-ease(elapsed/.48)))
      }
      if(!e.closed){

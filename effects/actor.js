@@ -1,3 +1,4 @@
+import {prepareEntry} from './entry-floor.js'
 import {destructionMs} from '../racing/tempo.mjs'
 import {poseBounds} from './pose-bounds.js'
 import {rig983} from './rig983.js'
@@ -174,6 +175,7 @@ async function loadBase(code){
  const response=await fetch(route+code+'.json',{signal:AbortSignal.timeout(8000)})
  if(!response.ok)throw Error('缺少模型增量')
  const data=decodeActor(await response.json(),code)
+ const prepared=prepareEntry(data,spec983[code])
  const loader=new T.TextureLoader()
  data.images=await Promise.all(data.images.map(async src=>{
   const map=await loader.loadAsync(src)
@@ -181,6 +183,7 @@ async function loadBase(code){
   map.wrapS=map.wrapT=T.RepeatWrapping
   return map
  }))
+ await prepared
  return data
 }
 

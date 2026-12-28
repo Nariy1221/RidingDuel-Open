@@ -1,3 +1,4 @@
+import {respectFlightFloor} from './entry-floor.js'
 import {makePillar} from './sync-pillar.js'
 import {formationPlan,ringTrain,MIN_RADIUS} from './sync-layout.mjs'
 import {bodyAnchor} from './body-anchor.js'
@@ -418,6 +419,7 @@ let cutSide=1,inShot=false,shotCamera
   center.y=Math.max(center.y,size.y*scale*.5+.06)
   o.position.sub(at).multiplyScalar(scale).add(center)
   o.scale.multiplyScalar(scale)
+  respectFlightFloor(e,scale)
  }
  function reset(){
   if(!active)return

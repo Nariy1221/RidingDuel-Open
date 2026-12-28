@@ -1,5 +1,6 @@
 import './escort-pitch-test.mjs'
 import './cruise-motion-test.mjs'
+import './flight-entry-test.mjs'
 import './escort-shadow-test.mjs'
 import './road-escort-test.mjs'
 import {spec983} from '../effects/spec983.js'
