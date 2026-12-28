@@ -33,9 +33,19 @@ export function decide(view){
   return Math.max(0,pick(/^选择 /))
  }
  if(kind==='SELECT_CHAIN'){
-  const negate=pick(/魔法筒|神圣防护罩|炸裂装甲|攻击无力化/)
+  const {pass,forced,trigger,free}=view.prompt
+  // A disabled monster can still legally activate. Starting a fresh chain
+  // with it can reopen the same window even after a phase change request.
+  const opening=free&&pass>=0&&!forced&&!trigger&&!view.links?.length
+  const available=(r,i)=>{
+   if(i===pass)return false
+   const source=opening&&!r.enemy&&r.zone===4&&own.field[r.slot]
+   return !(source?.disabled&&source.code===r.code)
+  }
+  const negate=rows.findIndex((r,i)=>available(r,i)&&/魔法筒|神圣防护罩|炸裂装甲|攻击无力化/.test(r.label))
   if(negate>=0)return negate
-  return 0
+  const first=rows.findIndex(available)
+  return first>=0?first:pass
  }
  if(kind==='SELECT_BATTLECMD'){
   const threats=enemy.field.slice(0,5).filter(Boolean)
