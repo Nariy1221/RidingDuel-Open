@@ -2,16 +2,16 @@ import {createHash} from 'node:crypto'
 import {opendirSync,readFileSync,statSync} from 'node:fs'
 import {join} from 'node:path'
 
-// Older releases have no version field. Identify only the original layouts,
+// Older releases have no version field. Identify only the original core layouts,
 // never trust a folder name or use this hint to authorize loading an asset.
 const legacy=new Map([
  ['4d735b1d65bc1f96f486c5f8c270ea168a207c38b037a52fd93119ec9d8a03aa',
-  {version:'1.1.0',target:'0.9.0',layout:'37874dace912fc0c4ca7f932592803a6bb615821ac2208201e6667794fa8c1ef'}],
+  {version:'1.1.0',target:'0.9.0',layout:'75cadb7788b46f4a0ba4a95125ca9373b5833b92dcbdc22304d160c173da49a6'}],
  ['479dbc4819934d5a062ef8ea539211d09210024c441f3bd07a4cd6869fca25b3',
-  {version:'0.13.0',target:'0.13.0',layout:'70db758524cb456d360ad2848ced0d6046d78326867f454d606d6288f4b44f03'}]
+  {version:'0.13.0',target:'0.13.0',layout:'033f06230a2730e37ed728d679fed09746e9e38f3badadca70533f307b29e5db'}]
 ])
 const digest=data=>createHash('sha256').update(data).digest('hex')
-function layout(root){
+export function legacyLayout(root){
  const entries=[]
  let remaining=1200
  function scan(prefix,depth){
@@ -20,6 +20,8 @@ function layout(root){
    for(let e;(e=dir.readSync());){
     if(--remaining<0||depth>10||e.isSymbolicLink())throw Error()
     const name=prefix+e.name
+    // Player card art is optional and may outnumber the entire base pack.
+    if(e.isDirectory()&&name==='local/pics')continue
     if(e.isDirectory())scan(name+'/',depth+1)
     else if(e.isFile())entries.push(name+':'+statSync(join(root,name)).size)
     else throw Error()
@@ -37,7 +39,7 @@ export function identifyRelease(settings,root,get){
   const file=get('local/assets/actor-profiles.json')
   if(!file||statSync(file).size>512*1024)return
   const record=legacy.get(digest(readFileSync(file)))
-  if(record)return {historic:record,original:layout(root)===record.layout}
+  if(record)return {historic:record,original:legacyLayout(root)===record.layout}
  }catch{} // Optional metadata must not break a custom pack.
 }
 

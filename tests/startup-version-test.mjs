@@ -3,7 +3,7 @@ import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {openPack} from '../server/pack.mjs'
-import {versionLine} from '../server/startup-version.mjs'
+import {versionLine,legacyLayout} from '../server/startup-version.mjs'
 
 const game='0.13.0'
 const notice=(release,build=game,skipped=[])=>versionLine(build,{release,skipped},true)
@@ -32,5 +32,17 @@ try{
  const pack=openPack(root)
  assert.deepEqual(pack.names,['青','红'])
  assert.equal(versionLine(game,pack,true),message(compatible))
+ const baseline=legacyLayout(root)
+ mkdirSync(join(root,'local/pics'))
+ const art=join(root,'local/pics/44508094.webp')
+ writeFileSync(art,'test')
+ assert.equal(legacyLayout(root),baseline)
+ writeFileSync(art,'replacement')
+ assert.equal(legacyLayout(root),baseline)
+ const updated=openPack(root)
+ assert.ok(updated.files.has('pics/44508094.webp'))
+ assert.equal(versionLine(game,updated,true),message(compatible))
+ writeFileSync(join(root,'local/cache/cn.json'),'{"changed":true}')
+ assert.notEqual(legacyLayout(root),baseline)
 }finally{rmSync(root,{recursive:true,force:true})}
 console.log('PASS lobby version, legacy hints, bounded ranges, invalid metadata and pack fallback')
