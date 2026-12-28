@@ -59,7 +59,9 @@ export function escortStep(o,r,road,turn,role,sign,width,lift,air,t,dt,goal){
   const worldZ=pos.z+r.z
   const yaw=road.yawAt(worldZ)+Math.atan2(v.x,Math.max(15,r.v-v.z))+(air?turn*.14:turn*.045)
   const bank=clamp(r.bank*(air?1.02:.31)+v.x*(air?.095:.032),-.52,.52)
-  o.rotation.set(air?.09*boost+.035*Math.sin(orbit):0,Math.PI-yaw,bank,'YXZ')
+  // Rotation around a distant origin turns idle pitch into a second body bob.
+  const sway=o.perform983?.cruiseManaged?0:.035*Math.sin(orbit)
+  o.rotation.set(air?.09*boost+sway:0,Math.PI-yaw,bank,'YXZ')
   return o.viewPoint.set(pos.x+road.xAt(worldZ),pos.y,pos.z)
 }
 
