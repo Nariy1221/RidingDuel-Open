@@ -35,7 +35,7 @@ export function selectionUI({seat,preferTable=()=>false,forecastChoice,choose,an
  // Preserve displayed order across engine responses. Answer indices are valid only for the latest prompt.
  const key=r=>[!!r.enemy,r.zone,r.slot,r.code].join(':')
  let lastPick=null,expanded=null,live=null,undo=null
- let boardPrompt=null,hit=null,ready=new Set()
+ let boardPrompt=null,hit=null,ready=new Set(),handUpdate=null
  function dismiss(inCockpit=false){
   if(boardPrompt&&!inCockpit){
    const exit=node('div','fieldPick leaving')
@@ -47,7 +47,7 @@ export function selectionUI({seat,preferTable=()=>false,forecastChoice,choose,an
   reset()
  }
  function reset(next){
-  hit=live=undo=null
+  hit=live=undo=handUpdate=null
   if(next&&expanded!==next)expanded=null
   if(!next||boardPrompt!==next){
    boardPrompt=null;targets.replaceChildren();targets.hidden=true
@@ -201,11 +201,23 @@ export function selectionUI({seat,preferTable=()=>false,forecastChoice,choose,an
   $('controls').dataset.pick=mode
   bar.hidden=false
   if(tune)tune.header(bar);else bar.append(node('strong','',title))
-  if(q.multi)bar.append(node('span','',multi.size+' / '+(q.multi.min===q.multi.max?'':'最多 ')+q.multi.max+' 张'))
+  const count=()=>multi.size+' / '+(q.multi.min===q.multi.max?'':'最多 ')+q.multi.max+' 张'
+  const counter=q.multi&&node('span','',count())
+  if(counter)bar.append(counter)
   for(const {r,i} of all)if(!r.zone)bar.append(button('',pile&&r.label==='确认素材'?'确认选择':r.label,()=>choose(q,i)))
   if(q.multi){
    const ok=button('go','确认选择',()=>answer([...multi]))
    ok.disabled=!valid();bar.append(ok)
+   // Keep the hand mounted so untouched cards retain focus, scroll and motion.
+   if(hand)handUpdate=(prompt,i)=>{
+    if(prompt!==q)return false
+    const x=items.find(item=>item.i===i)
+    if(!x)return false
+    markHand(x)
+    counter.textContent=count()
+    ok.disabled=!valid()
+    return true
+   }
   }
   if(movable){
    if(lastPick!==q){lastPick=q;expanded=preferTable()?q:null}
@@ -236,12 +248,13 @@ export function selectionUI({seat,preferTable=()=>false,forecastChoice,choose,an
     return true
    }
   }
+  function markHand(x){
+   const b=$('hand').querySelectorAll('.card')[x.r.hand]
+   b.classList.toggle('marked',picked(x))
+   b.setAttribute('aria-pressed',String(picked(x)))
+  }
   if(hand){
-   for(const x of items){
-    const b=$('hand').querySelectorAll('.card')[x.r.hand]
-    b.classList.toggle('marked',picked(x))
-    b.setAttribute('aria-pressed',String(picked(x)))
-   }
+   items.forEach(markHand)
    return true
   }
   targets.hidden=false;targets.className=field?'fieldPick':'pilePick'
@@ -377,5 +390,5 @@ export function selectionUI({seat,preferTable=()=>false,forecastChoice,choose,an
   }
   return actions.size?actions:null
  }
- return {cockpit,enter,reset,dismiss,world,prompt,get live(){return live},hit:(p,i)=>hit?.(p,i)}
+ return {cockpit,enter,reset,dismiss,world,prompt,updateHand:(q,i)=>handUpdate?.(q,i),get live(){return live},hit:(p,i)=>hit?.(p,i)}
 }

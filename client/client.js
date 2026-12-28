@@ -798,7 +798,7 @@ function choose(q,i,origin){
  if(q.multi.max===1&&multi.size===1)return answer([...multi])
  if(q.forecasts)for(const [j,r] of q.rows.entries())r.missed=q.forecasts.get(comboKey(q,j))?.get(j)
  for(const j of multi)forecastChoice(q,j)
- render()
+ if(!picks.updateHand(q,i))render()
 }
 let requestedSlot=null
 const drag=handDrag({card,seat,onSlot:(q,index,slot)=>{
