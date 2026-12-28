@@ -93,6 +93,21 @@ function card(draw,texture){
 const MAX_OFF_FIELD=16
 const MAX_FACES=64
 import {makeStage} from './sync20.js'
+// Follow the moving escort heading across Euler wraps. Only this entry owns
+// the unwrapped target; never integrate the blended result or the clip's spin.
+function entryYaw(event,target,mix){
+ if(mix<=0||mix>=1){
+  delete event.entryHeading
+  return mix<=0?Math.PI:target
+ }
+ const prev=event.entryHeading?.angle??Math.PI
+ const delta=target-prev
+ let step=Math.atan2(Math.sin(delta),Math.cos(delta))
+ if(Math.abs(Math.abs(step)-Math.PI)<1e-10)step=(event.entryHeading?.sign??1)*Math.PI
+ event.entryHeading={angle:prev+step,sign:Math.sign(step)||event.entryHeading?.sign||1}
+ return T.MathUtils.lerp(Math.PI,event.entryHeading.angle,mix)
+}
+
 export function formation(scene,renderer){
  const primed=new WeakSet()
  let poseFrame=0
@@ -987,7 +1002,7 @@ export function formation(scene,renderer){
        const phase=Math.min(1,elapsed*30/(o.actor.clips.enter.length-1))
        // Undo the old baked turn at the end of the flight. Turn only during the idle blend.
        const yaw=Math.PI+heading*(T.MathUtils.smoothstep(phase,.8,1)-mix)
-       o.rotation.set(o.rotation.x*mix,T.MathUtils.lerp(Math.PI,o.rotation.y,mix)+yaw-Math.PI,o.rotation.z*mix,'YXZ')
+       o.rotation.set(o.rotation.x*mix,entryYaw(e,o.rotation.y,mix)+yaw-Math.PI,o.rotation.z*mix,'YXZ')
        o.position.y=T.MathUtils.lerp(entryY,slotHeight,mix)
       }
       if(!meta)o.position.y+=lift*(1-mix)

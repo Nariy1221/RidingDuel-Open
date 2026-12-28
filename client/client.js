@@ -1,3 +1,4 @@
+import {syncHandLayout} from './sync-hand.js'
 import {lane,actionLabel} from './card-location.js'
 import * as mix from './duel-audio.js'
 import {category} from '../editor/deck-format.mjs'
@@ -68,6 +69,10 @@ try{
  showPrefs.follow=localStorage.ridingEntryFollow==='on'
 }catch{}
 function initial(){return {actors,seat,looks,tempo:showPrefs.mode,shake:showPrefs.shake,impactLight:showPrefs.impact,followEntry:showPrefs.follow,phase:'ready',hits:[null,null],departures:new Map(),active:0,sp:[0,0],fields:arr(()=>Array(10).fill(null)),def:arr(()=>new Set()),buffs:arr(()=>Array(5).fill(0)),levels:[[],[]],values:[[],[]],models,action:-1,drawTime:-1,attackTime:0,x:-1.65,startX:seat?2.4:-2.4,foeX:seat?-2.4:2.4,steer:0,throttle:0,stun:0,race:{meters:0,enemyMeters:0,speed:0,enemySpeed:0,x:0}}}
+const syncHand=syncHandLayout($('app'),$('controls'),$('hand'))
+const syncSize=new ResizeObserver(syncHand.invalidate)
+for(const id of ['app','hand'])syncSize.observe($(id))
+function syncLocked(){return busy&&msg?.stage==='duel'&&msg.online.every(Boolean)&&!s.interrupt20}
 let s=initial()
 const mode20=$('sync20'),op20=$('op20')
 mode20.value=[params20.get('mode20'),localStorage.sync20,'close'].find(v=>['ride','close','blue'].includes(v))
@@ -329,6 +334,7 @@ function receive(a){
  diag.state?.(a,seat)
  connection.sync(a,change)
  msg=a;seq=a.seq
+ if(a.stage!=='duel'||!a.online.every(Boolean))syncHand.update(null)
  if(a.stage==='wait'){
   warmGeneration++
   activation=null;timing.reset();guide.reset()
@@ -965,7 +971,11 @@ function syncPresentedHand(hand,draw=false,flights=null,travel=0,incoming=[],kee
  })
 }
 function render(){
- try{return renderMain()}finally{table?.paint()}
+ try{return renderMain()}finally{
+  table?.paint()
+  syncHand.invalidate()
+  if(!busy)syncHand.update(null)
+ }
 }
 function renderMain(){
  drag.cancel();extra.reset()
@@ -1358,6 +1368,10 @@ function tick(now){
  // The next decision can arrive with the summon. It cannot interrupt the
  // current presentation until the controls actually accept a response.
  s.interrupt20=!!(!busy&&game?.prompt&&game.prompt.kind!=='SELECT_IDLECMD'&&!game.summoning&&game.prompt.kind!=='SELECT_BATTLECMD')||!!s.fall||!!s.closeup||s.action>=0
+ if(!s.onSyncView){
+  const owner=s
+  s.onSyncView=frame=>owner===s&&syncHand.update(frame,syncLocked())
+ }
  const speed=String(road(dt,s))
  table.frame(now)
  if(audio)mix.roadside(moving&&!s.fall?roadsideView():null)

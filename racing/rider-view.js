@@ -73,9 +73,10 @@ export function riderView(cam,me,state,wii,curve){
  const {x,y,z}=me.position
  if(track!=='wrgp-anime'){
   const limit=wii?.enabled?wii.widthAt(state.trackMeters+1.6):8.25
-  if(x*portraitSide>limit-2.95)portraitSide*=-1
+  if((me.chaseX??x)*portraitSide>limit-2.95)portraitSide*=-1
  }
- cam.position.set(x+portraitSide*2.27,y+1.86,z-1.6)
+ const yaw=me.chaseYaw??0,c=Math.cos(yaw),s=Math.sin(yaw)
+ cam.position.set(x+portraitSide*2.27*c-1.6*s,y+1.86,z-1.6*c-portraitSide*2.27*s)
  cam.lookAt(x,y+1.28,z)
  cam.fov=36
  if(track!=='wrgp-anime'&&curve)protectLens(cam,me,state,wii,curve)
@@ -88,7 +89,7 @@ export function followChase(cam,state,me,dt,seat,slope=0){
  if(state.closeup||state.fall||state.phase==='ready')return
  if(mode===2){
   // Reuse the grey model's middle lens, with room for the opened hand.
-  const {x,y,z}=me.position
+  const {y,z}=me.position,x=me.chaseX??me.position.x
   cam.position.set(x,y+2.47,z+8.93)
   const pitch=slope-.005-.115*panelMix
   cam.lookAt(x,cam.position.y+Math.tan(pitch),z+7.93)
@@ -98,7 +99,7 @@ export function followChase(cam,state,me,dt,seat,slope=0){
  if(mode!==1)return
  const weight=1-T.MathUtils.smoothstep(Math.max((state.wide||0)*Math.max(panelMix,state.duelMix),(state.duelMix||0)*.38),0,.9)
  if(weight<=0)return
- const x=me.position.x
+ const x=me.chaseX??me.position.x
  const side=seat?-1:1
  const p=new T.Vector3(x+3.48*side,2.38+1.04*panelMix,6.72+1.16*panelMix)
  p.x=T.MathUtils.clamp(p.x,-6.8,6.8)

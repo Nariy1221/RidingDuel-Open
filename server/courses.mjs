@@ -196,10 +196,18 @@ export function shareChaseRail(src){
  const place='function place(b,x,z){',pos='const pos=V(b.roadX,b.position.y+.012,0)'
  if(start<0||end<start||!src.includes(place)||!src.includes(pos))throw Error('Unknown chase renderer')
  const init=src.slice(start,end)
- return "import {surveyRoad} from '../effects/road-cover.js'\nimport {adaptiveGuide} from '../effects/adaptive-guide.js'\n"+src.replace(init,'  ensureRail()\n')
+ return "import {safeFrame} from '../effects/visual-rail.js'\nimport {surveyRoad} from '../effects/road-cover.js'\nimport {adaptiveGuide} from '../effects/adaptive-guide.js'\n"+src.replace(init,'  ensureRail()\n')
   .replace('const pipe=managed?compileScene', 'const cover=surveyRoad(path,model,guide)\n  const pipe=managed?compileScene')
   .replace('groups.set(id,{model,background,path,pipe,lab,rings','groups.set(id,{model,background,path,pipe,cover,lab,rings')
   .replace(place,'function ensureRail(){\n  const {path}=active\n'+init+' }\n function place(b,x,z,visualLane){')
   .replace('rail=chaseRail(path.length,at)','rail=chaseRail(path.length,adaptiveGuide(path,at,laneWidth))')
-  .replace(pos,'if(stable&&visualLane)ensureRail()\n  const lane=stable&&visualLane?visualLane(b,max,mat().multiplyMatrices(frame,local),rail.frame(dist-z)):{x:b.roadX,z:0}\n  const pos=V(lane.x,b.position.y+.012,lane.z)')
+  .replace('const rig=stable?rail.frame(dist,state.closeup&&path.number===1?.82:.14):null',
+   'const rig=stable?chaseFrame(dist,frame,state.closeup&&path.number===1?.82:.14):null')
+  .replace('function ensureRail(){',`function chaseFrame(m,road,bank){
+   const p=active.path
+   const width=Math.min(laneWidth(p,m),laneWidth(p,m-1.6),laneWidth(p,m+1.6))
+   return safeFrame(road,rail.frame(m,bank),width)
+  }
+  function ensureRail(){`)
+  .replace(pos,'if(stable&&visualLane)ensureRail()\n  const road=mat().multiplyMatrices(frame,local),lane=stable&&visualLane?visualLane(b,max,road,chaseFrame(dist-z,road)):{x:b.roadX,z:0}\n  const pos=V(lane.x,b.position.y+.012,lane.z)')
 }

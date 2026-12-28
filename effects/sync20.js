@@ -277,6 +277,34 @@ output.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({transparent
   }finally{ren.autoClear=auto;ren.setRenderTarget(previous);ren.setClearColor(color,alpha)}
  }
 }
+// Use the actual shot and the existing equation clock. Visibility here means
+// a request, independent of the space the UI can offer on this frame.
+export function syncOverlay(draw){
+ let owner,snapshot
+ function clear(){
+  if(!owner)return
+  const s=owner
+  owner=snapshot=null
+  draw(-1,[],0,0)
+  s.syncView=null
+  s.onSyncView?.(null)
+ }
+ function update(s,id,mode,view,time,levels){
+  if(owner&&owner!==s)clear()
+  owner=s
+  const blue=view==='blue'
+  const t=blue?elapsed(time,true):time
+  const start=blue?elapsed(4.97,true):3.62,end=blue?elapsed(6.82,true):6.89
+  const formulaVisible=draw.visibleAt(t,start,end)
+  if(snapshot?.id!==id||snapshot.mode!==mode||snapshot.view!==view||snapshot.formulaVisible!==formulaVisible){
+   snapshot=Object.freeze({id,mode,view,formulaVisible})
+  }
+  s.syncView=snapshot
+  const safe=s.onSyncView?.(snapshot)
+  draw(t,levels,start,end,safe)
+ }
+ return {update,clear}
+}
 // Defer WebGL resources and DOM overlays until a supported summon begins.
 export function makeStage(scene){
  let stage
@@ -285,7 +313,7 @@ export function makeStage(scene){
   get ownsCamera(){return !!stage?.ownsCamera},
   get insertCamera(){return stage?.insertCamera},
   reset(){stage?.reset()},
-  tick(...args){stage?.tick(...args)},
+  tick(s,...args){if(s.syncView===undefined)s.syncView=null;stage?.tick(s,...args)},
   overlay(renderer){stage?.overlay(renderer)}
  }
 }
@@ -357,7 +385,8 @@ root.add(lamp)
 let cutSide=1,inShot=false,shotCamera
 
  root.visible=false
- const drawFormula=equation($('app'),{checked:true})
+ const overlayView=syncOverlay(equation($('app'),{checked:true}))
+ let sequence=0
  let active,renderBlue,returning
  // The camera is reused by gameplay. Only expose depth while this insert owns it.
  scene.userData.passDepth=c=>inShot&&c===shotCamera?active?.distance:0
@@ -396,7 +425,7 @@ let cutSide=1,inShot=false,shotCamera
   root.visible=false;lamp.intensity=0;active=null;inShot=false
   $('flash20').style.opacity=0;$('skip20').hidden=true
   delete $('app').dataset.studio;delete $('app').dataset.sync20
-  drawFormula(-1,[],0,0)
+  overlayView.clear()
  }
  function begin(e,previous,s){
   reset()
@@ -413,7 +442,7 @@ let cutSide=1,inShot=false,shotCamera
   for(const a of list)root.add(a.root)
   returning=e
   const starts=e.stage20.lead?refs.map(o=>({at:o.position.clone(),q:o.quaternion.clone(),scale:o.scale.clone()})):null
-  active={e,list,choice,starts,hoopRadius}
+  active={id:++sequence,e,list,choice,starts,hoopRadius}
   // The on-summon marker belongs to the resulting monster, not the jumper.
   if(starts){
    // The result slot is still empty. Its resolve star would precede take-off.
@@ -698,7 +727,7 @@ let cutSide=1,inShot=false,shotCamera
  })
  const parts=others.map(m=>m.level)
  const levels=[...tuners.map(m=>m.level),...parts]
- if(blue)drawFormula(elapsed(time,true),levels,elapsed(4.97,true),elapsed(6.82,true));else drawFormula(time,levels,3.62,6.89)
+ overlayView.update(s,active.id,active.choice,blue?'blue':insert?'close':'ride',time,levels)
  document.body.dataset.stars=lit
  document.body.dataset.rings=hoops.filter(h=>h.visible&&h.scale.x>.01).length
  pillar.update({time,age,insert,blast,clear,radius,height,curve,cameraZ:cam.position.z-z0,cameraX:cam.position.x-root.position.x,cameraY:cam.position.y})
