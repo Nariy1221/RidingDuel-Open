@@ -196,20 +196,6 @@ export function createPresentation({seat,names,assets,view,sound,current,
   else for(const code of g.sides[seat].hand)ensureModel(code)
   if(needed.length&&!timed)await Promise.race([Promise.all(needed),wait(1500)])
   if(!valid())return
-  // Live play has no future event list. Let independent actions overlap,
-  // then wait only for the outstanding part of a dependent appearance.
-  if(s.entryEnds?.size){
-   const at=now()
-   let end=at
-   for(const [key,until] of s.entryEnds){
-    const p=(Math.floor(key/10)^seat),i=key%10
-    if(until<=at){s.entryEnds.delete(key);continue}
-    const was=old?.sides[p].field[i],next=g.sides[p].field[i]
-    if(!was||was.code!==next?.code||was.position!==next?.position||
-      g.events.some(e=>['strike','declare','block','reveal','damage'].includes(e.kind)||e.kind==='leave'&&e.p===p&&e.i===i))end=Math.max(end,until)
-   }
-   if(end>at){await wait(Math.ceil(end-at));if(!valid())return}
-  }
   let step=clock(now,wait)
   const afterEntrance=[]
   let deferChain=false
@@ -240,6 +226,24 @@ export function createPresentation({seat,names,assets,view,sound,current,
   }
   for(const [j,e] of g.events.entries()){
    if(!valid())return
+   // Announce links immediately. Only the motion using an entering actor
+   // needs its final pose. Keep adjacent departures in a single batch.
+   let entering
+   if(e.kind==='leave'&&g.events[j-1]?.kind!=='leave'){
+    const slots=new Set()
+    for(let k=j;g.events[k]?.kind==='leave';k++){
+     const {p,i}=g.events[k]
+     slots.add((p^seat)*10+i)
+    }
+    entering=s.waitForEntries?.((p,i)=>slots.has(p*10+i))
+   }else if(e.kind==='declare'||e.kind==='strike'||e.kind==='block'){
+    entering=s.waitForEntries?.((p,i)=>i===((p^seat)===e.p?e.i:e.j))
+   }
+   if(entering){
+    await entering
+    if(!valid())return
+    step=clock(now,wait)
+   }
    const landed=deliver(j)
    if(landed&&e.kind==='draw'){
     await landed
@@ -597,6 +601,15 @@ export function createPresentation({seat,names,assets,view,sound,current,
    }
   }
   if(!valid())return
+  // A position change or replacement can arrive without a leave event.
+  const changing=old&&s.waitForEntries?.((p,i)=>{
+   const was=old.sides[p^seat].field[i],next=g.sides[p^seat].field[i]
+   return was&&(was.code!==next?.code||was.position!==next?.position)
+  })
+  if(changing){
+   await changing
+   if(!valid())return
+  }
   const lastExit=deliver(g.events.length)
   // A cost may be the entire answer, before the placement prompt.
   if(lastExit&&!g.events.length){await lastExit;if(!valid())return}
