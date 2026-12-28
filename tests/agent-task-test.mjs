@@ -2,6 +2,12 @@ import assert from 'node:assert/strict'
 import {normalize,presets,reviewTask} from '../client/agent-task.mjs'
 import {spawnSync} from 'node:child_process'
 const db={44508094:{type:1},99585850:{type:1},44:{type:2}}
+for(const preset of Object.values(presets))if(preset.result){
+ db[preset.result]={type:8193}
+ for(const code of preset.slots)if(code)db[code]={type:[9742784,63977008,50091196].includes(code)?4097:8193}
+}
+assert.throws(()=>normalize({...presets.tinyClose,result:44},[{id:'classic',route:{length:4800}}],db))
+db[50091196]={type:12289}
 const tracks=['classic','earthbound-hummingbird'].map(id=>({id,route:{length:4800}}))
 const task=x=>normalize(x,tracks,db)
 for(const preset of Object.values(presets)){

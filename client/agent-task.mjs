@@ -1,5 +1,5 @@
-export const actions={idle:'巡航',attack:'攻击',entry:'登场',exit:'破坏',draw:'抽卡',cast:'出牌',hurt:'受击',fall:'翻车'}
-const limits={idle:30000,attack:5000,entry:6000,exit:4000,draw:2100,cast:1400,hurt:1600,fall:6000}
+export const actions={syncRide:'同调骑行',syncClose:'同调特写',syncBlue:'同调专场',idle:'巡航',attack:'攻击',entry:'登场',exit:'破坏',draw:'抽卡',cast:'出牌',hurt:'受击',fall:'翻车'}
+const limits={syncRide:7000,syncClose:7000,syncBlue:7000,idle:30000,attack:5000,entry:6000,exit:4000,draw:2100,cast:1400,hurt:1600,fall:6000}
 export const checks=['finite','target','bones','socket','actor','visible','impact','empty','noErrors','noFallback']
 export const presets={
  road:{track:'classic',speed:220,meters:300,captureMs:[0,500,1000]},
@@ -8,11 +8,21 @@ export const presets={
  draw:{action:'draw',camera:'bike',captureMs:[0,920,1350,1850]},
  full:{slots:Array(10).fill(44508094),captureMs:[0,500],frames:60,checks:['actor']}
 }
+const groups={
+ tiny:[50091196,9742784,36472900],rose:[44508094,9742784,73580471],
+ mixed:[52687916,9742784,73580471,36472900],trio:[74860293,63977008,36472900,9365703,23571046],
+ wings:[74892653,50091196,44508094],split:[44508094,63977008,56410040,9365703],
+ dust:[44508094,63977008,60800381],junk:[60800381,63977008,9365703]
+}
+for(const [key,[result,...ids]] of Object.entries(groups))for(const mode of ['Ride','Close','Blue']){
+ const blue=mode==='Blue'
+ presets[key+mode]={action:'sync'+mode,result,slots:ids.concat(Array(10-ids.length).fill(0)),camera:'game',track:'classic',meters:0,speed:150,captureMs:blue?[0,2250,3070,3510,3900]:[0,1590,2000,2280,2550]}
+}
 const check=(ok,msg)=>{if(!ok)throw Error(msg)}
 const integer=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b
 export function normalize(x,tracks,db){
  check(x&&typeof x==='object'&&!Array.isArray(x),'任务必须为对象')
- for(const k of Object.keys(x))check('version name track meters speed rate slots monsters slot target action camera captureMs checks frames tools overlay rider maxP95 maxCalls'.split(' ').includes(k),'未知字段 '+k)
+ for(const k of Object.keys(x))check('version name result track meters speed rate slots monsters slot target action camera captureMs checks frames tools overlay rider maxP95 maxCalls'.split(' ').includes(k),'未知字段 '+k)
  const {name='scene',track='classic',meters=0,speed=165,rate=1,action='idle',captureMs=[0],frames=0,tools={},overlay=false}=x
  check((x.version??1)===1&&typeof name==='string'&&name.length<=80,'任务名称或版本错误')
  check(typeof action==='string'&&Object.hasOwn(actions,action),'未知动作 '+action)
@@ -35,6 +45,10 @@ export function normalize(x,tracks,db){
  }
  slots.forEach(c=>check(Number.isSafeInteger(c)&&(c===0||(db[Math.abs(c)]?.type&1)),'非怪兽或缺少卡号 '+c))
  const slot=x.slot??Math.max(0,slots.findIndex(Boolean))
+ if(action.startsWith('sync')){
+  const row=slots.slice(slot<5?0:5,slot<5?5:10).filter(Boolean)
+  check(slots[slot]&&Number.isSafeInteger(x.result)&&(db[x.result]?.type&8192)&&row.some(c=>db[Math.abs(c)].type&4096)&&row.some(c=>!(db[Math.abs(c)].type&4096)),'同调需要结果、调整及非调整素材')
+ }
  const target=x.target??slots.findIndex((c,i)=>c&&(slot<5)!==(i<5))
  check(integer(slot,0,9)&&integer(target,-1,9)&&(target===-1||(slots[target]&&(slot<5)!==(target<5))),'攻击目标须为对方已占用槽位，直击用 -1')
  if(['attack','entry','exit'].includes(action)||['front','side','object'].includes(camera))check(slots[slot],'选中槽位为空')
@@ -50,7 +64,7 @@ export function normalize(x,tracks,db){
   const [lo,hi]={yaw:[-180,180],pitch:[-40,89],dist:[1,60],lens:[15,95],height:[-10,12]}[k]
   check(+tools[k]>=lo&&+tools[k]<=hi,'镜头参数无效');settings[k]=String(+tools[k])
  }
- return {version:1,name,track,meters,speed,rate,slots:[...slots],slot,target,action,camera,rider,captureMs,frames,overlay,tools:settings,checks:[...new Set(['finite','noErrors',...tests])],maxCalls:x.maxCalls,maxP95:x.maxP95}
+ return {version:1,...(action.startsWith("sync")?{result:x.result}:{}),name,track,meters,speed,rate,slots:[...slots],slot,target,action,camera,rider,captureMs,frames,overlay,tools:settings,checks:[...new Set(['finite','noErrors',...tests])],maxCalls:x.maxCalls,maxP95:x.maxP95}
 }
 
 // Public visual inputs only. Never include trial hands, sound keys or free text.
