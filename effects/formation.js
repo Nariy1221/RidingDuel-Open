@@ -142,9 +142,19 @@ export function formation(scene,renderer){
  // estimate. A later batch cannot extend an already acquired wait.
  function waitForDestruction(){
   const batch=events.filter(e=>e.type==='exit'&&e.reason==='destroy')
+  return completion(batch)
+ }
+ function waitForEntries(matches){
+  return completion(events.filter(e=>e.protectEntry&&matches(e.p,e.i)))
+ }
+ function completion(batch){
   if(!batch.length)return
   const waits=batch.map(e=>e.finished??=new Promise(done=>{e.finish=done}))
   return Promise.all(waits).then(()=>{})
+ }
+ function retireMotion(e){
+  e.portal?.dispose();e.fx?.dispose();e.breakup?.dispose()
+  e.finish?.()
  }
  function retireExit(e){
   e.fx?.dispose();e.breakup?.dispose()
@@ -181,13 +191,14 @@ export function formation(scene,renderer){
   }
  }
  function showCards(state,draw){
+  state.waitForEntries=waitForEntries
   state.waitForDestruction=waitForDestruction
   if(state.phase==='ready'){
    theatre.reset()
    state.scarCues?.clear();state.speedCues?.clear();state.tunerCues?.clear();state.riseCues?.clear();state.resCues?.clear();state.resLinks?.clear();state.formulaCues?.clear();state.formulaLinks?.clear();state.junkGains?.clear();state.qCues?.clear();state.qLinks?.clear();state.redSkills?.clear();state.redLinks?.clear();state.cometCues?.clear();state.dustStart?.clear();for(const o of cache.values())o.dust?.reset()
    state.novaSkills?.clear();state.novaLinks?.clear()
    echoes(cards,state,0)
-   for(const e of events){if(e.type==='exit')retireExit(e);else{e.portal?.dispose();e.fx?.dispose();e.breakup?.dispose()}}
+   for(const e of events){if(e.type==='exit')retireExit(e);else retireMotion(e)}
    events=[]
   }
   const cast=state.cast,previous=new Set(cards.children)
@@ -235,17 +246,16 @@ export function formation(scene,renderer){
    const playback=o.actor?.junk930?(state.tempo==='fast'?2.15:state.tempo==='full'?1:1.62):1
    if(portal&&o.actor){
     len=start+((o.perform983?.spec.majestic?o.perform983.spec.intro:o.actor.clips.enter.length/30)+tail)/playback+(def?(state.tempo==='full'?.67:state.tempo==='fast'?.34:.53):0)
-    state.entryEnds??=new Map()
-    if(!arrival?.ticket)state.entryEnds.set(p*10+i,performance.now()+(delay+len)*1000)
    }
    if(o?.nova&&type==='in'){
     len=arrival?.returned?2.48:4.27
-    if(!arrival?.ticket)(state.entryEnds??=new Map()).set(p*10+i,performance.now()+(delay+len)*1000)
     o.nova.start(arrival?.returned?'back':'summon',performance.now()/1000+delay)
    }
    const fx=o?.nova||type==='exit'||sync&&i<5?null:projection(scene,draw,id,i>=5&&id===8,false,def,false,i<5,texture)
    const source=sync&&portal?events.filter(e=>e.p===p&&e.type==='exit'&&e.o.userData.absorb).map(e=>e.o.position.clone()):null
    const item={o,p,i,id,type,age:-delay,len,portal,sync,fx,source,start,rate,rise,tail,playback,after:plan.after,started:portal?performance.now()+delay*1000:null}
+   // Ticketed arrivals already have a separate release owner.
+   if(type==='in'&&!arrival?.ticket&&(portal&&o.actor||o.nova))item.protectEntry=true
    events.push(item)
    if(sync&&portal&&plan.stage20){
     item.stage20=plan.stage20
@@ -262,7 +272,7 @@ export function formation(scene,renderer){
     // A material, tribute or chain may remove the card while its pose is still playing.
     events=events.filter(e=>{
      if(e.o!==o||e.type==='exit')return true
-     e.portal?.dispose();e.fx?.dispose();e.breakup?.dispose()
+     retireMotion(e)
      return false
     })
     o.visible=true
@@ -1039,7 +1049,7 @@ export function formation(scene,renderer){
    if(e.age>=len){
     if(e.back910||e.reason==='dust'){o.dust.reset()}
     if(type==='exit')retireExit(e)
-    else{e.portal?.dispose();e.fx?.dispose();e.breakup?.dispose()}
+    else retireMotion(e)
    }
   }
   clearBikes915(cards,s,me,foe)
