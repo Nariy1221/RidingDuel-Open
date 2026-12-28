@@ -259,7 +259,7 @@ export function selectionUI({seat,forecastChoice,choose,answer,info,name,card,lo
     const pick=button('pickArt','',()=>{
      if(!x)return
      rememberList(grid,state)
-     choose(q,x.i)
+     choose(q,x.i,pick.firstElementChild)
     })
     const meta=cardMeta(lookup(r.code),name(r.code))
     if(different)meta.append(node('small','',origin(r)))

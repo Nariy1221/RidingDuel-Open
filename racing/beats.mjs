@@ -64,7 +64,7 @@ export function beats(game,prior,cues=[],chainMs={}){
    }
    case 'draw':return 1700
    case 'phase':return e.phase===8?1000:1160
-   case 'reveal':return e.adjust?2450:1350
+   case 'reveal':return e.adjust?2450:game.handMoves?.some(m=>m.at===j&&m.items.some(a=>a.public))?920:1350
    case 'chain':{
     const payment=paymentPlan(e,game,prior)
     if(payment)return payment.duration

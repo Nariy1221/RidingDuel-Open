@@ -56,6 +56,19 @@ for(const mode of ['closed','peer','local','throw','solo']){
   ctx.render()
   assert.equal(nodes.controls.hidden,false,'keep existing hand for draw')
   assert.equal(nodes.controls.inert,true,'disable input until presentation completes')
+  g.events=[{kind:'reveal'},{kind:'resolve'}]
+  ctx.render()
+  assert.equal(nodes.controls.hidden,false,'search resolution keeps the paid hand')
+  g.events=[]
+  side.hand=[1,1]
+  ctx.render()
+  assert.equal(nodes.controls.hidden,false,'returning a duplicate without a draw event')
+  assert.equal(nodes.controls.inert,true)
+  ctx.handFaces.push({code:2},{code:1},{code:3})
+  assert.deepEqual([...ctx.handOrigins([2,1,3,1,1])],[1,0,3,2,-1],'reuse each old card once after shifting slots')
+  ctx.handFaces.length=1
+  side.hand=[]
+  g.events=[{kind:'draw',p:0}]
   ctx.fold=true;ctx.render()
   assert.equal(nodes.controls.hidden,true,'respect folded hand')
   ctx.fold=false;g.events=[];ctx.handFaces.length=0

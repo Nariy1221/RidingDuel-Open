@@ -111,6 +111,7 @@ function card(code){
 }
 const fieldPrint=code=>decodedPrint(code)??card(code)
 const draw=id=>fieldPrint(codes[id])
+import {publicFlight} from './public-flight.js'
 function preview(code){
  const im=decodedPrint(code)
  if(!im)return card(code)
@@ -489,6 +490,39 @@ const presentation=createPresentation({
  view:{
   skid:skidReaction,
   paySP(p,plan,valid){paySP($('p'+p),plan,valid)},
+  gain(moves,old,shown){
+   const own=moves.filter(m=>m.p===seat)
+   const hand=own.at(-1)?.hand,flights=new Map(),away=[]
+   const picked=pileOrigins.get(old.prompt)
+   const moving=!matchMedia('(prefers-reduced-motion: reduce)').matches
+   const cards=moves.flatMap(m=>m.items.map(a=>({...a,from:m.from,p:m.p})))
+   for(const [i,a] of cards.entries()){
+    const {from,code}=a
+    if(from.draw||!shown&&!moving)continue
+    let origin=a.p===seat&&picked?.code===code?picked.rect:null
+    if(from.slot!=null){
+     const pt=fieldAnchor({p:from.p^seat,i:from.slot}),r=$('app').getBoundingClientRect()
+     const scale=r.width/1600
+     if(pt)origin={left:r.left+(pt.x-50)*scale,top:r.top+(pt.y-70)*scale,width:100*scale,height:140*scale}
+    }else if(!origin&&a.p===seat){
+     const dock=from.zone===16?$('graveBtn'):from.zone===32?$('banishedBtn'):null
+     origin=dock?.getBoundingClientRect()
+    }
+    const visible=code??(from.slot!=null?old.sides[from.p]?.field[from.slot]?.code:0)
+    if(!visible||!shown&&!origin?.width)continue
+    const flight=publicFlight($('app'),preview(visible),name(visible),origin,shown,i,cards.length)
+    if(a.p===seat&&!fold)flights.set(a.index,flight)
+    else away.push(flight)
+   }
+   return {
+    land(ms){
+     if(hand&&!fold&&busy&&$('controls').inert)syncPresentedHand(hand,false,flights,ms,own.flatMap(m=>m.items))
+     for(const f of away)f.leave(ms)
+     for(const f of flights.values())if(!f.started)f.close()
+    },
+    close(){for(const f of [...flights.values(),...away])f.close()}
+   }
+  },
   revealTuners(e){
    const box=document.createElement('section'),cards=document.createElement('div')
    box.className='starReveal'
@@ -577,10 +611,10 @@ const presentation=createPresentation({
   },
   cost(g){header(g)},
   drawHand(hand){
-   if(busy&&!fold&&$('controls').inert)syncDrawHand(hand,true)
+   if(busy&&!fold&&$('controls').inert)syncPresentedHand(hand,true)
   },
-  commit(g){
-   if(busy&&$('controls').inert&&g.events.some(e=>e.kind==='draw'||e.kind==='resolve'))syncDrawHand(g.sides[seat].hand)
+  commit(g,previous){
+   if(previous&&busy&&!fold&&$('controls').inert)syncPresentedHand(g.sides[seat].hand)
    visibleBoard=g;board(g);header(g);grave.refresh();if(g===game&&game.frames?.length)ui.update(game)},
   trigger(code,old,g){ui.show(code);updateAction(old,g)},
   hit(p,owner,side){
@@ -666,11 +700,12 @@ function answer(index,automatic=false){
  return true
 }
 // Preserve the last presented hand, never the next server hand, while waiting.
-function displayControls(pending){
+function displayControls(pending,arriving=false){
  const controls=$('controls'),locked=busy||pending
  const visible=!!game&&!fold&&msg.stage==='duel'&&msg.online.every(Boolean)
- const keep=visible&&locked&&handFaces.length>0&&(pending||game.prompt?.kind==='SELECT_PLACE'||game.links?.length||
-  game.events.some(e=>e.kind==='draw'||e.kind==='chain'||e.kind==='solving'))
+ const keep=visible&&locked&&handFaces.length>0&&(pending||arriving||game.prompt?.kind==='SELECT_PLACE'||game.links?.length||
+  game.events.some(e=>['draw','chain','solving','resolve','reveal'].includes(e.kind))||
+  handOrigins(game.sides[seat].hand).includes(-1))
  controls.hidden=!visible||!!(locked&&!keep)
  controls.inert=!!locked
  controls.classList.toggle('handOnly',!!keep)
@@ -694,8 +729,10 @@ function forecastChoice(q,i){
  }
  q.rows[i].missed=q.forecasts.get(key)?.get(i)
 }
-function choose(q,i){
+const pileOrigins=new WeakMap()
+function choose(q,i,origin){
  if(q!==game?.prompt||busy||connection.pending||!msg.online.every(Boolean))return
+ if(origin?.getBoundingClientRect&&(!q.multi||q.multi.max===1))pileOrigins.set(q,{code:q.rows[i].code,rect:origin.getBoundingClientRect()})
  if(q.kind==='SELECT_CHAIN'&&!q.trigger&&q.rows[i]?.code===50091196)return extra.preview(i)
  if(!q.multi||i>=q.multi.count)return answer(i)
  if(multi.has(i))multi.delete(i);else if(multi.size<q.multi.max)multi.add(i)
@@ -741,42 +778,67 @@ strip.onwheel=e=>{
  strip.scrollLeft+=(e.deltaY||e.deltaX)*(e.deltaMode===1?36:1)
 }
 const handFaces=[]
-function syncDrawHand(hand,draw=false){
- if(hand.length===handFaces.length&&hand.every((code,i)=>handFaces[i].code===code))return
+// Match each copy once. A cost can shift every later slot, even for duplicate cards.
+function handOrigins(hand,incoming=[]){
+ const remaining=handFaces.map(f=>f.code)
+ return hand.map((code,index)=>{
+  if(incoming.some(a=>a.index===index&&a.code===code))return -1
+  const i=remaining.indexOf(code)
+  if(i>=0)remaining[i]=null
+  return i
+ })
+}
+function syncPresentedHand(hand,draw=false,flights=null,travel=0,incoming=[]){
+ if(!incoming.length&&hand.length===handFaces.length&&hand.every((code,i)=>handFaces[i].code===code))return
  const count=handFaces.length
  if(draw&&(hand.length<=count||!handFaces.every((f,i)=>f.code===hand[i])))return
  if(!fan.isConnected){
-  if(!draw||count)return
+  if(count||!hand.length)return
   strip.replaceChildren()
   $('hand').append(fan)
  }
- const animate=draw&&!matchMedia('(prefers-reduced-motion: reduce)').matches
- const origins=animate?Array.from(strip.children,b=>b.getBoundingClientRect().left):[]
+ const animate=busy&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+ const old=Array.from(strip.children)
+ const origins=animate?old.map(b=>b.getBoundingClientRect().left):[]
  const left=strip.scrollLeft
+ const previous=handFaces.slice(),indices=handOrigins(hand,incoming),added=[]
  const cards=hand.map((code,i)=>{
-  if(handFaces[i]?.code===code)return strip.children[i]
+  const j=indices[i]
+  if(j>=0){
+   handFaces[i]=previous[j]
+   return old[j]
+  }
   const b=document.createElement('button'),caption=document.createElement('small')
   b.className='card';caption.textContent=name(code)
   handFaces[i]={code,canvas:card(code)}
   b.append(handFaces[i].canvas,caption)
+  added.push(i)
   return b
  })
  handFaces.length=hand.length
  strip.replaceChildren(...cards)
  strip.style.setProperty('--steps',Math.max(1,hand.length-1))
- if(draw)displayControls(false)
+ if(busy)displayControls(false,added.length>0)
  updatePages()
- strip.scrollLeft=draw?strip.scrollWidth:left
+ strip.scrollLeft=added.length?strip.scrollWidth:left
  if(!animate||$('controls').hidden)return
  const scale=$('app').getBoundingClientRect().width/1600
- const offsets=cards.slice(0,count).map((b,i)=>(origins[i]-b.getBoundingClientRect().left)/scale)
  const ease='cubic-bezier(.2,.74,.26,1)'
- offsets.forEach((dx,i)=>{
-  if(Math.abs(dx)>.5)cards[i].animate([{translate:dx+'px 0'},{translate:'0 0'}],{duration:330,easing:ease})
+ cards.forEach((b,i)=>{
+  const j=indices[i]
+  if(j<0)return
+  const dx=(origins[j]-b.getBoundingClientRect().left)/scale
+  if(Math.abs(dx)>.5)handFaces[i].motion=b.animate([{translate:dx+'px 0'},{translate:'0 0'}],{duration:330,easing:ease})
  })
- const stagger=Math.min(125,300/Math.max(1,hand.length-count-1))
- cards.slice(count).forEach((b,i)=>{
-  b.animate([
+ const stagger=Math.min(125,300/Math.max(1,added.length-1))
+ added.forEach((index,i)=>{
+  const flight=flights?.get(index)
+  if(flight){
+   flight.land(handFaces[index].canvas.getBoundingClientRect(),travel)
+   handFaces[index].motion=cards[index].animate([{opacity:0},{opacity:1}],{duration:85,delay:travel-85,fill:'backwards'})
+   return
+  }
+  handFaces[index].motion=cards[index].animate([
    {opacity:0,translate:'38px -65px',rotate:'9deg',scale:'.8'},
    {opacity:1,translate:'5px -43px',rotate:'-2deg',scale:'1.03',offset:.46},
    {opacity:1,translate:'0 0',rotate:'0deg',scale:'1'}
@@ -837,20 +899,20 @@ function render(){
   return
  }
  if(!online.every(Boolean)){say('对手掉线 · 等待重连，可点重开释放座位');return}
- if(busy&&game&&game.events.some(e=>e.kind==='chain')&&!game.events.some(e=>e.kind==='draw')){
+ if(busy&&game&&!game.handMoves?.length&&game.events.some(e=>e.kind==='chain')&&!game.events.some(e=>e.kind==='draw')){
   const remaining=[...game.sides[seat].hand]
   const held=handFaces.map(f=>f.code).filter(code=>{
    const index=remaining.indexOf(code)
    if(index<0)return false
    remaining.splice(index,1);return true
   })
-  if(held.length<handFaces.length)syncDrawHand(held)
+  if(held.length<handFaces.length)syncPresentedHand(held)
  }
  if(busy||connection.pending)return
  if(!game)return
  if(watching){
   if(!fan.isConnected)$('hand').append(fan)
-  syncDrawHand(game.sides[seat].hand)
+  syncPresentedHand(game.sides[seat].hand)
   say(game.winner!=null?(game.winner===2?'平局':names[game.winner]+' 获胜'):'录像回放 · '+names[game.active]+'的回合')
   return
  }
@@ -905,6 +967,10 @@ function render(){
   },'card'+(selected===i?' on':'')+(legal?' legal':''))
   if(legal&&idle)drag.bind(b,q,i,code,db[code],game.sides[seat])
   if(handFaces[i]?.code!==code)handFaces[i]={code,canvas:card(code)}
+  // Unlock rebuilds interactive buttons. Continue the same animation without delaying input.
+  const motion=handFaces[i].motion
+  if(motion?.playState==='running')motion.effect.target=b
+  else delete handFaces[i].motion
   b.append(handFaces[i].canvas);b.setAttribute('aria-label',name(code));
   const caption=document.createElement('small');caption.textContent=name(code);b.append(caption);b.onmouseenter=b.onfocus=()=>info(code);b.onmouseleave=leaveCard
  })
