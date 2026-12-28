@@ -86,7 +86,7 @@ export function diagnostics(build,zip,bytes,dev){
   if(a.stage==='end'||a.reply)save()
  }
  const button=document.getElementById('diagnostics')
- function download(){
+ function download(batch){
   save()
   const current=report(),files={}
   const add=(name,obj)=>files[name]=bytes(JSON.stringify(obj,null,2))
@@ -99,6 +99,7 @@ export function diagnostics(build,zip,bytes,dev){
   }
   if(movie)add('movie.json',movie)
   if(review)add('review.json',review)
+  if(dev&&batch?.version===1&&batch.items)add('batch.json',batch)
   if(scene)add('scene.json',scene)
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([zip(files)],{type:'application/zip'}))

@@ -1,4 +1,5 @@
 import {entrance} from '../racing/tempo.mjs'
+import {startBatch} from './review-ui.js'
 import {elapsed} from '../effects/time20.js'
 import {installAgent} from './agent.js'
 import {toolbox} from './lab-tools.js'
@@ -135,7 +136,7 @@ export function lab({initial,draw,codes,models,actors,db,actorIds,available,ensu
  $('toggle').onclick=()=>{const a=root.querySelector('aside');a.hidden=!a.hidden;fit();$('toggle').textContent=a.hidden?'展开面板':'收起面板'}
  const navLocked=()=>root.querySelector('footer').inert
  window.addEventListener('keydown',e=>{
-  if(e.repeat||root.inert||navLocked()||/INPUT|SELECT/.test(e.target.tagName))return
+  if(batch||e.repeat||root.inert||navLocked()||/INPUT|SELECT/.test(e.target.tagName))return
   if(e.code==='Space'){e.preventDefault();$('pause').click()}
   if(e.code==='KeyH')$('toggle').click()
  })
@@ -208,7 +209,8 @@ export function lab({initial,draw,codes,models,actors,db,actorIds,available,ensu
  route(track.id);select(0);redraw()
  const resume=sessionStorage.getItem('rd.resume')
  const params=new URLSearchParams(location.search)
- const review=params.has('scene')
+ const batch=params.has('batch')
+ const review=batch||params.has('scene')
  if(review)sessionStorage.removeItem('rd.resume')
  if(resume&&!review){
   sessionStorage.removeItem('rd.resume')
@@ -261,6 +263,7 @@ export function lab({initial,draw,codes,models,actors,db,actorIds,available,ensu
  if(review||params.has('agent'))play(false)
  const openReview=installAgent({$,root,note,pool,tracks,db,state,tools,restore,simulate,play,snapshot,lock:value=>{controlled=value;dirty=false},diag})
  function ready(){last=now();tick();window.stageCurtain.reveal()}
- if(review)openReview(params).finally(ready)
+ if(batch)startBatch({$,root,params,tracks,db,diag,snapshot,play,tools,paused:()=>paused}).catch(e=>note('清单载入失败 · '+e.message)).finally(ready)
+ else if(review)openReview(params).finally(ready)
  else ready()
 }

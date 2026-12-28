@@ -368,5 +368,5 @@ export function toolbox({root,$,simulate,note,options,db,snapshot,restore,place,
   $('view').value=['front','side'].includes(t.camera)?'object':t.camera
   apply(t.tools)
  }
- return {camera:taskCamera,jumpTo:jump,begin,points:readPoints,overlay,step,stop,settings,apply,paused:()=>{resumeSound=!!action&&!clip.paused;clip.pause()},resume:()=>{if(resumeSound&&clip.hasAttribute('src'))clip.play().catch(()=>{});resumeSound=false},get seeking(){return seeking}}
+ return {camera:taskCamera,jumpTo:jump,begin,points:readPoints,overlay,step,stop,settings,apply,paused:()=>{resumeSound=!!action&&!clip.paused;clip.pause()},resume:()=>{if(resumeSound&&clip.hasAttribute('src'))clip.play().catch(()=>{});resumeSound=false},get seeking(){return seeking},get age(){return age}}
 }
