@@ -1,3 +1,4 @@
+import {arrangeDials} from './dial-layout.js'
 import * as mix from './duel-audio.js'
 function dial(title,n,level){
  return '<div class="dial"><div class="core"><b>'+title+'</b><strong>'+n+'</strong>'+(level?'<em><i>★</i> '+level+'</em>':'')+'</div></div>'
@@ -74,46 +75,95 @@ export function prepareReadout(){
  probe.className='summon-readout'
  probe.setAttribute('aria-hidden','true')
  probe.style.cssText='opacity:.004;will-change:opacity,transform'
- probe.innerHTML='<div class="caption">召唤</div>'+dial('ATK',1800,4)
+ probe.innerHTML=dial('ATK',1800,4)
  document.getElementById('app').append(probe)
  // Wait through the first compositor commits even on a cold GPU.
  const animation=probe.animate([{transform:'translateY(32px) scale(.7)'},{transform:'none'}],{duration:300,fill:'both'})
  animation.onfinish=()=>probe.remove()
  setTimeout(()=>probe.remove(),1500)
 }
-export function announce(c,name,level,delay,duration,previous,sync=false){
- if(!(c.position&5))return
+const activeDials=new Map()
+let scheduled=false
+function trackDials(){
+ scheduled=false
+ const items=[]
+ for(const [id,item] of activeDials){
+  const {box,animation}=item
+  if(!box.isConnected||animation.playState==='finished'){activeDials.delete(id);box.remove();continue}
+  if(animation.currentTime==null||animation.currentTime<item.delay)continue
+  items.push(item)
+ }
+ if(activeDials.size){scheduled=true;requestAnimationFrame(trackDials)}
+ if(!items.length)return
+ const {points,table}=items[0].project()
+ const app=document.getElementById('app'),frame=app.getBoundingClientRect()
+ const scale=1600/frame.width
+ const blocks=[]
+ for(const el of app.querySelectorAll('#hand .card,.zoneDock,#ops,#context,#large,#speedbox,#tools,#msg,#info,#log,.worldRail,.fieldPick,.pilePick,.pickBar,.extraShelf,#linkStage .face,#linkStage .aimText,#linkStage .aimCard,#battleGuide strong,#panel,#actionNote')){
+  const r=el.getBoundingClientRect()
+  if(!r.width||!r.height||getComputedStyle(el).visibility==='hidden')continue
+  blocks.push({left:(r.left-frame.left)*scale,right:(r.right-frame.left)*scale,top:(r.top-frame.top)*scale,bottom:(r.bottom-frame.top)*scale})
+ }
+ const live=items.filter(item=>item.valid())
+ for(const item of live)item.table=table
+ const placed=arrangeDials(live,points,blocks)
+ for(const item of items){
+  const {box,animation,delay,duration,from,to}=item
+  const pos=placed.find(b=>b.item===item)
+  box.style.visibility=pos?'visible':'hidden'
+  if(!pos)continue
+  item.dir=pos.dir;item.scale=pos.scale;item.size=pos.size
+  item.last={x:pos.x,y:pos.y}
+  box.classList.toggle('cluster',live.length>2&&!table)
+  if(live.length>2&&!table)box.style.setProperty('--bearing',pos.angle+'rad')
+  box.style.left=Math.round(pos.x-pos.size/2)+'px'
+  box.style.top=Math.round(pos.y-pos.size/2)+'px'
+  box.style.setProperty('--size',pos.size+'px')
+  const t=(animation.currentTime-delay)/duration
+  if(!item.sounded&&t>0&&t<.84){
+   item.sounded=true
+   if(!item.quiet)mix.cue(item.sync?'syncPanel':'panel')
+  }
+  if(from!=null){
+   const k=Math.max(0,Math.min(1,(t-.18)/.53))
+   const number=Math.round(from+(to-from)*k*k*(3-2*k))
+   if(item.shown!==number){box.querySelector('strong').textContent=number;item.shown=number}
+  }
+ }
+}
+export function announce(c,name,level,delay,duration,previous,sync=false,slot){
+ if(!(c.position&5)||!slot)return
  const face=card=>card.position&4?dial('DEF',card.defense,level):dial('ATK',card.attack,level)
  const flip=previous&&(previous.position&5)&&!!(previous.position&4)!==!!(c.position&4)
+ const id=slot.p*10+slot.i
  const box=document.createElement('div')
  box.className='summon-readout'
- document.querySelectorAll('.summon-readout').forEach(el=>el.remove())
- box.innerHTML='<div class="caption"></div>'+face(flip?previous:c)
+ box.dataset.slot=id
+ box.setAttribute('aria-label',name)
+ box.style.visibility='hidden'
+ activeDials.get(id)?.box.remove()
+ box.innerHTML=face(flip?previous:c)
+ document.getElementById('app').append(box)
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+ const animation=box.animate([{opacity:0,transform:reduced?'none':'rotateY(-85deg) scale(.76)'},{offset:Math.min(.28,190/duration),opacity:1,transform:'none'},{offset:.84,opacity:1,transform:'none'},{opacity:0,transform:reduced?'none':'scale(.94)'}],{delay,duration,fill:'both'})
+ const item={...slot,box,animation,delay,duration,sync}
  if(flip){
-  const turn=box.lastChild.animate([{transform:'rotateY(0)'},{transform:'rotateY(90deg)'}],{delay:180,duration:160,fill:'forwards'})
+  const turn=box.lastChild.animate([{transform:'none'},{transform:'rotateY(90deg)'}],{delay:180,duration:160,fill:'forwards'})
   turn.onfinish=()=>{
-   if(!box.isConnected)return
-   if(animation.currentTime>=delay+duration*.84)return
+   if(!box.isConnected||animation.currentTime>=delay+duration*.84)return
    box.lastChild.outerHTML=face(c)
    mix.cue('panel')
-   box.lastChild.animate([{transform:'rotateY(-90deg)'},{transform:'rotateY(0)'}],180)
+   box.lastChild.animate([{transform:'rotateY(-90deg)'},{transform:'none'}],180)
   }
+  item.quiet=true
+ }else if(previous?.position&5){
+  const stat=c.position&4?'defense':'attack'
+  if(!reduced){item.from=previous[stat];item.to=c[stat]}
  }
- box.firstChild.textContent=name
- document.getElementById('app').append(box)
- const animation=box.animate([{opacity:0,transform:'translateY(32px) scale(.7)'},{offset:150/duration,opacity:1,transform:'none'},{offset:.84,opacity:1,transform:'none'},{opacity:0,transform:'scale(.94)'}],{delay,duration,fill:'both'})
- // Let the first painted frame own the attack of the panel sound.
- if(!flip){
-  function onEntry(){
-   if(!box.isConnected||animation.playState==='idle')return
-   const elapsed=animation.currentTime-delay
-   if(elapsed<=0){requestAnimationFrame(onEntry);return}
-   if(elapsed<duration*.84)mix.cue(sync?'syncPanel':'panel')
-  }
-  requestAnimationFrame(onEntry)
- }
- animation.onfinish=()=>box.remove()
+ activeDials.set(id,item)
+ if(!scheduled){scheduled=true;requestAnimationFrame(trackDials)}
 }
+
 let current,interruptible,lastEnd=-Infinity,pending=0,generation=0,queue=Promise.resolve()
 const buffers=new Map()
 // Compensate the two quieter countdown mixes once, before caching.

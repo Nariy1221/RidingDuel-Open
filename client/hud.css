@@ -55,8 +55,14 @@ header .player.r{flex-direction:row}
 #app #slots button:disabled{color:#bac9d9;background:#303f505c}
 #foe div{background:var(--glass);border-color:#ffb37d}
 #hand .card.legal{box-shadow:0 3px var(--ice)}
-.summon-readout{--size:182px;position:absolute;left:50%;bottom:36px;margin-left:-200px;width:400px;pointer-events:none;display:grid;justify-items:center;perspective:700px;gap:12px}
-.caption{width:100%;font:700 26px/1.6 "Microsoft YaHei";text-align:center;letter-spacing:3px;text-shadow:0 2px 4px #021323;background:linear-gradient(90deg,transparent,#07121dd9 28% 72%,transparent)}
+.summon-readout{--size:146px;position:absolute;pointer-events:none;width:var(--size);height:var(--size)}
+/* A new central effect shot takes priority even on its first frame. */
+#app:has(#linkStage:is([data-mode=single],[data-mode=build],[data-mode=resolve])) .summon-readout{visibility:hidden!important}
+.summon-readout.cluster::before{content:"";position:absolute;left:50%;top:calc(50% - 3px);height:6px;width:calc(50% + 24px);transform-origin:0 50%;transform:rotate(var(--bearing));background:linear-gradient(90deg,#84d5ea 70%,#ddffff);clip-path:polygon(0 0,100% 50%,0 100%);filter:drop-shadow(0 0 3px #164265)}
+@media(prefers-reduced-motion:no-preference){
+ .summon-readout .core:before{animation:dialColor .72s ease-in-out infinite alternate}
+ @keyframes dialColor{from{opacity:.1}to{opacity:.96}}
+}
 @media(prefers-reduced-motion:reduce){.rolling .dial:after{display:none}.rolling .dial,.rolling .dial:before{animation:none}}
 #world{pointer-events:auto}
 #app #logTab{position:absolute;right:0;top:37%;writing-mode:vertical-rl;background:#071321eb;border-left:2px solid var(--ice);padding:16px 8px;letter-spacing:5px;font-size:17px}

@@ -4,12 +4,12 @@ globalThis.PACK_SOUNDS=['jetWave','starWave']
 const {createPresentation}=await import('../client/presentation.js')
 const noop=()=>{}
 for(const seat of [0,1])for(const split of [false,true])for(const mode of ['normal','generic','reset','empty','other','missing']){
- const calls=[],waits=[],opened=[]
+ const calls=[],waits=[],opened=[],dials=[]
  let release,live
  const hold=new Promise(resolve=>release=resolve)
  const show=createPresentation({seat,names:['A','B'],current:g=>live===g,
   later:(fn,ms)=>ms===4000?setTimeout(fn,ms):queueMicrotask(fn),wait:async ms=>{waits.push(ms)},assets:{codes:[],loadCards:async()=>{},ensureModel:noop,name:String,level:()=>1},
-  view:{say:noop,announce:noop,info:noop,commit:()=>{for(const [k,v] of state.arrivals)v.ticket.release=play=>{if(play)opened.push(k)}},lock:noop,failed:e=>{throw e}},
+  view:{say:noop,announce:(c,n,l,d,t,was,sync,slot)=>dials.push(slot.p*10+slot.i),info:noop,commit:()=>{for(const [k,v] of state.arrivals)v.ticket.release=play=>{if(play)opened.push(k)}},lock:noop,failed:e=>{throw e}},
   sound:{voice:(key,op,_,valid)=>{
    if(!key)return
    assert.equal(op,'wave');assert.ok(valid());calls.push(key)
@@ -31,6 +31,7 @@ for(const seat of [0,1])for(const split of [false,true])for(const mode of ['norm
   if(batch===batches.at(-1))events.push({kind:'resolve',link:1,depth:1,code:77075360})
   live={sides,events,lines:{field,events:[]}}
   await show.present(state,old,live,1)
+  if(batch!==batches.at(-1))assert.deepEqual(dials,[])
   old=live
  }
  if(mode==='reset')show.reset()
@@ -39,6 +40,7 @@ for(const seat of [0,1])for(const split of [false,true])for(const mode of ['norm
  const expected={normal:['jetWave','starWave','junk'],other:['actorB','generic'],generic:['generic'],reset:['jetWave'],empty:[],missing:['starWave','junk']}
  assert.deepEqual(calls,expected[mode])
  assert.deepEqual(opened,mode==='reset'?[]:entries.map(e=>(p^seat)*10+e.i))
+ assert.deepEqual(dials,opened)
  assert.deepEqual(waits,entries.length?[950]:[])
 }
 console.log('PASS 24 multi summon cases, reverse slot order, actors, fallback, reset and no extra choice delays')

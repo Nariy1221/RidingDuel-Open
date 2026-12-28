@@ -20,7 +20,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
 
  // The core decides simultaneity. Only render and audio callbacks are
  // queued here, never responses, state commits or the interaction lock.
- let batch
+ let batch,dialGroup
  const member=e=>e.visual?.summonGroup?.[0]??e.visual?.speedWave?.[0]
  function cancelWave(){
   const b=batch
@@ -44,6 +44,24 @@ export function createPresentation({seat,names,assets,view,sound,current,
    const entry=s.arrivals.get((e.p^seat)*10+e.i)
    if(!(c?.position&5)||!entry||b.seen.has(slot))continue
    b.seen.add(slot)
+   // Empty position prompts between arrivals can end a voice batch.
+   // Keep only the current engine group, independently of that audio queue.
+   if(dialGroup?.id!==id||member(e).order===0)dialGroup={id,cards:new Map()}
+   const group=dialGroup
+   group.cards.set(slot,{p:e.p^seat,i:e.i,c})
+   const showGroup=()=>{
+    // A group can span several position prompts. Wait for its last actual
+    // entrance, not the first engine snapshot or the start of the voice queue.
+    if(!member(e).last&&!(wave.group==null&&done))return
+    if(dialGroup!==group)return
+    dialGroup=null
+    let quiet=false
+    for(const {p,i,c} of group.cards.values()){
+     announce(c,name(c.code),c.level??assets.level(c.code),400,
+      s.tempo==='fast'?1000:1540,undefined,false,{p,i,quiet})
+     quiet=true
+    }
+   }
    let key=lines?.field?.[e.p]?.[e.i]
    if(voiceGroups.summon.includes(key)||voiceGroups.special.includes(key)){
     if(b.generic)key=undefined
@@ -54,6 +72,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
    const live=()=>batch===b
    // Replays recorded before group metadata retain the original voice queue.
    if(wave.group==null){
+    if(done&&e===g.events.findLast(member))showGroup()
     if(key)b.tail=b.tail.then(()=>live()&&voice(key,'wave',undefined,live))
     continue
    }
@@ -68,6 +87,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
      started=now()
      b.pending.delete(ticket)
      ticket.release?.(true)
+     showGroup()
      sound.cue?.(member(e).last?'summon':'followup',0,live)
     }
     // A muted client or failed decode still enters on a consistent beat.
@@ -301,6 +321,9 @@ export function createPresentation({seat,names,assets,view,sound,current,
     const {p:owner,i:slot,attack}=stat,key=owner^seat
     battleStats.set(owner*10+slot,attack)
     if(s.values?.[key]&&old?.sides[owner].field[slot]?.code===77075360){
+     const before=old.sides[owner].field[slot]
+     if(before.position&1&&before.attack!==attack)
+      announce({...before,attack},name(before.code),before.level??assets.level(before.code),0,1200,before,false,{p:key,i:slot})
      s.values[key][slot]=attack
      s.buffs[key][slot]+=attack-old.sides[owner].field[slot].attack
      view.showCards(s)
@@ -659,7 +682,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
       }else{
        rings.set(10*p+i,squad&&!waveDone||repeat?'followup':'summon')
       }
-      if(!shadow&&!squad)announce(c,name(c.code),c.level??assets.level(c.code),fast&&!sync?270:plan.title,Math.round((sync?1530:fast?980:1460)*plan.rate),undefined,sync)
+      if(!squad)announce(c,name(c.code),c.level??assets.level(c.code),fast&&!sync?270:Math.round(plan.title+(sync?380:165)*plan.rate),Math.round((sync?1530:fast?980:1460)*plan.rate),undefined,sync,{p,i})
      }
      if(i>=5||!(c.position&5))sets.push(i)
      s.cast={p,i,age:0,id:i>=5?8:codes.indexOf(c.code),sync}
@@ -667,10 +690,14 @@ export function createPresentation({seat,names,assets,view,sound,current,
      // The next slot is an immediate decision, even when other squad members are entering.
      duration=Math.max(duration,squad?(waveDone?Math.min(shadow?460:950,plan.duration):0):shadow?460:i>=5?1150:fast&&!sync?summonTime:plan.duration)
      say(names[p^seat]+(i>=5?' 盖放卡片':sync?' 同调召唤 '+name(c.code):arrival?.revived&&c.position&5?' 复活 '+name(c.code):c.position&5?(arrival?.special?' 特殊召唤 ':c.position===4?' 守备召唤 ':' 召唤 ')+name(c.code):' 未公开怪兽'))
+    }else if(i<5&&c&&was&&was.code===c.code&&c.position===was.position&&(c.position&5)){
+     const stat=c.position&4?'defense':'attack'
+     if(Number.isFinite(was[stat])&&Number.isFinite(c[stat])&&was[stat]!==c[stat]&&!battleStats.has((p^seat)*10+i))
+      announce(c,name(c.code),c.level??assets.level(c.code),0,fast?910:1400,was,false,{p,i})
     }else if(was&&(!c||c.position!==was.position)){
      const reveal=i<5&&c&&(c.position&5)
      if(c&&i<5)fx('change')
-     if(reveal)announce(c,name(c.code),c.level??assets.level(c.code),0,1230,was)
+     if(reveal)announce(c,name(c.code),c.level??assets.level(c.code),0,1230,was,false,{p,i})
      // Formation silently clears a spent spell/trap. There is no exit to wait for.
      if(!c&&s.departures.get(10*p+i)==='resolved')return
      duration=Math.max(duration,reveal?1250:fast?exitTime:900)
@@ -720,5 +747,5 @@ export function createPresentation({seat,names,assets,view,sound,current,
   if(final&&(g.phase===256||g.phase===512||g.winner!=null))s.stars=null
   s.cast=null;s.action=-1;s.drawTime=-1;if(final)view.lock(false)
  }
- return {present,cancelWave,reset(){generation++;cancelWave();dialogue.reset();materials=null;depth=0;denied.clear();genericAt.clear()}}
+ return {present,cancelWave,reset(){generation++;dialGroup=null;cancelWave();dialogue.reset();materials=null;depth=0;denied.clear();genericAt.clear()}}
 }

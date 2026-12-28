@@ -593,7 +593,17 @@ const presentation=createPresentation({
    box.append(result);$('app').append(box)
    return ()=>box.remove()
   },
-  battle:guide.play,say,info,announce,showCards:scene=>showCards(scene,draw),
+  battle:guide.play,say,info,
+  announce(c,label,level,delay,duration,previous,sync,slot){
+   announce(c,label,level,delay,duration,previous,sync,{...slot,
+    valid:()=>s.fields[slot.p]?.[slot.i]===codes.indexOf(c.code),
+    project(){
+     const points=aimPoints().filter(a=>a.i>=0&&a.i<5)
+     if(!table?.visible)return {points}
+     return {table:true,points:points.map(a=>({...a,...table.anchor(a)}))}
+    }})
+  },
+  showCards:scene=>showCards(scene,draw),
   lock(value){
    // Never expose an obsolete choice or auto-pass between two queued boards.
    if(!value&&delivery.waiting)return

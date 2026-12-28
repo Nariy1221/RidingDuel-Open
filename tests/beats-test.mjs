@@ -115,7 +115,8 @@ for(const sync of [false,true]){
   voice:key=>{if(key)clips.push(key)},codes:[42],say:noop,name:String,names:['A','B']}
  await harness(ctx)(old,g,1)
  assert.deepEqual(delays,[sync?2541:1548])
- assert.deepEqual(labels,[sync?1340:678])
+ // Readout follows materialisation. The presentation waits above are unchanged.
+ assert.deepEqual(labels,[sync?1633:805])
  assert.equal(ctx.s.cast,null)
  assert.equal(ctx.busy,false)
  if(sync){
