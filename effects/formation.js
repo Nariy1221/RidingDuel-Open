@@ -120,6 +120,19 @@ export function formation(scene,renderer){
   return faces.get(id)
  }
  let events=[]
+ // Snapshot the rendered exits, not the engine's target list or a tempo
+ // estimate. A later batch cannot extend an already acquired wait.
+ function waitForDestruction(){
+  const batch=events.filter(e=>e.type==='exit'&&e.reason==='destroy')
+  if(!batch.length)return
+  const waits=batch.map(e=>e.finished??=new Promise(done=>{e.finish=done}))
+  return Promise.all(waits).then(()=>{})
+ }
+ function retireExit(e){
+  e.fx?.dispose();e.breakup?.dispose()
+  if(e.i<5)scene.remove(e.o)
+  e.finish?.()
+ }
  function pruneCache(maxOffField){
   const live=new Set(cards.children)
   for(const e of events)if(e.o)live.add(e.o)
@@ -150,12 +163,13 @@ export function formation(scene,renderer){
   }
  }
  function showCards(state,draw){
+  state.waitForDestruction=waitForDestruction
   if(state.phase==='ready'){
    theatre.reset()
    state.scarCues?.clear();state.speedCues?.clear();state.tunerCues?.clear();state.riseCues?.clear();state.resCues?.clear();state.resLinks?.clear();state.formulaCues?.clear();state.formulaLinks?.clear();state.junkGains?.clear();state.qCues?.clear();state.qLinks?.clear();state.redSkills?.clear();state.redLinks?.clear();state.cometCues?.clear();state.dustStart?.clear();for(const o of cache.values())o.dust?.reset()
    state.novaSkills?.clear();state.novaLinks?.clear()
    echoes(cards,state,0)
-   for(const e of events){e.portal?.dispose();e.fx?.dispose();e.breakup?.dispose();if(e.type==='exit')scene.remove(e.o)}
+   for(const e of events){if(e.type==='exit')retireExit(e);else{e.portal?.dispose();e.fx?.dispose();e.breakup?.dispose()}}
    events=[]
   }
   const cast=state.cast,previous=new Set(cards.children)
@@ -252,6 +266,10 @@ export function formation(scene,renderer){
     add(o,p,i,id,'exit',0,absorb?.68:i<5&&reason==='destroy'&&o.actor?(o.guard?1.46:1.62):i<5?.91:1.18)
     const exit=events.at(-1)
     exit.reason=reason
+    if(reason==='destroy')for(const cue of state.cues??[]){
+     if(cue.kind!=='sweep'||!cue.slots.has(10*p+i)||cue.slots.get(10*p+i))continue
+     cue.slots.set(10*p+i,o.position.clone().add(new T.Vector3(0,i<5?o.height*o.scale.y*.49:.7,0)))
+    }
     const cue910=state.dustStart?.get(10*p+i)
     state.scarCues?.delete(10*p+i)
     for(const c of state.cues??[])if(c.kind==='scarStrike'&&c.target===10*p+i&&!c.destination)
@@ -307,7 +325,7 @@ export function formation(scene,renderer){
    // Retire any previous departure before reusing its cached geometry.
    events=events.filter(e=>{
     if(e.type!=='exit'||e.o!==o)return true
-    e.fx?.dispose();e.breakup?.dispose();scene.remove(o);previous.delete(o)
+    retireExit(e);previous.delete(o)
     return false
    })
    if(i<5&&previous.has(o)&&def!==o.userData.def){
@@ -982,8 +1000,8 @@ export function formation(scene,renderer){
    }
    if(e.age>=len){
     if(e.back910||e.reason==='dust'){o.dust.reset()}
-    e.portal?.dispose();e.fx?.dispose();e.breakup?.dispose()
-    if(type==='exit'&&i<5)scene.remove(o)
+    if(type==='exit')retireExit(e)
+    else{e.portal?.dispose();e.fx?.dispose();e.breakup?.dispose()}
    }
   }
   clearBikes915(cards,s,me,foe)
@@ -1011,6 +1029,11 @@ export function formation(scene,renderer){
   }
  }
  cards.fallFrame=(s,me,foe,t,dt)=>{
+  // The finish crash replaces ride(), so those exits no longer get ticks.
+  if(events.some(e=>e.type==='exit'&&e.reason==='destroy'))events=events.filter(e=>{
+   if(e.type!=='exit'||e.reason!=='destroy')return true
+   retireExit(e);return false
+  })
   clash(cards,{action:-1},me,foe,t)
   lights.update(cards,s,t,me,foe)
   layer(s,cards,me,foe,dt)
