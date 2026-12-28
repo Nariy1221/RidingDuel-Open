@@ -31,6 +31,7 @@ function gates(){
 export function output(c){if(!supported)return c.destination;init(c);return speech}
 export function mute(off){enabled=!off;if(off)reset();gates()}
 export function reset(){
+ counters.clear();counterSource=null
  space?.clear();lateralAudio?.reset()
  for(const t of timers)clearTimeout(t)
  timers.clear()
@@ -192,7 +193,7 @@ const samples={
  hurt0:['hurt0',.85],hurt1:['hurt1',.85],fall0:['fall0',.94,10.85],fall1:['fall1',.94,10.85],
  chaincatch:['chaincatch',.78],chainfree:['chainfree',.69],chaincut:['chaincut',.32],
  spSlow:['m10',.93,.19],spMid:['m10',.92,.123],spFast:['m10',.91,.093],spLast:['m10',1,.285],
- set:['set'],pair:['pair'],open:['open'],glow:['glow'],panel:['panel',.85],syncPanel:['panel',.56,.335],
+ set:['set'],pair:['pair'],open:['open'],glow:['glow'],panel:['panel',.85],syncPanel:['panel',.78,.335],
  shatter:['shatter',.85],pop:['m7',.66,.19],roll:['m8',.9,.8],
  stop:['m9',.96],zero:['m10',.96],ping:['m10']
 }
@@ -233,6 +234,66 @@ function sample(key,volume=1,cut=10,offset=0,fade=.025,attack=0){
  src.connect(g).connect(eventBus);shots.add(src);src.onended=()=>shots.delete(src);src.start(t,0,Math.min(b.duration,cut))
  dip=Math.max(dip,t+d*.82)
  return true
+}
+// LP costs and multiple simultaneous stat changes can overlap. They all
+// use the same rolling sample, released by the last visible counter.
+const counters=new Set()
+let counterSource
+export function numberRoll(owner,on,settled=false,c=ctx){
+ if(!on){
+  if(!counters.delete(owner)||counters.size)return
+  const active=counterSource
+  counterSource=null
+  if(!active)return
+  const {src,gain}=active,t=src.context.currentTime
+  gain.gain.cancelScheduledValues(t)
+  gain.gain.setTargetAtTime(0,t,.004)
+  src.stop(t+.018)
+  if(settled)dialSound(c,settled==='zero'?'zero':'stop')
+  return
+ }
+ if(!c||!enabled||document.hidden||c.state!=='running'||counters.has(owner))return
+ counters.add(owner)
+ if(counterSource)return
+ const gain=c.createGain(),t=c.currentTime
+ const src=bank.fxm8?c.createBufferSource():c.createOscillator()
+ if(bank.fxm8){
+  src.buffer=bank.fxm8
+  src.loop=true;src.loopStart=.08;src.loopEnd=Math.min(.96,src.buffer.duration)
+  gain.gain.value=0
+  gain.gain.linearRampToValueAtTime(.82,t+.009)
+  dip=Math.max(dip,t+.67)
+ }else{
+  src.frequency.value=2150
+  gain.gain.value=.0001
+  for(let at=t;at<t+1;at+=.052){
+   gain.gain.linearRampToValueAtTime(.014,at+.004)
+   gain.gain.exponentialRampToValueAtTime(.0001,at+.03)
+  }
+ }
+ src.connect(gain).connect(eventBus??c.destination)
+ counterSource={src,gain}
+ shots.add(src)
+ src.onended=()=>shots.delete(src)
+ src.start()
+ // Bound the lifetime even if the renderer stops producing frames.
+ src.stop(t+2)
+}
+export function dialSound(c,kind){
+ if(!c||!enabled||document.hidden||c.state!=='running')return
+ if(kind==='zero')return cue('zero')
+ const stop=kind==='stop'
+ if(supported&&bank[stop?'fxm9':'fxpanel'])return stop?sample('m9',.88):cue(kind)
+ // Short electronic feedback for bare clients and unavailable samples.
+ const src=c.createOscillator(),gain=c.createGain(),t=c.currentTime,end=t+(stop?.085:.125)
+ src.frequency.value=stop?1290:880
+ src.frequency.exponentialRampToValueAtTime(stop?720:1720,end)
+ gain.gain.value=.0001
+ gain.gain.linearRampToValueAtTime(.036,t+.005)
+ gain.gain.exponentialRampToValueAtTime(.0001,end)
+ src.connect(gain).connect(eventBus??c.destination)
+ shots.add(src);src.onended=()=>shots.delete(src)
+ src.start();src.stop(end)
 }
 function playSync(rings,stars){
  if(!bank.fxpillar)return false

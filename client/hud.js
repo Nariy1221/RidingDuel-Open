@@ -46,6 +46,7 @@ export function display(el,who,d){
  find('.charge').innerHTML='SPC <b>'+el.spShown+'</b>'+'<span style="--sp:'+el.spShown/12*100+'%"></span>'
  if(old===lp)return
  cancelAnimationFrame(el.roll)
+ mix.numberRoll(el,false)
  clearTimeout(el.recover)
  el.classList.remove('rolling')
  const from=parseInt(life.textContent),start=performance.now()
@@ -55,15 +56,21 @@ export function display(el,who,d){
   find('.core').style.setProperty('--pulse',Math.min(1,n/8000))
  }
  if(!d||old==null)return paint(lp)
- mix.cue('pop')
- mix.cue('roll',190,()=>el.lp===lp)
-  mix.cue(lp===0?'zero':'stop',990,()=>el.lp===lp)
-  void el.offsetWidth
+ // A direct duel may unlock sound midway through the initial LP paint.
+ // Never start the tail of a countdown that was silent at its onset.
+ const audible=mix.cue('pop')
+ void el.offsetWidth
  el.classList.add('rolling')
  el.recover=setTimeout(()=>el.classList.remove('rolling'),1470)
  function tick(now){
   const t=Math.min(1,Math.max(0,(now-start-190)/800))
   paint(Math.round(from+(lp-from)*t))
+  if(audible&&t>0){
+   // During a simultaneous payment give the panel its short attack
+   // before both counters start sharing the same sound.
+   const entering=t<.4&&[...activeDials.values()].some(d=>d.from!=null&&d.box.isConnected&&!d.changing&&d.shown!==d.to&&!d.delay)
+   if(!entering)mix.numberRoll(el,t<1,lp===0?'zero':true)
+  }
   if(t<1)el.roll=requestAnimationFrame(tick)
  }
  el.roll=requestAnimationFrame(tick)
@@ -94,7 +101,7 @@ function trackDials(){
   items.push(item)
  }
  if(activeDials.size){scheduled=true;requestAnimationFrame(trackDials)}
- if(!items.length)return
+ if(!items.length)return mix.numberRoll(activeDials,false)
  const {points,table}=items[0].project()
  const app=document.getElementById('app'),frame=app.getBoundingClientRect()
  const scale=1600/frame.width
@@ -107,6 +114,9 @@ function trackDials(){
  const live=items.filter(item=>item.valid())
  for(const item of live)item.table=table
  const placed=arrangeDials(live,points,blocks)
+ const audio=items[0].audio()
+ const covered=app.querySelector('#linkStage:is([data-mode=single],[data-mode=build],[data-mode=resolve])')
+ let rolling=false,settled=false,panel
  for(const item of items){
   const {box,animation,delay,duration,from,to}=item
   const pos=placed.find(b=>b.item===item)
@@ -122,14 +132,19 @@ function trackDials(){
   const t=(animation.currentTime-delay)/duration
   if(!item.sounded&&t>0&&t<.84){
    item.sounded=true
-   if(!item.quiet)mix.cue(item.sync?'syncPanel':'panel')
+   if(!covered&&!item.quiet)panel=item.sync?'syncPanel':'panel'
   }
   if(from!=null){
-   const k=Math.max(0,Math.min(1,(t-.18)/.53))
+   const k=Math.max(0,Math.min(1,(t-.22)/.53))
+   if(!covered&&k>0&&k<1)rolling=true
+   if(!covered&&k===1&&item.changing)settled=true
+   item.changing=k>0&&k<1
    const number=Math.round(from+(to-from)*k*k*(3-2*k))
    if(item.shown!==number){box.querySelector('strong').textContent=number;item.shown=number}
   }
  }
+ if(panel)mix.dialSound(audio,panel)
+ mix.numberRoll(activeDials,rolling,settled,audio)
 }
 export function announce(c,name,level,delay,duration,previous,sync=false,slot){
  if(!(c.position&5)||!slot)return
@@ -152,7 +167,7 @@ export function announce(c,name,level,delay,duration,previous,sync=false,slot){
   turn.onfinish=()=>{
    if(!box.isConnected||animation.currentTime>=delay+duration*.84)return
    box.lastChild.outerHTML=face(c)
-   mix.cue('panel')
+   mix.dialSound(item.audio(),'panel')
    box.lastChild.animate([{transform:'rotateY(-90deg)'},{transform:'none'}],180)
   }
   item.quiet=true

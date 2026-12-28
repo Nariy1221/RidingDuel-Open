@@ -88,6 +88,20 @@ function voice(key,optional=false,onStart,valid){
  return callout(audio,key,optional,onStart,1,valid)
 }
 
+// Direct duel links skip the lobby's ready button. Unlock on a local
+// gesture, never by starting audio for a muted seat or a replay.
+function unlockDuel(){
+ if(!game||!enabled)return
+ window.removeEventListener('pointerdown',unlockDuel,true)
+ window.removeEventListener('keydown',unlockDuel,true)
+ audio??=new AudioContext()
+ if(audio.state==='suspended')audio.resume().catch(()=>{})
+ mix.prepare(audio)?.catch(()=>{})
+}
+if(!watching){
+ window.addEventListener('pointerdown',unlockDuel,true)
+ window.addEventListener('keydown',unlockDuel,true)
+}
 function tone(f=550){
  if(!enabled)return
  audio??=new AudioContext()
@@ -596,6 +610,7 @@ const presentation=createPresentation({
   battle:guide.play,say,info,
   announce(c,label,level,delay,duration,previous,sync,slot){
    announce(c,label,level,delay,duration,previous,sync,{...slot,
+    audio:()=>enabled?audio:null,
     valid:()=>s.fields[slot.p]?.[slot.i]===codes.indexOf(c.code),
     project(){
      const points=aimPoints().filter(a=>a.i>=0&&a.i<5)
