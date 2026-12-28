@@ -33,5 +33,6 @@ for(const dev of [false,true]){
 }
 console.log('PASS player and developer bundle isolation')
 console.log('PASS syntax, dependency pins and entry imports',checked)
+await import('../tests/startup-version-test.mjs')
 await import('../tests/profile-audit-test.mjs')
 await import('../tests/body-anchor-test.mjs')
