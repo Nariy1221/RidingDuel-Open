@@ -6,13 +6,18 @@ const files=['engine/engine.mjs','engine/attack-history.mjs','engine/material-su
 const hash=bytes=>createHash('sha256').update(bytes,'latin1').digest('hex')
 const digest=sources=>hash(sources.map(hash).join(','))
 
+// Verified 0.13.0 source pair: the hand presentation log is excluded from
+// both state digests. Only these exact normalized inputs share compatibility.
+const handLogVersion='ab61364700867b2a8fda2432cbc04a0dcf9efb04c6b589166cb770035aec0307'
+const beforeHandLog='07f60c25fe5e68bdeecdbeac9bb2f40fb5fd72965cc03891a0bc646156d8914e'
+
 // Only on a mismatch, and only for the exact six normalized inputs for which
 // the two original distributions were verified. Never read metadata from a replay.
 function legacyVersions(sources){
  const versions=new Set()
  if(JSON.parse(sources.at(-1)).version!=='0.13.0')return versions
  const {binding,engines,endings}=JSON.parse(readFileSync(new URL('./replay-compat-013.json',import.meta.url),'utf8'))
- if(hash(JSON.stringify(sources))!==binding)return versions
+ if(hash(JSON.stringify(sources))!==binding&&digest(sources)!==handLogVersion)return versions
  // Only the engine module changed. Recompute the other five components
  // from the bound sources, including the original Windows line endings.
  const windows=sources.map((source,i)=>{
@@ -32,7 +37,9 @@ export function ruleFingerprints(read){
  const sources=files.map(name=>read(name).toString('latin1').replaceAll('\r\n','\n'))
  const version=digest(sources)
  let legacy
- return {version,matches(value){
+ return {version,
+  matchesRecording:value=>value===version||version===handLogVersion&&value===beforeHandLog,
+  matches(value){
   if(value===version)return true
   if(typeof value!=='string'||!/^[a-f0-9]{64}$/.test(value))return false
   legacy??=legacyVersions(sources)
@@ -42,3 +49,4 @@ export function ruleFingerprints(read){
 const current=ruleFingerprints(name=>readFileSync(new URL('../'+name,import.meta.url)))
 export const rulesVersion=current.version
 export const matchesRulesVersion=current.matches
+export const matchesRecording=current.matchesRecording

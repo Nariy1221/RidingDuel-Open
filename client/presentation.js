@@ -120,6 +120,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
      if(e?.kind==='arrival')field[e.p][e.i]=lines?.arrivals?.[j]
     }
     const partial={...g,sides,events:g.events.slice(start,end),
+     handMoves:g.handMoves?.filter(m=>m.at>=start&&m.at<end).map(m=>({...m,at:m.at-start})),
      lines:lines&&{...(final?lines:{}),field,events:lines.events?.slice(start,end),timing:lines.timing?.slice(start,end)}}
     await run(s,old,partial,version,g,final)
     if(!current(g,version))return
@@ -148,7 +149,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
   s.phase='plan';view.lock(true)
   const mode=s.tempo,pace=tempo(mode)
   const fast=source.events.some(e=>e.kind==='solving'&&e.depth>=6)
-  let duration=0
+  let duration=0,recoverUntil=0
   const wave=g.events.map(member).find(Boolean)
   const waveDone=wave?.group!=null?g.events.some(e=>member(e)?.last):wave&&g.events.some(e=>e.kind==='resolve'&&e.link===wave.link&&e.code===77075360)
   const battleStats=new Map()
@@ -189,8 +190,15 @@ export function createPresentation({seat,names,assets,view,sound,current,
   let deferChain=false
   const knockout=view.skid&&(g.winner===0||g.winner===1)&&g.events.some(e=>
    e.kind==='damage'&&e.n>0&&e.p!==g.winner&&g.sides[e.p].lp===0)
+  // Only this slice owns these movements. Never use the final hand to animate an earlier link.
+  const moves=old?g.handMoves||[]:[]
+  const deliver=at=>{
+   const pending=moves.filter(m=>m.at===at&&!m.from.draw&&!m.items.some(a=>a.public))
+   if(pending.length)view.gain?.(pending,old,false)?.land(380)
+  }
   for(const [j,e] of g.events.entries()){
    if(!valid())return
+   deliver(j)
    const p=e.p^seat,i=e.i
    if(e.kind==='chain'&&[62991792,34761841,13764881].includes(e.code)&&e.zone===4){
     const cue={start:now()/1000,code:e.code}
@@ -338,10 +346,16 @@ export function createPresentation({seat,names,assets,view,sound,current,
     if(cue)sound.prepare(cue,true)
     s.cast=null;s.active=p;s.drawOwner=p;s.drawId=(s.drawId||0)+1;s.drawTime=0
     const id=s.drawId
-    // Start inside the existing draw beat, even without a rider model or voice.
-    if(old&&e.p===seat&&view.drawHand&&!g.events.slice(j+1).some(x=>x.kind==='draw'&&x.p===seat)){
+    // Keep the original rider, sound and draw beat. Effect gains start with
+    // the rider's reach. A normal turn draw still follows the wrist cue.
+    const move=moves.find(m=>m.at===j&&m.from.draw&&m.p===seat)
+    if(move&&!e.turnDraw)view.gain?.([move],old,false)?.land(0)
+    else if(old&&e.p===seat&&view.drawHand&&(move||!g.events.slice(j+1).some(x=>x.kind==='draw'&&x.p===seat))){
      later(()=>{
-      if(valid()&&s.drawId===id&&s.drawTime>=0)view.drawHand(g.sides[seat].hand)
+      if(valid()&&s.drawId===id&&s.drawTime>=0){
+       if(move)view.gain?.([move],old,false)?.land(0)
+       else view.drawHand(g.sides[seat].hand)
+      }
      },Math.round(1000*drawFrame(seat)/drawRate)+110)
     }
     s.onDraw=frame=>{
@@ -361,7 +375,21 @@ export function createPresentation({seat,names,assets,view,sound,current,
     if(flight)flight.revealing=true
     const close=view.revealTuners?.(e)
     try{await wait(timing[j]||2450)}finally{if(flight)delete flight.revealing;close?.()}
-   }else if(e.kind==='reveal'){say('公开手牌 · '+e.codes.map(name).join(' / '));await step(timing[j])}
+   }else if(e.kind==='reveal'){
+    say('公开手牌 · '+e.codes.map(name).join(' / '))
+    const shown=moves.filter(m=>m.at===j&&m.items.some(a=>a.public))
+    const flight=shown.length&&view.gain?.(shown,old,true)
+    if(!flight)await step(timing[j])
+    else try{
+     const travel=Math.min(350,timing[j])
+     await step(timing[j]-travel)
+     if(!valid())return
+     flight.land(travel)
+     // A delayed reveal frame must not consume the flight into the hand.
+     await wait(travel)
+     step=clock(now,wait)
+    }finally{flight.close()}
+   }
    if(e.kind==='declare'){
     say('')
     view.battle?.('declare',e,old)
@@ -483,7 +511,9 @@ export function createPresentation({seat,names,assets,view,sound,current,
     s.hits[p]={amount:n,age:0,kind,force:Math.max(.79,force),side:p?-1:1};if(!p)s.stun=1.35
     view.hit(p,e.p,g.sides[e.p])
     if(!view.skid)tone(125)
-    duration=Math.max(duration,hitRecovery)
+    // Damage and the gain can share the same beat (e.g. a spell LP cost).
+    if(moves.length)recoverUntil=now()+hitRecovery
+    else duration=Math.max(duration,hitRecovery)
    }
    if(e.kind==='leave'){
     if(!fast&&e.why==='destroy')duration=Math.max(duration,i<5?Math.round(910*pace.release):1180)
@@ -507,6 +537,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
    }
   }
   if(!valid())return
+  deliver(g.events.length)
   if(g.events.some(e=>e.kind==='resolve'&&e.code===44095762)&&g.events.some(e=>e.kind==='leave'&&e.why==='destroy'&&e.i<5)){
    view.battle?.('shield',null,old)
    say('神圣防护罩 · 破坏攻击表示怪兽');await wait(490)
@@ -608,7 +639,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
   if(wave&&old)speakWave(s,g,lines,wave,waveDone)
   if(sets.length)fx(sets.length>1?'pair':'set',980)
   cueChanges(s,old,g,seat)
-  view.commit(final?source:g)
+  view.commit(final?source:g,old)
   if(fast&&g.events.some(e=>e.kind==='resolve'))view.chain?.('result',g.events.find(e=>e.kind==='resolve'),g)
   if(g.winner!=null&&s.fall){
    const fall=s.fall
@@ -623,6 +654,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
    for(const key of lines?.finale??[])voice(key)
   }
   s.arrivals=null
+  if(recoverUntil&&!s.fall)duration=Math.max(duration,recoverUntil-now())
   if(duration)await wait(duration)
   if(!valid())return
   const triggered=g.events.find(e=>e.onSummon)

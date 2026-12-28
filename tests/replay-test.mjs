@@ -39,6 +39,11 @@ for(const first of [0,1]){
   assert.notEqual(duel.winner,null)
   const data=JSON.parse(JSON.stringify(duel.recording))
   const result=verifyReplay(data)
+  if(compatible){
+   const previous={...data,rulesVersion:'07f60c25fe5e68bdeecdbeac9bb2f40fb5fd72965cc03891a0bc646156d8914e'}
+   assert.deepEqual(verifyReplay(previous),result)
+   assert.throws(()=>verifyReplay({...previous,initial:'changed'}),/初始状态/)
+  }
   assert.equal(result.winner,duel.winner)
   assert.equal(result.steps,data.steps.length)
   assert.throws(()=>verifyReplay({...data,rulesVersion:'0'.repeat(64)}),/版本/)

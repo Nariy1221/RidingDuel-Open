@@ -10,7 +10,7 @@ function button(cls,text,fn){
  b.onclick=e=>{if(e.detail<2)fn()}
  return b
 }
-export function selectionUI({seat,forecastChoice,choose,answer,info,name,card,lookup,multi,valid,refresh}){
+export function selectionUI({seat,preferTable=()=>false,forecastChoice,choose,answer,info,name,card,lookup,multi,valid,refresh}){
  const rail=node('aside','worldRail'),targets=node('section','fieldPick'),bar=node('section','pickBar')
  $('app').append(rail,targets,bar)
  const heading=node('div','worldHead','高速世界 Ⅱ'),value=node('b','')
@@ -34,10 +34,10 @@ export function selectionUI({seat,forecastChoice,choose,answer,info,name,card,lo
  }
  // Preserve displayed order across engine responses. Answer indices are valid only for the latest prompt.
  const key=r=>[!!r.enemy,r.zone,r.slot,r.code].join(':')
- let expanded=null,live=null,undo=null
+ let lastPick=null,expanded=null,live=null,undo=null
  let boardPrompt=null,hit=null,ready=new Set()
- function dismiss(){
-  if(boardPrompt){
+ function dismiss(inCockpit=false){
+  if(boardPrompt&&!inCockpit){
    const exit=node('div','fieldPick leaving')
    exit.inert=true
    exit.append(...targets.childNodes)
@@ -208,6 +208,7 @@ export function selectionUI({seat,forecastChoice,choose,answer,info,name,card,lo
    ok.disabled=!valid();bar.append(ok)
   }
   if(movable){
+   if(lastPick!==q){lastPick=q;expanded=preferTable()?q:null}
    const open=expanded===q
    const back=all.find(x=>!x.r.zone&&x.r.label==='取消')
    const note=node('small','pickNote','')
@@ -259,7 +260,7 @@ export function selectionUI({seat,forecastChoice,choose,answer,info,name,card,lo
     const pick=button('pickArt','',()=>{
      if(!x)return
      rememberList(grid,state)
-     choose(q,x.i)
+     choose(q,x.i,pick.firstElementChild)
     })
     const meta=cardMeta(lookup(r.code),name(r.code))
     if(different)meta.append(node('small','',origin(r)))
@@ -355,8 +356,26 @@ export function selectionUI({seat,forecastChoice,choose,answer,info,name,card,lo
  }
  document.addEventListener('pointerdown',e=>{
   if(e.button!==2||!undo||$('controls').hidden||!$('modal').hidden||!$('log').hidden||$('settings').open)return
-  if(!e.target.closest('#world,.fieldPick,.pickBar'))return
+  if(!e.target.closest('#world,.fieldPick,.pickBar,.duelTable'))return
   e.preventDefault();e.stopPropagation();undo()
  },true)
- return {enter,reset,dismiss,world,prompt,get live(){return live},hit:(p,i)=>hit?.(p,i)}
+ // Use the same action buttons in the cockpit so multi-select, tuning and
+ // undo keep their original owners. Complex battle decisions retain their panel.
+ function cockpit(){
+  const mode=$('controls').dataset.pick
+  if(!boardPrompt||targets.hidden||!['field','attack'].includes(mode))return null
+  const actions=new Map()
+  if(mode==='attack'){
+   const battle=boardPrompt.battle
+   if(!battle||battle.direct||battle.replay||battle.progress?.mode||targets.querySelector('.opponentCard.inactive'))return null
+   for(const b of targets.querySelectorAll('button.opponentCard'))actions.set('1-'+b.dataset.slot,b)
+  }else{
+   for(const b of targets.querySelectorAll('.pin')){
+    const [owner,zone,slot]=b.dataset.dest.split('-').map(Number)
+    actions.set((owner^seat)+'-'+(slot+(zone===8?5:0)),b)
+   }
+  }
+  return actions.size?actions:null
+ }
+ return {cockpit,enter,reset,dismiss,world,prompt,get live(){return live},hit:(p,i)=>hit?.(p,i)}
 }

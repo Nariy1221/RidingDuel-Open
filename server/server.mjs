@@ -239,6 +239,7 @@ const wss=new WebSocketServer({server:http,maxPayload:4096,verifyClient:({origin
 const replayDir=process.env.RD_REPLAY_DIR
 if(replayDir&&!isAbsolute(replayDir))throw Error('复盘目录须为绝对路径')
 import {watchTiming,cancelTiming} from './timing.mjs'
+import {handView} from '../engine/hand-moves.mjs'
 import {visibleEvents} from '../engine/visual-moves.mjs'
 import {accelPreview,tuningOptions,commitTuning,prepareReplay,attackMenu,answerAttack,aimOptions} from './rollbacks.mjs'
 import {practice} from './practice.mjs'
@@ -289,7 +290,7 @@ function sync(replay=false,reply=null){
  let lines
  if(replay&&duel){
   const view=duel.view(0)
-  lines=voices.plan(view,duel.syncTarget)
+  lines=voices.plan({...view,...handView(duel,0)},duel.syncTarget)
   recordPlay(race,view,lines.timing);history=record(view)
   if(movie)movie.append(duel,seq,stage,riderFrame(),visibleEvents(duel),lines)
   quietAt=performance.now()+8000
@@ -316,6 +317,7 @@ function sync(replay=false,reply=null){
   const game=duel?.view(p)
   if(game?.prompt)attackMenu(duel,game)
 
+  if(game&&replay)Object.assign(game,handView(duel,p))
   if(game){game.events=replay?visibleEvents(duel):[];game.history=history;game.lines=lines}
   send(p,{type:'state',movieId:movie?.id,serverAt:Date.now(),reply:reply?.seat===p?{id:reply.id,status:reply.status}:undefined,cpu,leader,stage,seq,ready,world,track:wireTrackSpec(trackSpec),left,reset,stamp,online:players.map(Boolean),game,notice,race:riderFrame()})
   if(game?.prompt&&stage==='duel'&&players.every(Boolean)){

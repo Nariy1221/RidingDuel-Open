@@ -235,6 +235,6 @@ export function extraDeck({get,send,answer,refresh,drag,info,name,card}){
   if(!outside(e))return
   e.preventDefault();e.stopImmediatePropagation();close()
  },true)
- return {preview,previewed,receive,paint,reset,get prompt(){return job}}
+ return {preview,previewed,receive,paint,reset,close,get browsing(){return open&&!before&&!pending&&!get().q?.accel},get locked(){return !!(before||pending||job||get().q?.accel)},get prompt(){return job}}
 }
 

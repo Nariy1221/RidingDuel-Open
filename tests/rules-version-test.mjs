@@ -13,13 +13,15 @@ assert.equal(mixed.version,rulesVersion)
 // Independent golden vectors from actual 400c879 recordings. No play data.
 const fixture=JSON.parse(read('tests/replay-013-fixture.json'))
 export const oldVersions=[fixture.archive,fixture.windows,fixture.fixed]
-export const compatible=rulesVersion===fixture.semantic
+const handLog='ab61364700867b2a8fda2432cbc04a0dcf9efb04c6b589166cb770035aec0307'
+export const compatible=[fixture.semantic,handLog].includes(rulesVersion)
 for(const fingerprint of [current,windows,mixed]){
  for(const id of oldVersions)assert.equal(fingerprint.matches(id),compatible)
  for(const id of [null,{},rulesVersion.slice(0,12),'0.13.0','0'.repeat(64)])assert.ok(!fingerprint.matches(id))
 }
 for(const name of ['engine/engine.mjs','engine/attack-history.mjs','engine/material-sum.mjs','engine/printed-rules.mjs','engine/card-data.mjs','package-lock.json']){
  const changed=ruleFingerprints(f=>f===name?Buffer.concat([read(f),Buffer.from(' ')]):read(f))
+ assert.ok(!changed.matchesRecording(fixture.semantic))
  for(const id of [rulesVersion,...oldVersions])assert.ok(!changed.matches(id),name)
  assert.ok(!current.matches(changed.version),name)
 }

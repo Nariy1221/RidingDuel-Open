@@ -8,7 +8,7 @@ export function graveUI({seat,card,choose,menu,hover,get,clear}){
  const layer=el('section','','extraShelf zoneShelf')
  layer.hidden=true;layer.setAttribute('role','dialog')
  $('app').append(layer)
- let zone,filtered,layout
+ let owner=seat,zone,filtered,layout
  const close=()=>{
   if(layer.hidden)return
   layer.hidden=true;layer.replaceChildren();clear();hover()
@@ -34,7 +34,7 @@ export function graveUI({seat,card,choose,menu,hover,get,clear}){
   })
  }
  const title=z=>z===16?'墓地':'除外'
- const cards=(game,z)=>game.sides[seat][z===16?'grave':'banished']||[]
+ const cards=(game,z,who=seat)=>game.sides[who][z===16?'grave':'banished']||[]
  function paint(q){
   const {game,db}=get(),used=new Set()
   for(const z of [16,32]){
@@ -59,7 +59,8 @@ export function graveUI({seat,card,choose,menu,hover,get,clear}){
   }
   return used
  }
- function open(z,only){
+ function open(z,only=false,who=seat){
+  owner=who
   zone=z;filtered=only;layout={compact:false,left:0,top:0}
   clear();layer.hidden=false;refresh()
  }
@@ -68,12 +69,12 @@ export function graveUI({seat,card,choose,menu,hover,get,clear}){
   const {game,db,busy,online}=get()
   if(!game)return close()
   const q=busy||!online?null:game.prompt
-  const pile=cards(game,zone),active=actions(q,pile,zone)
+  const pile=cards(game,zone,owner),active=owner===seat?actions(q,pile,zone):new Map()
   if(!active.size)filtered=false
   const slots=pile.map((_,i)=>i).reverse().filter(i=>!filtered||active.has(i))
   layer.replaceChildren();layer.setAttribute('aria-label',title(zone))
   const bar=el('div','','extraHead'),list=el('div','','extraRow pickGrid')
-  bar.append(el('strong',title(zone)+'　'+(filtered?'可发动 ':'共 ')+slots.length+' 张'))
+  bar.append(el('strong',(owner===seat?'我方':'对方')+title(zone)+'　'+(filtered?'可发动 ':'共 ')+slots.length+' 张'))
   if(active.size&&active.size<pile.length)bar.append(button(filtered?'查看全部':'只看可发动',()=>open(zone,!filtered)))
   bar.append(button('返回手牌',close,'returnHand'))
   layer.append(bar)
@@ -98,5 +99,5 @@ export function graveUI({seat,card,choose,menu,hover,get,clear}){
   e.preventDefault();e.stopImmediatePropagation()
   if(type==='click'||e.button===2)close()
  },true)
- return {refresh,paint,close,visible:()=>!layer.hidden}
+ return {refresh,paint,close,open,isOpen:(z,p)=>!layer.hidden&&zone===z&&owner===p,visible:()=>!layer.hidden}
 }

@@ -68,7 +68,7 @@ try{
  assert.equal(messages[actor].reply.status,'unconfirmed')
  assert.equal(messages[1-actor].reply,undefined)
  console.log('PASS invalid answer and timeout query leave original prompt intact')
- const events=[]
+ const events=[],movesBySeat=[new Map(),new Map()]
  for(const label of [...script.slice(0,-2),'不发动','结束回合',...Array(2).fill(['发动 红莲','结束回合','战斗阶段','攻击 红莲','不发动','结束回合']).flat().slice(0,-1)]){
   const {seq,game:{actor:p}}=messages[0]
   const {game:g}=messages[p]
@@ -92,6 +92,20 @@ try{
   assert.deepEqual(messages[p].reply,{id:seq,status:'accepted'})
   assert.equal(messages[1-p].reply,undefined)
   const a=messages[0].game,b=messages[1].game
+  for(const seat of [0,1]){
+   const moves=messages[seat].game.handMoves
+   if(moves)movesBySeat[seat].set(messages[seat].seq,moves)
+   for(const m of moves||[]){
+    if(m.p===seat)assert.ok(m.hand)
+    else{
+     assert.equal(m.hand,undefined)
+     for(const item of m.items){
+      assert.equal(item.index,undefined)
+      if(!item.public)assert.equal(item.code,undefined)
+     }
+    }
+   }
+  }
   assert.deepEqual(a.events,b.events)
   assert.deepEqual(a.lines,b.lines)
   assert.deepEqual(a.history,b.history)
@@ -118,6 +132,10 @@ try{
   assert.equal(res.status,200)
   const film=await res.json()
   assert.equal(film.meta.schema,2)
+  assert.ok(movesBySeat[seat].size)
+  for(const [seq,moves] of movesBySeat[seat]){
+   assert.deepEqual(film.frames.find(f=>f.seq===seq)?.game.handMoves,moves)
+  }
   assert.equal(film.meta.first,0)
   assert.ok(film.meta.launch<film.meta.crossing)
   assert.deepEqual(film.history,messages[seat].game.history)

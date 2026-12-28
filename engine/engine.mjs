@@ -1,3 +1,4 @@
+import {HandMoves} from './hand-moves.mjs'
 import {AttackHistory} from './attack-history.mjs'
 import {printedRules} from './printed-rules.mjs'
 import {departureKind,battleRisk,signal} from './visual-moves.mjs'
@@ -330,6 +331,8 @@ export class Duel{
   if(this.aim)this.attackSlot=row.slot
   if(viaDirect&&!this.retargeting)this.aim=true
   this.paying=this.prompt.kind==='SELECT_IDLECMD'&&row?.code===11069680&&row.hand!=null&&row.data.action===A.SELECT_ACTIVATE
+  const hands=[0,1].map(p=>lib.duelQueryLocation(this.h,{controller:p^this.first,location:2,flags:3}).map(c=>c.code))
+  this.handMoves=new HandMoves(hands)
   lib.duelSetResponse(this.h,a);this.step()
   if(dropped)this.events.push({kind:'standDown',...dropped})
   if(trick&&this.prompt?.kind==='SELECT_UNSELECT_CARD')this.prompt.title='诡术师 · 选择要丢弃的手牌'
@@ -435,14 +438,20 @@ export class Duel{
       if(m.phase===8||m.phase===512)push('phase',{p:this.active,phase:m.phase})
       break
      case M.ADD_COUNTER:case M.REMOVE_COUNTER:if(m.counter_type===145)this.sp[m.controller]+=(m.type===M.ADD_COUNTER?1:-1)*m.count;break
+     case M.SHUFFLE_HAND:
+      if(this.handMoves)this.handMoves.hands[p]=m.cards.slice()
+      break
      case M.DRAW:
+      if(this.turn)this.handMoves?.gain(p,this.events.length,this.resolvingLink,{zone:1,p,draw:true},m.drawn)
       // A single response can span multiple phases. Classify the draw here,
       // before the final view advances to Main Phase or the next turn.
       if(this.turn&&onLink()?.code===50091196&&!onLink().negated&&onLink().sourceP===p&&!onLink().left)
        signal(this,this.events.length,'formulaDraw',{p,i:onLink().slot})
       if(this.turn)push('draw',{p,turnDraw:this.phase===1&&p===this.active&&!this.links.length})
       break
-     case M.CONFIRM_CARDS:push('reveal',{codes:m.cards.map(c=>c.code)});break
+     case M.CONFIRM_CARDS:
+      this.handMoves?.confirm(m.cards,this.first,this.events.length,this.resolvingLink)
+      push('reveal',{codes:m.cards.map(c=>c.code)});break
      case M.CHAINING:
       this.links.push({p:(m.triggering_controller??m.controller)^this.first,sourceP:m.controller^this.first,code:m.code,link:m.chain_size,zone:m.location,slot:m.sequence,targets:[]})
       if(m.code===77075360&&m.location===4&&Number(m.description&0xfffffn)===1)
@@ -578,6 +587,7 @@ export class Duel{
      case M.ATTACK_DISABLED:if(this.attack)push('block',this.attack);break
      case M.DAMAGE:push('damage',{p,n:m.amount,hit:this.attack&&this.phase>=8&&this.phase<=128&&(this.events.some(e=>e.kind==='strike')||m.amount===0)?(this.attack.j<0?'direct':'battle'):'effect'});break
      case M.MOVE:{
+      this.handMoves?.move(m,this.first,this.events.length,this.resolvingLink)
       const from=m.from.controller^this.first,i=index(m.from)
       const resolving=this.links[this.resolvingLink-1]
       if(resolving&&m.from.location===16&&m.to.location===32&&m.card===62991792&&(m.reason&0x1000000)){

@@ -1,3 +1,4 @@
+import {handView} from '../engine/hand-moves.mjs'
 import {journal} from './journal.mjs'
 import {mkdir,open,readdir,rename,unlink} from 'node:fs/promises'
 import {join,isAbsolute} from 'node:path'
@@ -72,7 +73,7 @@ export function movies(dir=join(homedir(),'.ridingduel','movies')){
     last=seq
     const views=[0,1].map(p=>{
      const {prompt,events,history,...rest}=duel.view(p)
-     return rest
+     return {...rest,...handView(duel,p)}
     })
     const at=elapsed()
     sample(race)

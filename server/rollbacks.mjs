@@ -123,9 +123,9 @@ export function prepareReplay(d){
    d.prompt.rows[0].label='直接攻击'
   }else if(probe.actor===seat&&q?.battle?.replay&&!q.multi&&!probe.events.length&&
     q.rows.some(r=>r.data.indicies===null)&&q.rows.every(r=>r.data.indicies===null||r.enemy&&r.zone===4)){
-   const {events,frames}=d
+   const {events,frames,handMoves}=d
    if(!d.answer(seat,0))return
-   d.frames=frames;d.events=events
+   d.frames=frames;d.events=events;d.handMoves=handMoves
    const slot=q.battle.slot
    if(probe.answer(seat,q.rows.findIndex(r=>r.data.indicies===null))&&probe.actor===seat&&
      probe.prompt?.kind==='SELECT_BATTLECMD'&&probe.prompt.rows.some(r=>r.slot===slot&&r.label.startsWith('攻击 ')))again.add(d.prompt)
@@ -229,6 +229,7 @@ export function commitTuning(d,p,command){
   const prior=resolved.filter(e=>!d.events.includes(e))
   if(prior.length){
    d.visualMoves=new Map([...d.visualMoves].map(([i,v])=>[i+prior.length,v]))
+   for(const move of d.handMoves?.entries??[])move.at+=prior.length
    d.events.unshift(...prior)
   }
   for(const list of d.frames)for(const f of list)f.at+=prior.length
