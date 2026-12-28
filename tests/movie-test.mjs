@@ -1,3 +1,5 @@
+import {sprintTick} from '../racing/sprint.mjs'
+import {resolveTrackSpec} from '../racing/track-physics.mjs'
 import {recordedRide} from '../client/recorded-ride.mjs'
 import {movies} from '../server/movies.mjs'
 import {movieScene} from '../client/movie-scene.mjs'
@@ -83,6 +85,29 @@ try{
   assert.equal(ride.read(7050).meters,7+p)
   assert.equal(ride.read(7025).meters,6+p)
   assert.equal(ride.read(0).other.x,-p||0)
+ }
+ // Paused countdown, then a same-tick overtake beyond the line.
+ tick=0
+ const start=m.begin({...options,cpu:-1,countdown:3400,now:()=>tick})
+ const pair=[{x:-2.4,meters:200.32967350936605,speed:192.49999999999932},
+             {x:2.4,meters:200.25020254419974,speed:208.5687178437281}]
+ for(const bike of pair)Object.assign(bike,{enemyMeters:0,enemySpeed:0})
+ start.sample(pair)
+ tick=1200;start.pause();tick+=7500;start.resume()
+ tick+=2200;start.launch();start.sample(pair)
+ const result=sprintTick(pair,[{gas:true},{brake:true}],.15,resolveTrackSpec('classic'),-1,()=>assert.fail())
+ tick+=150
+ start.gate(result.first,result.fraction,.15,pair,result.atGate)
+ start.append(d,9,'end',pair,[],{})
+ for(let n=0;n<100&&!(await list()).some(v=>v.id===start.id);n++)await new Promise(r=>setTimeout(r,20))
+ for(const seat of [0,1]){
+  const replay=await (await api('/'+start.id+'/'+seat)).json()
+  assert.equal(replay.meta.launch,3400)
+  assert.equal(replay.meta.crossing,3502)
+  assert.equal(replay.meta.first,1)
+  const gate=replay.path.find(row=>row[0]===3502)
+  assert.equal(gate[2][0],206)
+  assert.ok(gate[1][0]<206)
  }
  console.log('PASS recording lifecycle, privacy, same-origin deletion, seek board and corrupt archive')
 }finally{s.close();await rm(dir,{recursive:true,force:true})}

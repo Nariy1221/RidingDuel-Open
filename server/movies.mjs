@@ -40,9 +40,8 @@ export function movies(dir=join(homedir(),'.ridingduel','movies')){
   const zero=now(),path=[],passes=[],voices=[[],[]],active=[new Map(),new Map()]
   let stopped=null,paused=0,launch=null,crossing=null
   const elapsed=()=>Math.max(0,Math.round((stopped??now())-zero-paused))
-  function sample(race,pass){
+  function sample(race,pass,at=path.length?elapsed():0){
    if(closed||!countdown)return
-   const at=path.length?elapsed():0
    const inputs=controls()
    const row=[at,...race.map((r,p)=>[r.meters,r.speed,r.x,r.steer||0,+!!r.brake,r.contact||0,r.impact||'',r.kick||0,r.change||0,+!!inputs[p]?.gas,+!!inputs[p]?.manual])]
    if(pass)passes.push([at,pass])
@@ -66,10 +65,13 @@ export function movies(dir=join(homedir(),'.ridingduel','movies')){
    pause(){if(stopped===null)stopped=now()},
    resume(){if(stopped!=null){paused+=now()-stopped;stopped=null}},
    launch(){launch=elapsed()},
-   gate(winner,fraction,dt,race){
+   gate(winner,fraction,dt,race,atGate){
     first=winner
-    sample(race)
-    crossing=Math.max(launch,elapsed()-Math.round((1-fraction)*dt*1000))
+    const end=elapsed()
+    crossing=Math.max(launch,end-Math.round((1-fraction)*dt*1000))
+    // Keep integer timestamps ordered when a crossing rounds onto a tick.
+    if(atGate&&crossing>(path.at(-1)?.[0]??0)&&crossing<end)sample(atGate,null,crossing)
+    sample(race,null,end)
    },
    append(duel,seq,stage,race,events,lines){
    if(closed||last===seq)return

@@ -23,7 +23,7 @@ function togglePerf(){
 }
 onkeydown=e=>{
  if(e.code==='F3'){e.preventDefault();if(!e.repeat)togglePerf();return}
- route(e.code,true)
+ if(!e.repeat)route(e.code,true)
 };onkeyup=e=>route(e.code,false)
 onblur=()=>frames2.forEach(f=>f.contentWindow.clearDrive?.())
 </script></html>

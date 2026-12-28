@@ -257,6 +257,7 @@ const connection=roomConnection({
  occupied:()=>{globalThis.stageCurtain?.hide();$('start').hidden=true},
  offline:()=>{
   delivery.reset();timing.release();msg.online[seat]=false
+  keys.clear();manual=false
   $('go').disabled=true
   render()
  }
@@ -335,6 +336,11 @@ function receive(a){
  diag.state?.(a,seat)
  connection.sync(a,change)
  msg=a;seq=a.seq
+ if(!watching&&!a.online.every(Boolean)){keys.clear();manual=false}
+ if(a.stage==='count'&&!watching){
+  track(a);s.phase='ready';s.countdown=a.left/20
+  $('raceInfo').textContent='起跑倒计时　'+Math.ceil(a.left/20)
+ }
  if(a.stage!=='duel'||!a.online.every(Boolean))syncHand.update(null)
  if(a.stage==='wait'){
   warmGeneration++
@@ -1284,6 +1290,7 @@ function transmit(){
 window.driveKey=(key,down)=>{
  const k=arrows[key]||key
  if(!/^Key[WASD]$/.test(k))return
+ if(down&&!msg?.online.every(Boolean))return
  if(down)keys.add(k);else keys.delete(k)
  transmit()
 }

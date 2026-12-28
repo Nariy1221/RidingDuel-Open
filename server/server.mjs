@@ -21,12 +21,12 @@ import {existsSync,readFileSync,readdirSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {randomInt,randomUUID} from 'node:crypto'
 import {stackTime,hitRecovery,strikeRecovery,departureBeat} from '../racing/beats.mjs'
-import {recordPlay,advance,frame,moveBikes} from '../racing/pace.mjs'
+import {recordPlay,advance,frame} from '../racing/pace.mjs'
 import {decide} from '../ai/bot.mjs'
 import {Duel,rulesVersion} from '../engine/engine.mjs'
 import {read as readCard} from '../engine/card-data.mjs'
 import {catalog,presets,resolveChoice} from '../engine/decks.mjs'
-import {raceStep} from '../racing/race.mjs'
+import {sprintTick} from '../racing/sprint.mjs'
 import {resolveTrackSpec,wireTrackSpec} from '../racing/track-physics.mjs'
 monitorFailure('【服务已停止】当前无法游玩。请保留报错并重启游戏。')
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
@@ -266,6 +266,7 @@ let trial=null,movie=null
 const choices=[]
 const players=[null,null],tokens=[null,null],keys=[{},{}]
 
+let frozenCount=null
 let stamp=0,startAt=0,nextMove=0,leader=0,ready,world=2,stage,duel,seq=0,race,left,reset,notice
 let record,history,voices,quietAt
 let trackSpec=resolveTrackSpec('classic')
@@ -280,6 +281,7 @@ function invalidateTrack(p){
  if(ready[p]){ready[p]=false;sync()}
 }
 function init(){
+ frozenCount=null;left=0;startAt=0
  movie=null
  cancelTiming(duel)
  choices.length=0;stamp=0;record=journal();history=[];voices=director(Math.random,pack.sounds,pack.voices);quietAt=0
@@ -397,7 +399,14 @@ function join(ws){
     try{trial=practice(m.training);trackSpec=trial.track;clearReady()}
     catch{send(p,{type:'deckError',error:'练习配置无效，请返回调试台检查卡号、区域或地图'});ws.close();return}
    }
-   if(players.every(Boolean))movie?.resume()
+   if(players.every(Boolean)){
+    tickAt=performance.now()
+    if(frozenCount!==null){
+     startAt=tickAt+frozenCount
+     frozenCount=null
+    }
+    movie?.resume()
+   }
    send(p,{type:'welcome',token:tokens[p]});sync()
    if(trial)startTrial()
    return
@@ -407,6 +416,7 @@ function join(ws){
    return
   }
   if(m.type==='keys'){
+   if(!players.every(Boolean))return
    keys[p]={manual:!!m.manual,gas:!!m.gas,brake:!!m.brake,steer:[1,-1].includes(m.steer)?m.steer:0};return
   }
   if(m.type==='reset'){
@@ -506,7 +516,14 @@ function join(ws){
  }))
  ws.on('close',()=>{
   if(p<0||players[p]!==ws)return
-  if(stage==='duel'||stage==='race')movie?.pause()
+  if(stage==='count'&&frozenCount===null){
+   frozenCount=Math.max(0,startAt-performance.now())
+   left=Math.ceil(frozenCount/50)
+  }
+  if(stage==='count'||stage==='race'||stage==='duel'){
+   movie?.pause()
+   keys[0]={};keys[1]={}
+  }
   players[p]=null;keys[p]={};ready[p]=false;trackAck[p]=null
   if(stage==='wait'||stage==='end')tokens[p]=null
   sync()
@@ -539,25 +556,18 @@ const clock=setInterval(()=>attempt(()=>{
   for(const p of [0,1])if(p!==cpu)send(p,{type:'pace',stamp,race:bikes,leader,pass})
  }
  if(stage==='count'){
-  left=Math.ceil((startAt-performance.now())/50)
+  left=Math.max(0,Math.ceil((startAt-now)/50))
   if(left<=0){movie?.launch();stage='race'}
  }
  if(stage==='race'){
-  const before=race.map(r=>r.meters)
-  moveBikes(race,dt,h=>race.forEach((r,p)=>{
-   const k=keys[p]
-   if(cpu===p)k.gas=r.meters>4
-   raceStep(r,h,k.gas,k.brake,k.steer||0,trackSpec)
-  }))
+  const result=sprintTick(race,keys,dt,trackSpec,cpu,randomInt)
   stamp=now
-  const gate=trackSpec.sprint.gateMeters
-  const times=race.map((r,p)=>r.meters>=gate?(gate-before[p])/(r.meters-before[p]):Infinity)
-  if(Math.min(...times)<Infinity){
-   const first=times[0]===times[1]?randomInt(2):Number(times[1]<times[0])
+  if(result){
+   const {first,fraction}=result
    // Publish the actual crossing sample before the synchronous core starts.
    // Neither the result nor the shuffled decks are sent in this motion packet.
    sendRaceFrame()
-   movie?.gate(first,times[first],dt,riderFrame())
+   movie?.gate(first,fraction,dt,riderFrame(),result.atGate)
    leader=first;stage='duel';duel=new Duel(first,world,false,choices,{record:!!replayDir,preview:true,cpu})
 
    const after=performance.now(),extra=Math.min(.15,(after-now)/1000)

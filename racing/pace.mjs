@@ -32,14 +32,18 @@ function impact(r,kind,kick,change){
  r.speed=clamp(old+change,Math.min(old,65),240)
  r.change=Math.round(r.speed-old)
 }
-export function moveBikes(race,dt,integrate){
+export function moveBikes(race,dt,integrate,afterStep){
  const n=Math.max(1,Math.ceil(dt*90)),h=dt/n
  const [a,b]=race
  for(let i=0;i<n;i++){
   const ax=a.x,bx=b.x,dx=bx-ax,dz=b.meters-a.meters
   integrate(h)
   rebound(a,h,ax);rebound(b,h,bx)
-  if(Math.abs(a.x-b.x)>=width||Math.abs(a.meters-b.meters)>=length)continue
+  if(Math.abs(a.x-b.x)<width&&Math.abs(a.meters-b.meters)<length)resolveContact(a,b,dx,dz,h)
+  afterStep?.(i,n)
+ }
+}
+function resolveContact(a,b,dx,dz,h){
   const hit=!a.cool&&!b.cool
   if(Math.abs(dx)>=width-1e-6||Math.abs(dz)<length-1e-6){
    const sign=dx>=0?1:-1
@@ -62,7 +66,6 @@ export function moveBikes(race,dt,integrate){
     impact(back,'追尾',dir*recoil,-closing-Math.min(34,14+closing*.38))
    }else back.speed=Math.min(front.speed,back.speed)
   }
- }
 }
 export function advance(race,keys,dt,route=null){
  moveBikes(race,dt,h=>cruise(race,keys,h,route))
