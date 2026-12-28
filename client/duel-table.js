@@ -5,7 +5,7 @@ function node(tag,cl,text=''){
  return n
 }
 
-// Only the browsing preference survives an action. Selection belongs to selectionUI.
+// Visibility belongs to the player. Presentation commits the visible board independently of input.
 export function duelTable({seat,names=[],media={},selection=()=>null,ui,grave,extra,card,name,info,leave,clear,get}){
  const board=node('section','duelTable'),entry=$('tableOpen')
  board.setAttribute('aria-label','决斗场')
@@ -22,8 +22,11 @@ export function duelTable({seat,names=[],media={},selection=()=>null,ui,grave,ex
   if(grave.isOpen(z,p))grave.close()
   else grave.open(z,false,p)
  }
+ const halves=[node('div','panel boards'),node('div','panel boards foe')]
+ const turn=node('div','cockpitTurn'),middle=node('div','tableMid'),wrist=node('div','wrist')
  function side(game,p,pick){
-  const who=seat^p,d=game.sides[who],half=node('div','panel boards'+(p?' foe':''))
+  const who=seat^p,d=game.sides[who],half=halves[p]
+  half.replaceChildren()
   const label=node('div','label'),portrait=media['rider'+who]
   if(portrait){
    const photo=node('div','pilot')
@@ -77,7 +80,7 @@ export function duelTable({seat,names=[],media={},selection=()=>null,ui,grave,ex
     }
     b.disabled=pick?!target:!code
     b.onclick=e=>{
-     if(board.hidden||get().game!==game||get().busy)return
+     if(board.hidden||board.inert||get().game!==game||get().busy)return
      if(target){if(target.isConnected)target.click()}
      else if(available())ui.fieldClick({p,i},e)
     }
@@ -86,15 +89,20 @@ export function duelTable({seat,names=[],media={},selection=()=>null,ui,grave,ex
    row.append(offset?zone(1,'卡组',d.deck_size):p?zone(32,'除外',d.banished.length,'X'):zone(16,'墓地',d.grave.length,'G'))
    half.append(row)
   }
-  return half
  }
  const feed=node('button','panel feed'),screen=node('canvas','')
  screen.width=320;screen.height=180
  feed.append(node('small','','前方路况'),node('span','','● LIVE'),screen)
  feed.onclick=()=>toggle()
  let nextFrame=0,ctx
+ function anchor({p,i}){
+  const target=halves[p].querySelector(i<0?'.label':'[data-place="'+p+'-'+i+'"]')
+  if(!target||board.hidden)return null
+  const r=target.getBoundingClientRect(),area=board.getBoundingClientRect()
+  return {x:(r.left+r.width/2-area.left)*1600/area.width,y:(r.top+r.height/2-area.top)*900/area.height}
+ }
  function frame(now){
-  if(board.hidden||now<nextFrame||grave.visible()||document.hidden)return
+  if(board.hidden||now<nextFrame||document.hidden)return
   nextFrame=now+80
   ctx??=screen.getContext('2d',{alpha:false})
   const world=$('world')
@@ -102,39 +110,59 @@ export function duelTable({seat,names=[],media={},selection=()=>null,ui,grave,ex
   try{ctx.drawImage(world,0,0,320,180)}
   catch{nextFrame=now+1000} // A lost WebGL context must not interrupt the duel.
  }
+ board.append(node('div','shell'),turn,halves[1],middle,halves[0],feed,wrist,node('div','lip'))
+ let choosing=false,lastWorld
+ function display(game,pick){
+  if(shown===game&&!pick&&!choosing)return
+  shown=game;choosing=!!pick
+  board.classList.toggle('choosing',choosing)
+  middle.replaceChildren()
+  for(const p of [seat^1,seat]){
+   const list=game.sides[p].publicHand
+   if(list?.length)middle.append(node('span','',(p===seat?'我方':'对方')+'公开手牌　'+list.map(name).join(' / ')))
+  }
+  const {world}=get()
+  if(world&&lastWorld!==world){
+   lastWorld=world
+   wrist.textContent='高速世界 '+(world===1?'Ⅰ':'Ⅱ')
+   wrist.append(card(world===1?511600373:511600374))
+  }
+  turn.textContent='TURN '+game.turn+'　/　'+($('phase')?.textContent||'')
+  side(game,1,pick);side(game,0,pick)
+ }
+ function suspend(){
+  board.inert=true
+  entry.disabled=true
+ }
+ // A received result may be several steps ahead. Only the presentation callback
+ // can advance the visible snapshot while locked, including intermediate frames.
+ function commit(snapshot){
+  if(active&&snapshot)display(snapshot,null)
+ }
  function paint(){
-  const {game,online,busy,fold,world}=get()
-  if(!game||game.winner!=null){active=false;shown=null;board.replaceChildren()}
+  const {game,online,busy,fold}=get()
+  if(!game||(!busy&&game.winner!=null)){active=false;shown=null}
   entry.hidden=!online||!game
   entry.setAttribute('aria-pressed',String(active))
   entry.disabled=!available()
-  const pick=active&&online&&!busy&&!fold&&game&&game.winner==null&&selection()
-  if(!active||(entry.disabled&&!pick)||extra.browsing){board.hidden=true;return}
-  if(shown!==game||pick||board.classList?.contains?.('choosing')){
-   const middle=node('div','tableMid')
-   for(const p of [seat^1,seat]){
-    const list=game.sides[p].publicHand
-    if(list?.length)middle.append(node('span','',(p===seat?'我方':'对方')+'公开手牌　'+list.map(name).join(' / ')))
-   }
-   const wrist=node('div','wrist','高速世界 '+(world===1?'Ⅰ':'Ⅱ'))
-   if(world)wrist.append(card(world===1?511600373:511600374))
-   board.classList.toggle('choosing',!!pick)
-   feed.disabled=!!pick
-   const turn=node('div','cockpitTurn','TURN '+game.turn+'　/　'+($('phase')?.textContent||''))
-   board.replaceChildren(node('div','shell'),turn,side(game,1,pick),middle,side(game,0,pick),feed,wrist,node('div','lip'))
-   shown=game
+  const live=$('controls').dataset.pick==='live'
+  const visible=active&&game&&!fold&&!live&&(online||busy)
+  if(!visible){board.hidden=true;return}
+  if(busy){
+   suspend()
+   return
   }
+  const pick=selection()
+  const free=!entry.disabled&&!extra.browsing
+  board.inert=!free&&!pick
+  feed.disabled=!free
+  display(game,pick)
   const ops=$('ops')
-  if(!pick&&ops?.querySelector&&!ops.querySelector('.cockpitExit')){
+  if(free&&ops?.querySelector&&!ops.querySelector('.cockpitExit')){
    const exit=node('button','cockpitExit','返回骑乘视角 ')
    exit.append(node('kbd','','Z'));exit.onclick=toggle;ops.append(exit)
   }
-  board.hidden=false
- }
-
- function suspend(){
-  if(!board.hidden){board.hidden=true;leave()}
-  entry.disabled=true
+  if(board.hidden)board.hidden=false
  }
  function browseExtra(){
   grave.close()
@@ -172,5 +200,5 @@ export function duelTable({seat,names=[],media={},selection=()=>null,ui,grave,ex
   else pile(e.code==='KeyG'?16:32,seat^Number(e.shiftKey))
   e.preventDefault();e.stopImmediatePropagation()
  },true)
- return {paint,suspend,frame,get active(){return active},get visible(){return !board.hidden}}
+ return {paint,suspend,commit,frame,anchor,get active(){return active},get visible(){return !board.hidden}}
 }
