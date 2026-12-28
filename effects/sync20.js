@@ -359,6 +359,8 @@ let cutSide=1,inShot=false,shotCamera
  root.visible=false
  const drawFormula=equation($('app'),{checked:true})
  let active,renderBlue,returning
+ // The camera is reused by gameplay. Only expose depth while this insert owns it.
+ scene.userData.passDepth=c=>inShot&&c===shotCamera?active?.distance:0
  // Confine the emerging body, excluding name tags, halos and support effects.
  const bounds=new T.Box3(),at=new T.Vector3(),size=new T.Vector3(),point=new T.Vector3()
  function fitReturn(cam,s){
