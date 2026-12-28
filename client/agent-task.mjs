@@ -18,6 +18,25 @@ for(const [key,[result,...ids]] of Object.entries(groups))for(const mode of ['Ri
  const blue=mode==='Blue'
  presets[key+mode]={action:'sync'+mode,result,slots:ids.concat(Array(10-ids.length).fill(0)),camera:'game',track:'classic',meters:0,speed:150,captureMs:blue?[0,2250,3070,3510,3900]:[0,1590,2000,2280,2550]}
 }
+for(const [name,track,meters] of [['Station','wii-satellite',793],['GP','wrgp-circuit',4140],['Pipe','wii-pipeline',2530],['In','wii-satellite',110],['Out','wii-satellite',1980],['GPIn','wrgp-circuit',3810],['GPOut','wrgp-circuit',5690],['Low','wii-pipeline',555],['PipeIn','wii-pipeline',405],['Ramp','wii-pipeline',675],['Descent','wii-satellite',172],['Climb','wii-satellite',1930],['Gate','wrgp-circuit',3875],['PipeOut','wii-pipeline',4560]]){
+ for(const group of ['Solo','Both','Three']){
+  const slots=Array(10).fill(0)
+  slots[0]=44508094
+  if(group!=='Solo')slots[5]=70902743
+  if(group==='Three')slots[1]=73580471
+  presets['escort'+name+group]={track,meters,slots,speed:150,camera:'game',action:'idle',captureMs:[0,1450,2450],checks:['finite','noErrors','actor']}
+ }
+}
+for(const [id,track,meters] of [
+ ['Tube','wii-pipeline',883],['Lift','wii-pipeline',4420],['Canal','wii-pipeline',490],['Slope','wii-pipeline',685],['Return','wii-pipeline-rev',1240],
+ ['Metro','wii-satellite',205],['Exit','wii-satellite',1940],['Hill','wii-mountain',215],
+ ['City','wii-city',1930],['Grand','wrgp-circuit',3850],['Bay','wrgp-anime',970],['Flat','classic',610],
+ ['Reverse','wii-satellite-rev',3440],['Prison','wii-detention',3500],['Deep','wii-pipeline',2540]
+]){
+ for(const group of ['Solo','Both','Three']){
+  presets['escortRoad'+id+group]={...presets['escortPipe'+group],track,meters,captureMs:[650,1750,2930,4120]}
+ }
+}
 const check=(ok,msg)=>{if(!ok)throw Error(msg)}
 const integer=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b
 export function normalize(x,tracks,db){
@@ -74,4 +93,19 @@ export function reviewTask(input,ms,tracks,db){
  check(Number.isInteger(at)&&at>=0&&at<=5000,'验收定位范围为 0 至 5000 毫秒')
  const captureMs=[...t.captureMs.filter(x=>x<at),at]
  return normalize({...t,name:'review',captureMs,frames:0,checks:[],maxCalls:undefined,maxP95:undefined},tracks,db)
+}
+const sizeTeams={
+ Twin:[24696097,0,97489701],Swap:[97489701,0,24696097],
+ Wing:[97489701,73580471,24696097],
+ Mixed:[35952884,60800381,73580471]
+}
+for(const [group,[lead,second,rival]] of Object.entries(sizeTeams)){
+ for(const road of ['Grand','Slope','Tube','Lift','Metro','Exit','Hill']){
+  presets['escortSize'+group+road]={...presets['escortRoad'+road+'Three'],
+   slots:[lead,second,0,0,0,rival,0,0,0,0],
+   checks:['finite','noErrors','actor','visible','noFallback']}
+ }
+}
+for(const group of Object.keys(sizeTeams)){
+ presets['escortSize'+group+'Out']={...presets['escortSize'+group+'Grand'],meters:5680}
 }

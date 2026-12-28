@@ -212,7 +212,7 @@ export function toolbox({root,$,simulate,note,options,db,snapshot,restore,place,
  }
  for(const [id,k] of [['drawLab','抽卡'],['castLab','出牌'],['hurtLab','受击'],['fallLab','翻车']])$(id).onclick=()=>begin(k)
  for(const [id,k] of [['attack','攻击'],['entry','登场'],['exit','破坏']])$(id).onclick=()=>begin(k)
- $('again').onclick=()=>action?begin(action.kind,true):note('请先触发一次动作')
+ $('again').onclick=()=>action?begin(action.kind,true):$('again').cruise?$('again').cruise():note('请先触发一次动作')
  function step(dt,paused){
   if(!action)return
   const len=+$('timeline').max

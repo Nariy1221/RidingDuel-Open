@@ -9,6 +9,11 @@ for(const preset of Object.values(presets))if(preset.result){
 assert.throws(()=>normalize({...presets.tinyClose,result:44},[{id:'classic',route:{length:4800}}],db))
 db[50091196]={type:12289}
 const tracks=['classic','earthbound-hummingbird'].map(id=>({id,route:{length:4800}}))
+// Optional tracks and cards used by escort previews. Bare Dev still rejects absent tracks.
+for(const id of ['wii-satellite','wii-pipeline','wii-pipeline-rev','wii-satellite-rev','wii-mountain','wii-city','wii-detention','wrgp-circuit','wrgp-anime']){
+ tracks.push({id,route:{length:9600}})
+}
+for(const code of [70902743,24696097,97489701,35952884])db[code]={type:8193}
 const task=x=>normalize(x,tracks,db)
 for(const preset of Object.values(presets)){
  const result=task(preset)
@@ -29,6 +34,8 @@ const invoke=(...args)=>{
 }
 assert.equal(invoke('validate','road','--bare').ok,true)
 assert.equal(invoke('validate','attack','--bare').ok,false)
+assert.equal(invoke('validate','escortSizeTwinGrand','--bare').ok,false)
+assert.deepEqual(task(presets.escortSizeTwinGrand).slots,[24696097,0,0,0,0,97489701,0,0,0,0])
 assert.match(invoke('run','road','--bare').error,/--browser/)
 assert.equal(invoke('duel','sample','--bare').errors,0)
 console.log('PASS Agent task round trips, invalid inputs, bare mode, opt-in and practice')

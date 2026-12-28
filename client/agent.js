@@ -140,6 +140,13 @@ export function installAgent({$,root,note,pool,tracks,db,state,tools,restore,sim
    diag.review(task)
    diag.record('review-open',ms,task.slot,task.target)
    diag.scene(snapshot())
+   if(key.startsWith('escort')&&task.action==='idle'){
+    $('again').cruise=async()=>{
+     if(running)return
+     try{await run({...task,captureMs:[0]});play(true);note('巡航重播中 · 可随时暂停')}
+     catch(e){note(e.message)}
+    }
+   }
    const tips=task.action==='idle'?'点继续巡航':'点重播从头看，点继续往后看'
    const warning=!result.ok?'采样异常 · ':result.basicAppearance.length||result.fallbacks.length?'部分素材已回退 · ':''
    note(warning+actions[task.action]+' · '+(ms/1000).toFixed(2)+' 秒 · '+tips)
