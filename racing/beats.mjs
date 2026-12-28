@@ -25,6 +25,28 @@ export function enableNova(){profiles902=true}
 export const impactMs=dragon=>dragon?1480:810
 export const hitRecovery=1450
 export const strikeRecovery=900
+
+// A non-targeting effect may destroy a whole row. Only actual moves count.
+const destroyed=e=>e.kind==='leave'&&(e.why==='destroy'||e.visual?.kind==='destroy')
+export const hasDestruction=events=>events?.some(destroyed)??false
+
+// CPU pacing is a standard-speed estimate, not permission to advance the view.
+// Simultaneous exits overlap. The client owns tempo, loaded models and completion.
+export function departureBeat(events,fields,actors){
+ let ms=0
+ for(const e of events){
+  if(e.kind!=='leave'||e.why==='material')continue
+  let exit=930
+  if(destroyed(e)){
+   const c=fields?.[e.p]?.[e.i]
+   if(e.i>=5)exit=1180
+   else if((c?.position&5)&&actors.has(c.code))exit=c.position&4?1460:1620
+   else exit=910
+  }
+  ms=Math.max(ms,exit)
+ }
+ return ms
+}
 const caster=code=>ranged.has(styles[code])&&styles[code]!==162
 export function soloMs(code){
  if(code===24696097)return 1260

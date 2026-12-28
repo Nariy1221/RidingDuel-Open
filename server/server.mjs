@@ -16,7 +16,7 @@ import {writeFile} from 'node:fs/promises'
 import {existsSync,readFileSync,readdirSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {randomInt,randomUUID} from 'node:crypto'
-import {stackTime,hitRecovery,strikeRecovery} from '../racing/beats.mjs'
+import {stackTime,hitRecovery,strikeRecovery,departureBeat} from '../racing/beats.mjs'
 import {recordPlay,advance,frame,moveBikes} from '../racing/pace.mjs'
 import {decide} from '../ai/bot.mjs'
 import {Duel,rulesVersion} from '../engine/engine.mjs'
@@ -279,6 +279,9 @@ function riderFrame(){
  })
 }
 function send(p,data){if(players[p]?.readyState===1)players[p].send(JSON.stringify(data))}
+// Retain only the previous field, scoped to this duel. The new view has
+// already removed the cards and may even have reused their slots.
+const cpuFields=new WeakMap()
 function sync(replay=false,reply=null){
  if(replay||!players.every(Boolean)||stage!=='duel')cancelTiming(duel)
   if(stage==='end'&&duel?.recording){
@@ -297,6 +300,8 @@ function sync(replay=false,reply=null){
  }
  if(cpu>=0&&duel&&replay){
   const g=duel.view(cpu)
+  const departure=departureBeat(g.events,cpuFields.get(duel),actorIds)
+  cpuFields.set(duel,g.sides.map(side=>side.field))
   const recovery=g.events.some(e=>e.kind==='damage'&&e.n>0)?hitRecovery:
    g.events.some(e=>e.kind==='strike'||e.kind==='block')?strikeRecovery:0
   // One material batch is a single beat. The bot's place and position
@@ -310,7 +315,7 @@ function sync(replay=false,reply=null){
   const nested=g.events.some((e,i)=>e.kind==='arrival'&&e.extra&&g.events[i+1]?.kind==='solving')
   nextMove=Date.now()+(nested?4900:0)+playback+(placement?100:450)+(tuningLead[lines?.tuning]||0)
    +lines.timing.reduce((n,ms)=>n+ms,0)+recovery
-   +(g.events.some(e=>e.kind==='leave'&&e.why!=='material')?930:0)
+   +departure
  }
  for(const p of [0,1]){
   if(p===cpu||reply&&!replay&&p!==reply.seat)continue
