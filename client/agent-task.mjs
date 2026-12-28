@@ -1,5 +1,5 @@
 export const actions={idle:'巡航',attack:'攻击',entry:'登场',exit:'破坏',draw:'抽卡',cast:'出牌',hurt:'受击',fall:'翻车'}
-const limits={idle:30000,attack:5000,entry:6000,exit:4000,draw:2100,cast:1400,hurt:1600,fall:6000}
+export const limits={idle:30000,attack:5000,entry:6000,exit:4000,draw:2100,cast:1400,hurt:1600,fall:6000}
 export const checks=['finite','target','bones','socket','actor','visible','impact','empty','noErrors','noFallback']
 export const presets={
  road:{track:'classic',speed:220,meters:300,captureMs:[0,500,1000]},
@@ -57,7 +57,7 @@ export function normalize(x,tracks,db){
 export function reviewTask(input,ms,tracks,db){
  const t=normalize(input,tracks,db)
  const at=ms??t.captureMs.at(-1)
- check(Number.isInteger(at)&&at>=0&&at<=5000,'验收定位范围为 0 至 5000 毫秒')
+ check(Number.isInteger(at)&&at>=0&&at<=(t.action==='idle'?5000:limits[t.action]),'验收定位超出动作范围')
  const captureMs=[...t.captureMs.filter(x=>x<at),at]
  return normalize({...t,name:'review',captureMs,frames:0,checks:[],maxCalls:undefined,maxP95:undefined},tracks,db)
 }

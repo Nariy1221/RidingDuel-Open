@@ -127,10 +127,12 @@ const library=JSON.stringify({star909,star905:!!weights905,nova902,profiles,pres
 const preferred=Number(process.env.PORT||5210)
 import {musicHandler} from './music.mjs'
 const music=musicHandler()
+import {reviewApi} from './review-list.mjs'
 import {movies} from './movies.mjs'
 const archive=movies(process.env.RD_MOVIE_DIR)
 const http=createServer((req,res)=>{
  const url=req.url.split('?')[0]
+ if(dev&&(url==='/dev/reviews'||url.startsWith('/dev/reviews/')))return reviewApi(req,res,url,port)
  if(pack.anime?.has(url))return serveAnime(pack.anime.get(url),req,res)
  if(url.startsWith('/api/replays'))return archive.api(req,res,url,port)
  if(url==='/replays'||url==='/watch'){

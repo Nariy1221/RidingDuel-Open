@@ -1,3 +1,4 @@
+import {reviewList} from '../client/review-list.mjs'
 import {decodeRide} from '../client/movie-motion.mjs'
 import {createHash} from 'node:crypto'
 import {parseArgs,isDeepStrictEqual} from 'node:util'
@@ -18,7 +19,7 @@ async function diagnostic(file,previous){
  const {unzipSync}=await import('three/addons/libs/fflate.module.js')
  const seen=new Set()
  const entries=unzipSync(read(file,2097152),{filter:e=>{
-  if(!['summary.json','client.json','scene.json','review.json','movie.json','previous-scene.json','previous.json'].includes(e.name))return false
+  if(!['summary.json','batch.json','client.json','scene.json','review.json','movie.json','previous-scene.json','previous.json'].includes(e.name))return false
   check(!seen.has(e.name)&&e.originalSize<=524288,'诊断条目过大或重复')
   seen.add(e.name);return true
  }})
@@ -28,7 +29,7 @@ async function diagnostic(file,previous){
  const info=previous?get('previous.json'):get('client.json')
  check(info,'缺少诊断记录')
  const scene=get(previous?'previous-scene.json':'scene.json')
- return {version:(previous?info:s).build?.version,previous,scene,movie:previous?info.movie:get('movie.json'),review:previous?undefined:get('review.json'),position:info.events?.findLast(e=>e.event==='lab-position')?.data,errors:info.errors?.length,errorFrames:info.errors?.slice(-4).map(e=>({name:e.name,frames:e.frames})),events:info.events?.slice(-12).map(e=>e.event),actions:info.actions?.slice(-8).map(a=>a[1])}
+ return {version:(previous?info:s).build?.version,previous,scene,batch:previous?undefined:get('batch.json'),movie:previous?info.movie:get('movie.json'),review:previous?undefined:get('review.json'),position:info.events?.findLast(e=>e.event==='lab-position')?.data,errors:info.errors?.length,errorFrames:info.errors?.slice(-4).map(e=>({name:e.name,frames:e.frames})),events:info.events?.slice(-12).map(e=>e.event),actions:info.actions?.slice(-8).map(a=>a[1])}
 }
 function compare(a,b){
  check(a?.schema===1&&b?.schema===1&&a.task&&a.samples?.length&&a.samples.length===b.samples?.length&&isDeepStrictEqual(a.task,b.task)&&isDeepStrictEqual(a.viewport,b.viewport),'任务、视口或采样不一致')
@@ -66,7 +67,7 @@ async function main(){
  for(const k of ['review','browser','bare','previous','no-images','overlay','help'])options[k]={type:'boolean'}
  const {values:v,positionals:[cmd,...args]}=parseArgs({options,allowPositionals:true})
  const [file]=args
- if(!cmd||v.help||cmd==='help')return {commands:['replay [诊断.zip 或录像编号] --port 21142 [--step 0 --seat 0]','link rig --port 21142 --ms 2490','link 诊断.zip --review --port 21142','list [--find 关键词]','presets','scene [预设] --track classic --code 44508094 --target-code 99585850 --action attack --at 0,500 --out ../task.json','validate 预设或文件 ...','run 预设或文件 ... --browser [--port 21142] [--out 新目录] [--no-images]','inspect 诊断.zip [--previous]','duel sample [--out ../trial.json] 或 duel 练习.json','compare 旧结果.json 新结果.json'],presets:Object.keys(presets),actions,checks,options:Object.keys(options)}
+ if(!cmd||v.help||cmd==='help')return {commands:['review 清单.json 或反馈.zip --port 21142','replay [诊断.zip 或录像编号] --port 21142 [--step 0 --seat 0]','link rig --port 21142 --ms 2490','link 诊断.zip --review --port 21142','list [--find 关键词]','presets','scene [预设] --track classic --code 44508094 --target-code 99585850 --action attack --at 0,500 --out ../task.json','validate 预设或文件 ...','run 预设或文件 ... --browser [--port 21142] [--out 新目录] [--no-images]','inspect 诊断.zip [--previous]','duel sample [--out ../trial.json] 或 duel 练习.json','compare 旧结果.json 新结果.json'],presets:Object.keys(presets),actions,checks,options:Object.keys(options)}
  if(cmd==='compare')return compare(...args.map(f=>parse(read(f,32*1024*1024))))
  if(cmd==='inspect')return diagnostic(file,!!v.previous)
  if(cmd==='replay'){
@@ -107,6 +108,25 @@ async function main(){
  const {catalog}=await import('../engine/decks.mjs')
  const {currentPack}=await import('../server/pack.mjs')
  const tracks=listTracks()
+ if(cmd==='review'){
+  check(args.length===1&&/^\d+$/.test(v.port)&&+v.port>0&&+v.port<=65535,'请指定一份验收清单或反馈包及 --port')
+  const src=/\.zip$/i.test(file)?(await diagnostic(file,false)).batch:parse(read(file,131072))
+  const list=reviewList(src,tracks,catalog)
+  const focus=Number(v.step??src.index??0)
+  check(Number.isInteger(focus)&&list.items[focus],'验收序号无效')
+  const origin='http://127.0.0.1:'+Number(v.port)
+  const response=await fetch(origin+'/dev/reviews',{method:'POST',headers:{Origin:origin,'X-Local-Lab':'review','Content-Type':'application/json'},body:JSON.stringify(list),redirect:'error',signal:AbortSignal.timeout(5000)})
+  check(response.ok,'无法登记清单，请确认使用支持批量验收的 Dev 服务')
+  const {key}=await response.json()
+  check(/^[a-f0-9]{20}$/.test(key),'清单编号错误')
+  const ms=v.ms??(v.step==null?src.position:src.marks?.[focus]?.ms)
+  if(ms!=null)reviewTask(list.items[focus].scene,Number(ms),tracks,catalog)
+  const url=origin+'/dev?batch='+key+(focus?'&item='+focus:'')+(ms!=null?'&at='+Number(ms):'')
+  const page=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(5000)})
+  check(page.ok&&page.headers.get('content-type')?.includes('text/html'),'调试台不可用')
+  await page.body?.cancel()
+  return {url,count:list.items.length}
+ }
  if(cmd==='list'){
   const match=(id,name)=>!v.find||String(id).includes(v.find)||name?.includes(v.find)
   const monsters=Object.entries(catalog).filter(([id,c])=>c.type&1&&match(id,c.name)).map(([id,c])=>[+id,c.name])

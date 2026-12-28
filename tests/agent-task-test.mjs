@@ -1,3 +1,4 @@
+import {reviewList} from '../client/review-list.mjs'
 import assert from 'node:assert/strict'
 import {normalize,presets,reviewTask} from '../client/agent-task.mjs'
 import {spawnSync} from 'node:child_process'
@@ -35,3 +36,13 @@ assert.deepEqual(reviewTask(linked,null,tracks,db),linked)
 assert.throws(()=>reviewTask(presets.draw,2300,tracks,db))
 assert.throws(()=>reviewTask(presets.road,5001,tracks,db))
 console.log('PASS review seek, redaction, bounds and diagnostic round trip')
+
+const item={name:'样例',mode:'特写',scene:'road',ms:2210,hint:'检查穿环'}
+const batch=items=>reviewList({version:1,title:'演出',items},tracks,db)
+const pair=batch([item,{...item,mode:'专场',scene:'rig'}])
+assert.equal(pair.items[0].scene.action,'idle')
+assert.equal(pair.items[1].scene.action,'attack')
+assert.deepEqual(batch(JSON.parse(JSON.stringify(pair.items))),pair)
+for(const items of [[],[item,item],[{...item,ms:7001}],[{...item,scene:'__proto__'}],[{...item,scene:{url:'file:///secret'}}],Array(33).fill(item)])assert.throws(()=>batch(items))
+assert.equal(JSON.stringify(batch([{...item,scene:{...presets.rig,tools:{hand0:'private'}}}])).includes('private'),false)
+console.log('PASS batch grouping, seek, public task round trip and rejection')
