@@ -1,3 +1,4 @@
+import {escortShadows} from './escort-shadows.js'
 import {fx} from '../racing/scene-light.js'
 import {grade,syncArt} from '../racing/art-style.js'
 import {accent} from './profiles.js'
@@ -28,6 +29,7 @@ export function lighting(scene){
   mesh.setColorAt(0,new T.Color(0));mesh.frustumCulled=false;mesh.renderOrder=kind?3:1;mesh.count=0;scene.add(mesh)
   return mesh
  }
+ const escort=escortShadows(scene)
  const shadows=batch(0,80),lights=batch(1,120),tmp=new T.Object3D(),col=C(0)
  function tile(mesh,x,y,z,w,h,angle,color,alpha){
   if(mesh.count>=mesh.instanceMatrix.count)return
@@ -110,7 +112,7 @@ export function lighting(scene){
   for(const o of cards.children){
    if(s.fall||!b||o.fixed||!o.visible||o.userData.i>=5||o.userData.id===5||o.userData.p&&foe.position.z>8)continue
    const pos=o.position,size=o.currentSpan,air=o.actor?o.actor.lift>.5:size>=5
-   cast(pos,size,pos.y,air,o.rotation.y)
+   if(o.entering||!escort.cast(o,road?.space,dir))cast(pos,size,pos.y,air,o.rotation.y)
    if(wakes){
     const v=(o.userData.p?s.motion?.otherV??s.race?.enemySpeed:s.motion?.v??s.race?.speed)??145
     const scale=Math.min(1.4,v/151.2)*(o===attacker?1.65:1)
@@ -120,6 +122,7 @@ export function lighting(scene){
     }
    }
   }
+  escort.finish()
   // The stadium feed and the chase pass both need the riding program.
   // Keep the same material through countdown without starting trails or hits.
   const bikeLit=b||(s.theme==='anime'&&s.phase==='ready'&&environment>0)

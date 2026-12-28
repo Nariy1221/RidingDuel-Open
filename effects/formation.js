@@ -1,3 +1,4 @@
+import {roadSpace,groundAnchor} from './road-space.js'
 import {projectBody} from './body-anchor.js'
 import {groupView} from '../racing/rider-view.js'
 import {relay921} from './quasar921.js'
@@ -8,6 +9,7 @@ import {bodySize} from './procession.js'
 import {battleWindow} from '../client/window70.js'
 import {updateCrossing} from './crossing.js'
 import {backlight} from './backlight70.js'
+import {fitFlight} from './cruise-body.js'
 import {plan70,align70} from './escort70.js'
 import {order58} from './procession.js'
 import {measure,cruise} from './cruise.js'
@@ -460,6 +462,7 @@ export function formation(scene,renderer){
   if(modern)s.tierHeight=7
   const v70=modern&&s.escort70
   updateCrossing(s,road.course,packed.line,dt,aperture)
+  road.space=roadSpace(road,s)
   if(v70)plan70(packed.line,me,foe,road,s,clearance,width,dt)
   const spread=teams.some(team=>team.length>=2)
   const loaded=Math.max(...s.fields.map(row=>row.slice(5).filter(id=>id!=null).length))
@@ -517,6 +520,7 @@ export function formation(scene,renderer){
     const staged=o.actor
     const factor=staged&&o.actor.span>=5.5?Math.min(1.42,1+.68*Math.max(0,1-o.height)):1
     const previous=o.actor?.span*factor
+    o.roadAnchor=null
     const line=modern&&packed.line.get(o)
     if(!v70||!line)o.slot70=null
     const target=line?line.size:o.actor?(measure(o.actor,previous)):(ace?power*heroScale:power*density)
@@ -574,16 +578,21 @@ export function formation(scene,renderer){
      if(o.slot70){
       o.rotation.z*=1-o.slot70.tight
       o.rotation.x*=1-o.slot70.tight
-      if(o.slot70.tight>.01)o.position.y=Math.min(o.position.y,Math.max(.5,clearance-.32-(o.slot70.height??o.height*scale)))
+      if(o.slot70.tight>.01&&!o.slot70.column)o.position.y=Math.min(o.position.y,Math.max(.5,clearance-.32-(o.slot70.height??o.height*scale)))
      }else o.position.y=Math.min(o.position.y,Math.max(.12,clearance-.32-o.height*scale))
      if(course?.surface&&!active){
       const z=o.position.z
-      const frame=course.surface(z)
+      const frame=line?.big&&course.flightSurface?course.flightSurface(z):course.surface(z)
       o.position.set(anchor.x-road.xAt(z),o.position.y,0).applyMatrix4(frame)
       o.rotation.y+=road.yawAt(z)
       o.quaternion.premultiply(_roadTurn.setFromRotationMatrix(frame))
+      groundAnchor(o,road.space,z)
      }
      o.followX=o.position.x-b.position.x;o.followZ=o.position.z-b.position.z
+    }
+    if(line&&!active&&!course?.surface){
+     if(road.pavement)o.position.y+=road.pavement(o.position.x,o.position.z)
+     groundAnchor(o,road.space,o.position.z)
     }
     if(s.duelWindow70&&line&&active&&(!s.strike?.cross70||line.big)){
      const blend=s.duelWindow70
@@ -690,6 +699,13 @@ export function formation(scene,renderer){
        stamp.time=t;stamp.frame=poseFrame;stamp.guard=o.guard
        if(!lastPose)idlePoses.set(o,stamp)
       }
+     }
+     if(v70&&line?.big&&!active&&!entering&&!changing&&!power&&!o.pendingEntry&&
+        !o.transfer&&!o.guard&&!s.cast&&!s.flip&&!s.duelWindow70&&!signalled&&!s.hits?.some(Boolean)){
+      fitFlight(o,line,road.space,speed,dt)
+     }else{
+      o.cruiseDatum=null
+      o.flightDrop=0
      }
      if(!air&&!active&&!entering&&!(slot&&course?.surface))o.clearRoad()
      if(o.slot70?.rise>.3&&s.wiiHeight<11.85){

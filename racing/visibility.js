@@ -1,15 +1,33 @@
+import {courseWindow} from './course-window.js'
 import * as T from 'three'
 // Pack only visible map instances, keeping the route generator's source arrays untouched.
 export function visibility(){
  const memory=new WeakMap(),matrix=new T.Matrix4(),clip=new T.Matrix4(),frustum=new T.Frustum(),sphere=new T.Sphere(),swap=[]
- function filter(root,camera,height){
+ const view=new T.Matrix4(),box=new T.Box3()
+ function blocksPass(geometry,camera,depth){
+  if(!geometry.boundingBox)geometry.computeBoundingBox()
+  // A long road slab can span the whole view-space depth range even
+  // when it lies below the shot. Reject low scenery before projection.
+  box.copy(geometry.boundingBox).applyMatrix4(matrix)
+  if(box.max.y<camera.position.y-1)return false
+  box.copy(geometry.boundingBox).applyMatrix4(view.multiplyMatrices(camera.matrixWorldInverse,matrix))
+  // Only foreground scenery between the lens and the subject. Keep the
+  // deck, low rail and distant architecture. Use the full width so posts
+  // do not pop into view as they sweep past the edge of a wing.
+  const far=-box.min.z,near=-box.max.z
+  if(far<=camera.near||near>=depth||near+far>=2*depth)return false
+  const projection=camera.projectionMatrix.elements
+  return box.max.y*projection[5]>=-.76*far && box.min.y*projection[5]<=far &&
+   box.max.x*projection[0]>=-far && box.min.x*projection[0]<=far
+ }
+ function filter(root,camera,height,depth=0,regular=true){
   camera.updateMatrixWorld()
   clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
   frustum.setFromProjectionMatrix(clip)
   const pixels=height*camera.projectionMatrix.elements[5]
   let removed=0
   function visit(o){
-   if(!o.isInstancedMesh||o.count<8||o.geometry.attributes.position===undefined||o.morphTexture)return
+   if(!o.isInstancedMesh||(!depth&&o.count<8)||o.geometry.attributes.position===undefined||o.morphTexture)return
    const m=o.instanceMatrix,c=o.instanceColor
    let tmp=memory.get(o)
    if(!tmp){tmp=[new Float32Array(m.array.length),c&&new Float32Array(c.array.length)];memory.set(o,tmp)}
@@ -18,7 +36,8 @@ export function visibility(){
    for(let i=0;i<o.count;i++){
     matrix.fromArray(m.array,i*16).premultiply(o.matrixWorld)
     sphere.copy(o.geometry.boundingSphere).applyMatrix4(matrix)
-    if(!frustum.intersectsSphere(sphere)||sphere.radius*pixels<1.4*camera.position.distanceTo(sphere.center))continue
+    if(regular&&o.count>=8&&(!frustum.intersectsSphere(sphere)||sphere.radius*pixels<1.4*camera.position.distanceTo(sphere.center)))continue
+    if(depth&&blocksPass(o.geometry,camera,depth))continue
     for(let j=0;j<16;j++)tmp[0][16*n+j]=m.array[16*i+j]
     if(c)for(let j=0;j<3;j++)tmp[1][3*n+j]=c.array[3*i+j]
     n++
@@ -45,7 +64,8 @@ export function visibility(){
 
 // Filter after the riding camera has settled, and only touch scenery.
 // Restore original instance buffers even if the renderer aborts the frame.
-export function mapPass(renderer,world,root){
+export function mapPass(renderer,world,root,course){
+ const aperture=courseWindow()
  const cull=visibility(),before=world.onBeforeRender
  let active=false,drawing=false
  const shifted=[],overhead=[]
@@ -82,7 +102,12 @@ export function mapPass(renderer,world,root){
   if(prepared===c)prepared=null
   else before?.call(this,r,s,c,...args)
   if(drawing&&c.userData.pathCamera)rear(root(),c)
-  if(active)stats.removed+=cull.filter(root(),c,r.domElement.height)
+  const depth=drawing&&world.userData.passDepth?.(c)
+  if(depth&&course){
+   const {model,root:district}=course()
+   aperture.open(model??district,c,depth,r)
+  }
+  if(active||depth)stats.removed+=cull.filter(root(),c,r.domElement.height,depth,active)
  }
  const sky={
   setClearColor:(...args)=>renderer.setClearColor(...args),
@@ -97,7 +122,7 @@ export function mapPass(renderer,world,root){
  }}
  return {stats,sky,draw(s,c){
   drawing=true;active=stats.enabled
-  try{renderer.render(s,c)}finally{prepared=null;active=false;drawing=false;cull.restore()
+  try{renderer.render(s,c)}finally{aperture.close();prepared=null;active=false;drawing=false;cull.restore()
    for(const [m,i,y] of overhead){m.instanceMatrix.array[i]=y;m.instanceMatrix.needsUpdate=true}
    for(const [o,z] of shifted){o.position.z=z;o.updateMatrix();o.updateMatrixWorld(true)}
    shifted.length=overhead.length=0

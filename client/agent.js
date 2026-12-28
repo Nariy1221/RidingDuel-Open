@@ -29,7 +29,13 @@ export function installAgent({$,root,note,pool,tracks,db,state,tools,restore,sim
   const tests={finite:finite&&Number.isFinite(frame.meters),actor:t.slots.some(Boolean)&&t.slots.every((c,i)=>!c||objects.some(o=>o.slot===i&&o.actor)),target:t.target!==-1&&objects.some(o=>o.slot===t.target),visible:obj?.visible,bones:obj?.bones.length,socket:obj?.sockets.length,empty:objects.length===0}
   for(const [k,v] of Object.entries(tests))if(!v&&t.checks.includes(k))report.failures.push({ms,check:k})
   if(t.maxCalls!=null&&frame.calls>t.maxCalls)report.failures.push({ms,check:'maxCalls',actual:frame.calls})
-  if(t.action!=='exit'&&t.slots.some((c,i)=>c&&!objects.some(o=>o.slot===i)))report.failures.push({ms,check:'missingObject'})
+  if(t.action.startsWith('sync')){
+   frame.phase=document.getElementById('app').dataset.sync20
+   frame.rings=+document.body.dataset.rings
+   frame.stars=+document.body.dataset.stars
+   if(ms>=500&&ms<=2600&&!frame.phase)report.failures.push({ms,check:'syncStage'})
+  }
+  if(!t.action.startsWith('sync')&&t.action!=='exit'&&t.slots.some((c,i)=>c&&!objects.some(o=>o.slot===i)))report.failures.push({ms,check:'missingObject'})
   if(trackId!==t.track)report.failures.push({ms,check:'track'})
   report.samples.push(frame)
   return {ms,objects:objects.length,calls:frame.calls}
@@ -134,6 +140,13 @@ export function installAgent({$,root,note,pool,tracks,db,state,tools,restore,sim
    diag.review(task)
    diag.record('review-open',ms,task.slot,task.target)
    diag.scene(snapshot())
+   if(key.startsWith('escort')&&task.action==='idle'){
+    $('again').cruise=async()=>{
+     if(running)return
+     try{await run({...task,captureMs:[0]});play(true);note('巡航重播中 · 可随时暂停')}
+     catch(e){note(e.message)}
+    }
+   }
    const tips=task.action==='idle'?'点继续巡航':'点重播从头看，点继续往后看'
    const warning=!result.ok?'采样异常 · ':result.basicAppearance.length||result.fallbacks.length?'部分素材已回退 · ':''
    note(warning+actions[task.action]+' · '+(ms/1000).toFixed(2)+' 秒 · '+tips)

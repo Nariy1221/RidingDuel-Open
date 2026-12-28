@@ -5,7 +5,9 @@ export function equation(host,toggle,dock){
  host.append(el)
  let key='',terms=[],latest,offset=0,range=0
  function place(){
-  const box=host.getBoundingClientRect()
+  // Dev scales the entire stage after layout. Animate in local CSS pixels.
+  const box=host.hasAttribute('data-lab-close')&&!dock
+   ?{width:host.clientWidth,height:host.clientHeight}:host.getBoundingClientRect()
   const gap=dock&&!dock.hidden?Math.max(0,box.bottom-dock.getBoundingClientRect().top+7):0
   el.style.bottom=Math.max(box.height*.068,gap)+'px'
   el.style.fontSize=Math.min(box.height*.08,box.width/Math.max(9,terms.length*2.42))+'px'

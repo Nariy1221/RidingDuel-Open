@@ -2,7 +2,18 @@ import assert from 'node:assert/strict'
 import {normalize,presets,reviewTask} from '../client/agent-task.mjs'
 import {spawnSync} from 'node:child_process'
 const db={44508094:{type:1},99585850:{type:1},44:{type:2}}
+for(const preset of Object.values(presets))if(preset.result){
+ db[preset.result]={type:8193}
+ for(const code of preset.slots)if(code)db[code]={type:[9742784,63977008,50091196].includes(code)?4097:8193}
+}
+assert.throws(()=>normalize({...presets.tinyClose,result:44},[{id:'classic',route:{length:4800}}],db))
+db[50091196]={type:12289}
 const tracks=['classic','earthbound-hummingbird'].map(id=>({id,route:{length:4800}}))
+// Optional tracks and cards used by escort and side-shot previews. Bare Dev still rejects absent tracks.
+for(const id of ['wii-tops','earthbound-condor','wii-satellite','wii-pipeline','wii-pipeline-rev','wii-satellite-rev','wii-mountain','wii-city','wii-detention','wrgp-circuit','wrgp-anime']){
+ tracks.push({id,route:{length:9600}})
+}
+for(const code of [70902743,24696097,97489701,35952884])db[code]={type:8193}
 const task=x=>normalize(x,tracks,db)
 for(const preset of Object.values(presets)){
  const result=task(preset)
@@ -23,10 +34,22 @@ const invoke=(...args)=>{
 }
 assert.equal(invoke('validate','road','--bare').ok,true)
 assert.equal(invoke('validate','attack','--bare').ok,false)
+assert.equal(invoke('validate','escortSizeTwinGrand','--bare').ok,false)
+assert.deepEqual(task(presets.escortSizeTwinGrand).slots,[24696097,0,0,0,0,97489701,0,0,0,0])
 assert.match(invoke('run','road','--bare').error,/--browser/)
 assert.equal(invoke('duel','sample','--bare').errors,0)
 console.log('PASS Agent task round trips, invalid inputs, bare mode, opt-in and practice')
 
+for(const name of ['cityClose','topsClose','satelliteClose','bayClose','tunnelClose','prisonClose','pipeClose','parkClose','condorClose']){
+ const shot=reviewTask(presets[name],2100,tracks,db)
+ assert.equal(shot.action,'syncClose')
+ assert.equal(shot.captureMs.at(-1),2100)
+}
+for(const name of ['beamDust','beamTiny','beamWings','beamClose','beamBlue']){
+ const shot=task(presets[name])
+ assert.ok(shot.captureMs.length>1)
+ assert.equal(shot.action,name==='beamBlue'?'syncBlue':name==='beamClose'?'syncClose':'syncRide')
+}
 const linked=reviewTask({...presets.rig,name:'private',tools:{hand0:'private'},frames:60},2490,tracks,db)
 assert.deepEqual(linked.captureMs,[0,1250,2490])
 assert.equal(linked.frames,0)

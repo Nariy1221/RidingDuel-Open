@@ -194,9 +194,12 @@ export function toolbox({root,$,simulate,note,options,db,snapshot,restore,place,
    setSlots([...base.slots]);redraw();select(base.slot);$('target').value=base.target;jump(base.meters)
   }
   clear();played=false;age=0;silence()
-  const len=({'抽卡':2.1,'出牌':1.4,'受击':1.6,'翻车':6,'登场':6,'破坏':4,'攻击':5})[kind]
+  const len=kind.startsWith('同调')?7:({'抽卡':2.1,'出牌':1.4,'受击':1.6,'翻车':6,'登场':6,'破坏':4,'攻击':5})[kind]
   $('timeline').max=len
-  if(!isRider)run(kind)
+  if(!isRider){
+   if(replay&&kind.startsWith('同调')){action=null;try{simulate(0)}finally{action={kind,base,p}}}
+   run(kind)
+  }
   else{
    state.active=p
    if(kind==='抽卡'){state.drawTime=0;state.drawOwner=p;state.drawId=now()}
@@ -209,7 +212,7 @@ export function toolbox({root,$,simulate,note,options,db,snapshot,restore,place,
  }
  for(const [id,k] of [['drawLab','抽卡'],['castLab','出牌'],['hurtLab','受击'],['fallLab','翻车']])$(id).onclick=()=>begin(k)
  for(const [id,k] of [['attack','攻击'],['entry','登场'],['exit','破坏']])$(id).onclick=()=>begin(k)
- $('again').onclick=()=>action?begin(action.kind,true):note('请先触发一次动作')
+ $('again').onclick=()=>action?begin(action.kind,true):$('again').cruise?$('again').cruise():note('请先触发一次动作')
  function step(dt,paused){
   if(!action)return
   const len=+$('timeline').max
