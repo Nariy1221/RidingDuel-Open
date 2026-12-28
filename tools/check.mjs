@@ -23,7 +23,15 @@ const locked=JSON.parse(readFileSync('package-lock.json')).packages['']
 for(const [name,version] of Object.entries(meta.dependencies)){
  if(locked.dependencies[name]!==version)throw Error('依赖锁不一致 '+name)
 }
-await build({plugins:[openPack().plugin],format:'esm',entryPoints:['client/client.js','editor/editor.js'],bundle:true,write:false,outdir:'out',logLevel:'silent'})
+const pack=openPack()
+for(const dev of [false,true]){
+ const {metafile}=await build({plugins:[pack.plugin],format:'esm',define:{RD_LAB:String(dev)},entryPoints:dev?['client/client.js']:['client/client.js','editor/editor.js'],bundle:true,minify:true,metafile:true,write:false,outdir:'out',logLevel:'silent'})
+ const inputs=Object.keys(metafile.inputs)
+ for(const module of ['client/lab.js','client/agent-task.mjs','client/review-ui.js']){
+  if(inputs.includes(module)!==dev)throw Error('入口隔离不符 '+module+' RD_LAB='+dev)
+ }
+}
+console.log('PASS player and developer bundle isolation')
 console.log('PASS syntax, dependency pins and entry imports',checked)
 await import('../tests/profile-audit-test.mjs')
 await import('../tests/body-anchor-test.mjs')

@@ -240,9 +240,10 @@ function setDB(data,index){
  }
  deck[5]=['未公开怪兽',0,0,0];models[5]=5
 }
-import {lab} from './lab.js'
 import {zipSync,strToU8} from 'three/addons/libs/fflate.module.js'
-const testing=typeof RD_LAB!=='undefined'&&RD_LAB&&location.pathname==='/dev'
+// Keep the lab and its presets out of the player bundle at build time.
+const openLab=typeof RD_LAB!=='undefined'&&RD_LAB?()=>import('./lab.js'):null
+const testing=!!openLab&&location.pathname==='/dev'
 const diag=diagnostics(BUILD_INFO,zipSync,strToU8,testing)
 const delivery=liveDelivery(receive,a=>stream.add(a,performance.now()))
 const connection=roomConnection({
@@ -1375,7 +1376,8 @@ say('连接本机房间…');Promise.all([loadCards([511600373,511600374]),fetch
   if(!data.actors.includes(id))data.actors.push(id)
   profiles[id]={attack:'jab',material:'plain',tint:id===53855410?'#a4dcff':'#c0bbff'}
  }
-}installProfiles(data.actors??[],data.profiles);setDB(data.catalog,data.models);for(const id of data.actors??[])actorIds.add(id);for(const code of data.finishes??[])finishIds.add(code);if(testing)return lab({initial,draw,codes,models,actors,db,actorIds,available,ensureModel,loadCards,road,setTrack,showCards,strike,diag})
+}installProfiles(data.actors??[],data.profiles);setDB(data.catalog,data.models);for(const id of data.actors??[])actorIds.add(id);for(const code of data.finishes??[])finishIds.add(code);
+ if(testing)return openLab().then(({lab})=>lab({initial,draw,codes,models,actors,db,actorIds,available,ensureModel,loadCards,road,setTrack,showCards,strike,diag}))
  kits.init(data)
  if(watching){
   window.onkeydown=window.onkeyup=null
