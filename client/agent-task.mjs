@@ -18,6 +18,17 @@ for(const [key,[result,...ids]] of Object.entries(groups))for(const mode of ['Ri
  const blue=mode==='Blue'
  presets[key+mode]={action:'sync'+mode,result,slots:ids.concat(Array(10-ids.length).fill(0)),camera:'game',track:'classic',meters:0,speed:150,captureMs:blue?[0,2250,3070,3510,3900]:[0,1590,2000,2280,2550]}
 }
+for(const [key,source,slot] of [['beamDust','dustRide',0],['beamTiny','tinyRide',1],['beamWings','wingsRide',0],['beamClose','trioClose',2],['beamBlue','mixedBlue',0]]){
+ presets[key]={...presets[source],slot,captureMs:key==='beamBlue'?[4600,4810,4970,5220,5410,5630,5890]:[2700,2920,3080,3240,3450,3640,3850,4100]}
+}
+// External-course side shot review. Resolve through the normal Dev scene path.
+for(const [key,track,meters,source='wingsClose'] of [
+ ['cityClose','wii-city',780],['topsClose','wii-tops',1750],
+ ['satelliteClose','wii-satellite',860,'roseClose'],['bayClose','wrgp-anime',2050],
+ ['tunnelClose','wrgp-circuit',4200],['prisonClose','wii-detention',1300],
+ ['pipeClose','wii-pipeline',2600],['parkClose','wii-city',3150,'roseClose'],
+ ['condorClose','earthbound-condor',1500]
+])presets[key]={...presets[source],track,meters,captureMs:[1700,2100,2480,2800]}
 for(const [name,track,meters] of [['Station','wii-satellite',793],['GP','wrgp-circuit',4140],['Pipe','wii-pipeline',2530],['In','wii-satellite',110],['Out','wii-satellite',1980],['GPIn','wrgp-circuit',3810],['GPOut','wrgp-circuit',5690],['Low','wii-pipeline',555],['PipeIn','wii-pipeline',405],['Ramp','wii-pipeline',675],['Descent','wii-satellite',172],['Climb','wii-satellite',1930],['Gate','wrgp-circuit',3875],['PipeOut','wii-pipeline',4560]]){
  for(const group of ['Solo','Both','Three']){
   const slots=Array(10).fill(0)

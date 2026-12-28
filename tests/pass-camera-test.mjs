@@ -1,3 +1,6 @@
+import './sync-pillar-test.mjs'
+import './pass-visibility-test.mjs'
+import './course-window-test.mjs'
 import * as T from 'three'
 import assert from 'node:assert/strict'
 import {passCamera} from '../effects/pass-camera.js'
