@@ -7,6 +7,7 @@ import {tempo,entrance,destructionMs} from '../racing/tempo.mjs'
 const voiceGroups=typeof PACK_VOICE==='undefined'?{routine:[],special:[],summon:[]}:PACK_VOICE
 import {paymentPlan,layerTime,handoff,exitTime,summonTime,beats,clock,drawRate,drawFrame,drawPeak,drawVoiceLead,hitRecovery,strikeRecovery} from '../racing/beats.mjs'
 
+const sliceMoves=(moves,start,end)=>moves?.filter(m=>m.at>=start&&m.at<end).map(m=>({...m,at:m.at-start}))
 export function createPresentation({seat,names,assets,view,sound,current,
  now=()=>performance.now(),wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),later=setTimeout}){
  const {loadCards,ensureModel,name,codes,draw}=assets
@@ -123,7 +124,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
      if(e?.kind==='arrival')field[e.p][e.i]=lines?.arrivals?.[j]
     }
     const partial={...g,sides,events:g.events.slice(start,end),
-     handMoves:g.handMoves?.filter(m=>m.at>=start&&m.at<end).map(m=>({...m,at:m.at-start})),
+     handMoves:sliceMoves(g.handMoves,start,end),zoneMoves:sliceMoves(g.zoneMoves,start,end),
      lines:lines&&{...(final?lines:{}),field,events:lines.events?.slice(start,end),timing:lines.timing?.slice(start,end)}}
     await run(s,old,partial,version,g,final)
     if(!active())return
@@ -196,7 +197,11 @@ export function createPresentation({seat,names,assets,view,sound,current,
    e.kind==='damage'&&e.n>0&&e.p!==g.winner&&g.sides[e.p].lp===0)
   // Only this slice owns these movements. Never use the final hand to animate an earlier link.
   const moves=old?g.handMoves||[]:[]
+  const zones=old?g.zoneMoves||[]:[]
+  const flights=[]
   const deliver=at=>{
+   const batch=zones.filter(m=>m.at===at&&m.from.slot==null)
+   if(batch.length)flights.push(view.transfer?.(batch,fast))
    // Preserve order within one engine tick. Adjacent costs leave together.
    let landed
    const pending=moves.filter(m=>m.at===at&&!m.from.draw&&!m.items.some(a=>a.public))
@@ -215,7 +220,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
   for(const [j,e] of g.events.entries()){
    if(!valid())return
    const landed=deliver(j)
-   if(landed&&e.kind==='draw'&&e.turnDraw){
+   if(landed&&e.kind==='draw'){
     await landed
     if(!valid())return
     step=clock(now,wait)
@@ -661,6 +666,9 @@ export function createPresentation({seat,names,assets,view,sound,current,
   }
   if(wave&&old)speakWave(s,g,lines,wave,waveDone)
   if(sets.length)fx(sets.length>1?'pair':'set',980)
+  // Start a field return at the same commit as the original 3D departure.
+  const returns=zones.filter(m=>m.from.slot!=null)
+  const returning=returns.length?view.transfer?.(returns,fast):null
   cueChanges(s,old,g,seat)
   view.commit(final?source:g,old)
   // commit creates the exits for this slice, including back-row losses.
@@ -683,6 +691,8 @@ export function createPresentation({seat,names,assets,view,sound,current,
   if(recoverUntil&&!s.fall)duration=Math.max(duration,recoverUntil-now())
   if(duration)await wait(duration)
   if(retiring&&valid())await retiring
+  if(returning&&valid())await returning
+  if(flights.length&&valid())await Promise.all(flights)
   if(!valid())return
   const triggered=g.events.find(e=>e.onSummon)
   if(triggered){

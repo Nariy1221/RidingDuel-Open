@@ -113,6 +113,7 @@ function card(code){
 }
 const fieldPrint=code=>decodedPrint(code)??card(code)
 const draw=id=>fieldPrint(codes[id])
+import {zoneTransfer,zoneDock} from './zone-transfer.js'
 import {exitPlan,flyOut} from './hand-exit.js'
 import {publicFlight} from './public-flight.js'
 function preview(code){
@@ -495,6 +496,9 @@ const presentation=createPresentation({
  view:{
   skid:skidReaction,
   paySP(p,plan,valid){paySP($('p'+p),plan,valid)},
+  transfer(moves,fast){
+   return zoneTransfer($('app'),moves,seat,table?.visible,preview,name,fast)
+  },
   handExit(moves,old,beforeDraw){
    if(fold||!busy||!$('controls').inert||!fan.isConnected)return
    const plan=exitPlan(handFaces.map(f=>f.code),moves)
@@ -509,8 +513,7 @@ const presentation=createPresentation({
    }
    if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
     for(const [i,{origin,to}] of plan.exits.entries()){
-     const dock=table?.visible?document.querySelector('.boards:not(.foe) [data-zone="'+to+'"]'):
-      to===16?$('graveBtn'):to===32?$('banishedBtn'):null
+     const dock=zoneDock({p:seat,zone:to},seat,table?.visible)
      const flight=flyOut($('app'),handFaces[origin].canvas,dock,i,plan.exits.length)
      if(flight)flights.push(flight)
     }
@@ -535,12 +538,7 @@ const presentation=createPresentation({
     const snapshot={...old,sides,turn:source.turn}
     display($('p0'),names[seat]+' · 我方',sides[seat])
     table?.commit(snapshot)
-    const dock=$('graveBtn')
-    if(dock){
-     dock.classList.remove('empty')
-     dock.firstChild.replaceWith(card(grave.at(-1)))
-     dock.lastChild.textContent='墓地 '+grave.length
-    }
+    grave.syncDocks(snapshot)
    })
   },
   gain(moves,old,shown){
@@ -670,7 +668,11 @@ const presentation=createPresentation({
   },
   commit(g,previous){
    if(previous&&busy&&!fold&&$('controls').inert)syncPresentedHand(g.sides[seat].hand)
-   visibleBoard=g;board(g);header(g);table?.commit(g);grave.refresh();if(g===game&&game.frames?.length)ui.update(game)},
+   visibleBoard=g;board(g);header(g);table?.commit(g)
+   if(g.zoneMoves?.length||g.handMoves?.some(m=>m.out))grave.syncDocks(g)
+   grave.refresh()
+   if(g===game&&game.frames?.length)ui.update(game)
+  },
   trigger(code,old,g){ui.show(code);updateAction(old,g)},
   hit(p,owner,side){
    const b=$('impact');b.style.setProperty('--hit',p?'#77eeff99':'#ff5d5599');b.className='';void b.offsetWidth;b.className='hit'
@@ -759,7 +761,7 @@ function displayControls(pending,arriving=false){
  const controls=$('controls'),locked=busy||pending
  if(locked)table?.suspend()
  const visible=!!game&&!fold&&msg.stage==='duel'&&msg.online.every(Boolean)
- const keep=visible&&locked&&handFaces.length>0&&(game.handMoves?.some(m=>m.out)||table?.visible||pending||arriving||game.prompt?.kind==='SELECT_PLACE'||game.links?.length||
+ const keep=visible&&locked&&handFaces.length>0&&(game.zoneMoves?.length||game.handMoves?.some(m=>m.out)||table?.visible||pending||arriving||game.prompt?.kind==='SELECT_PLACE'||game.links?.length||
   game.events.some(e=>['draw','chain','solving','resolve','reveal'].includes(e.kind))||
   handOrigins(game.sides[seat].hand).includes(-1))
  controls.hidden=!visible||!!(locked&&!keep)

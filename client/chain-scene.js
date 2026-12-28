@@ -88,9 +88,10 @@ export function chainScene({card,name,fieldAnchor,seat}){
  }
  function describe(c){
   const s=board.sides[c.p]
-  const code=c.publicCode||(c.gone?0:c.zone===16?s.grave[c.slot]:[4,8].includes(c.zone)?s.field[c.slot+(c.zone===8?5:0)]?.code:0)
+  const code=c.publicCode||(c.gone?0:c.zone===16?s.grave[c.slot]:c.zone===32?s.banished?.[c.slot]:[4,8].includes(c.zone)?s.field[c.slot+(c.zone===8?5:0)]?.code:0)
   const place=origin({...c,enemy:c.p!==seat})+(!code&&[4,8].includes(c.zone)?' · '+lane(c.slot):'')
-  return {text:place+' '+(code?short(code):'盖卡'),place,code,status:c.gone?(c.revivedBy?'已由'+numbers[c.revivedBy]+'复活':c.outcome||'已离场'):''}
+  const hidden=c.zone===32?'未公开':'盖卡'
+  return {text:place+' '+(code?short(code):hidden),place,code,hidden,status:c.gone?(c.revivedBy?'已由'+numbers[c.revivedBy]+'复活':c.outcome||'已离场'):''}
  }
  function aim(i=top){
   resetAim()
@@ -161,7 +162,7 @@ export function chainScene({card,name,fieldAnchor,seat}){
     cell.className='aimItem'+(t.status?' gone':'')
     if(!reuse){
      if(t.code)cell.append(card(t.code))
-     else {const back=document.createElement('div');back.className='aimBack';back.textContent='盖卡';cell.append(back)}
+     else {const back=document.createElement('div');back.className='aimBack';back.textContent=t.hidden;cell.append(back)}
     }
     if(many||t.status||lost){
      const label=document.createElement('span')

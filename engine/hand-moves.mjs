@@ -1,8 +1,12 @@
+const pile=z=>[1,16,32,64].includes(z)
+const visible=s=>s.location===16||[4,8,32].includes(s.location)&&!!(s.position&5)
+
 // Per-answer presentation log. Stay outside Duel.view(), state hashes and shared movie events.
 export class HandMoves{
  constructor(hands){
   this.hands=hands
   this.entries=[]
+  this.zones=[]
  }
  gain(p,at,link,from,cards){
   const hand=this.hands[p]
@@ -14,6 +18,17 @@ export class HandMoves{
  }
  move(m,first,at,link){
   const a=m.from,b=m.to
+  // Only crossings between piles and field returns need a new visual.
+  // The hand, summon, material and ordinary destruction paths already own theirs.
+  const field=[4,8].includes(a.location)
+  const returning=field&&[1,64].includes(b.location)&&!(m.reason&(1|2|8))
+  if(returning||pile(a.location)&&pile(b.location)&&a.location!==b.location){
+   const from={p:a.controller^first,zone:a.location}
+   if(field)from.slot=a.sequence+(a.location===8?5:0)
+   const to={p:b.controller^first,zone:b.location}
+   // No deck order, hidden codes or private selection indices on the wire.
+   this.zones.push({at,link,from,to,code:visible(a)||visible(b)?m.card:0})
+  }
   if(a.location===2){
    const p=a.controller^first,hand=this.hands[p],index=a.sequence
    const [code]=hand.splice(index,1)
@@ -51,5 +66,6 @@ export class HandMoves{
 }
 export function handView(duel,seat){
  const handMoves=duel.handMoves?.forSeat(seat)
- return handMoves?.length?{handMoves}:{}
+ const zoneMoves=duel.handMoves?.zones
+ return {...(handMoves?.length?{handMoves}:{}),...(zoneMoves?.length?{zoneMoves}:{})}
 }

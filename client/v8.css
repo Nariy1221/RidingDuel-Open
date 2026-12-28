@@ -682,3 +682,14 @@ use.attackEdge,use.attackGlow{--attack-tip:none}
 #app #context .slotPreview{position:absolute;left:50%;top:calc(100% + 12px);translate:-50% 0}
 #app #context[inert]{pointer-events:none}
 #app #context button:disabled{cursor:default;opacity:.65;border-color:#8697a4}
+#app .zoneTransfer{position:absolute;inset:0;pointer-events:none;z-index:22}
+#app .zoneFlight{position:absolute;left:0;top:0;width:104px;height:148px;border-radius:4px;box-shadow:0 0 0 2px #8dfff2,0 6px 20px #000a}
+#app .zoneRoute{position:absolute;left:50%;top:592px;translate:-50% 0;display:grid;gap:4px;text-align:center}
+#app .zoneRoute>div{background:linear-gradient(110deg,#112c41fa,#071425f5);border:1px solid #6bcfd97a;border-top:2px solid #98fff0;border-radius:5px;padding:8px 19px;font-size:18px;color:#f1fbff;box-shadow:0 5px 22px #0007}
+#app .zoneRoute b{display:block;color:#94fff2;font-size:21px}
+#app .cockpit .zoneRoute{left:auto;right:44px;top:405px;width:318px;translate:none}
+#app .cockpit .zoneRoute b{font-size:19px}
+#app:has(.zoneTransfer) #controls.handOnly .zoneDock .zoneTab{visibility:visible}
+#app:has(.zoneTransfer) #controls.handOnly .zoneDock .zoneTab :is(img,canvas){display:block}
+#app .zoneLanding{position:absolute;translate:-50% -50%;padding:12px 14px;color:#b1fff6;border:1px dashed #72d4ca;border-radius:6px;background:#0b2137eb;font-size:18px}
+#app:has(.zoneTransfer):has(#controls[inert]) :is(#msg,#linkStage[data-mode=rest] .aimText){visibility:hidden}

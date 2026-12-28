@@ -230,6 +230,7 @@ export function commitTuning(d,p,command){
   if(prior.length){
    d.visualMoves=new Map([...d.visualMoves].map(([i,v])=>[i+prior.length,v]))
    for(const move of d.handMoves?.entries??[])move.at+=prior.length
+   for(const move of d.handMoves?.zones??[])move.at+=prior.length
    d.events.unshift(...prior)
   }
   for(const list of d.frames)for(const f of list)f.at+=prior.length

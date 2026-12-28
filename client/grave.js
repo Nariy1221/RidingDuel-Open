@@ -35,6 +35,17 @@ export function graveUI({seat,card,choose,menu,hover,get,clear}){
  }
  const title=z=>z===16?'墓地':'除外'
  const cards=(game,z,who=seat)=>game.sides[who][z===16?'grave':'banished']||[]
+ function drawPile(entry,z,pile){
+  entry.replaceChildren(card(pile.at(-1)??0),el('small',title(z)+' '+pile.length))
+  entry.classList.toggle('empty',!pile.length)
+ }
+ // Only redraw already mounted buttons. Choices are rebuilt on unlock.
+ function syncDocks(g){
+  for(const z of [16,32]){
+   const entry=$(z===16?'graveBtn':'banishedBtn')
+   if(entry)drawPile(entry,z,cards(g,z))
+  }
+ }
  function paint(q){
   const {game,db}=get(),used=new Set()
   for(const z of [16,32]){
@@ -42,8 +53,7 @@ export function graveUI({seat,card,choose,menu,hover,get,clear}){
    if(z===32&&!pile.length)continue
    const dock=el('div','','zoneDock'),entry=button('',()=>open(z,false),'zoneTab')
    entry.id=z===16?'graveBtn':'banishedBtn'
-   entry.append(card(pile.at(-1)??0),el('small',title(z)+' '+pile.length))
-   entry.classList.toggle('empty',!pile.length)
+   drawPile(entry,z,pile)
    dock.append(entry)
    if(legal.size){
     for(const ids of legal.values())for(const i of ids)used.add(i)
@@ -99,5 +109,5 @@ export function graveUI({seat,card,choose,menu,hover,get,clear}){
   e.preventDefault();e.stopImmediatePropagation()
   if(type==='click'||e.button===2)close()
  },true)
- return {refresh,paint,close,open,isOpen:(z,p)=>!layer.hidden&&zone===z&&owner===p,visible:()=>!layer.hidden}
+ return {refresh,syncDocks,paint,close,open,isOpen:(z,p)=>!layer.hidden&&zone===z&&owner===p,visible:()=>!layer.hidden}
 }
