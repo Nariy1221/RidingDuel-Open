@@ -553,6 +553,7 @@ use.attackEdge,use.attackGlow{--attack-tip:none}
 
 /* Preserve layout during locked draw beats without exposing the command panel. */
 #app #controls.handOnly :is(#info,#ops,.zoneDock,.handPage){visibility:hidden}
+#app #controls.handOnly.leavingHand .zoneDock .zoneTab{visibility:visible}
 #app #controls.handOnly .card{transform:none;outline:none;box-shadow:none}
 .publicGain,.handTransfer{position:absolute;z-index:30;pointer-events:none;left:700px;top:270px;width:200px;height:280px;filter:drop-shadow(0 8px 20px #000a)}
 :is(.publicGain,.handTransfer) :is(img,canvas){display:block;width:100%;height:100%;border-radius:6px;box-shadow:0 0 0 2px #85fff0,0 0 28px #44ddd866}

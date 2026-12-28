@@ -37,6 +37,7 @@ export function duelTable({seat,names=[],media={},selection=()=>null,ui,grave,ex
   half.append(label)
   function zone(z,title,count,key){
    const button=node(key&&!pick?'button':'div','slot zone',title)
+   button.dataset.zone=z
    button.append(node('b','',count))
    if(key&&!pick){
     button.append(node('kbd','',(p?'⇧ ':'')+key))

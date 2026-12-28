@@ -197,12 +197,29 @@ export function createPresentation({seat,names,assets,view,sound,current,
   // Only this slice owns these movements. Never use the final hand to animate an earlier link.
   const moves=old?g.handMoves||[]:[]
   const deliver=at=>{
+   // Preserve order within one engine tick. Adjacent costs leave together.
+   let landed
    const pending=moves.filter(m=>m.at===at&&!m.from.draw&&!m.items.some(a=>a.public))
-   if(pending.length)view.gain?.(pending,old,false)?.land(380)
+   for(let i=0;i<pending.length;){
+    const first=i++,out=pending[first].out
+    while(i<pending.length&&pending[i].out===out)i++
+    const batch=pending.slice(first,i)
+    if(out){
+     const next=g.events[at]
+     const turnEnd=at===0&&next?.kind==='draw'&&next.turnDraw&&old.phase===512
+     landed=view.handExit?.(batch,old,turnEnd)
+    }else view.gain?.(batch,old,false)?.land(380)
+   }
+   return landed
   }
   for(const [j,e] of g.events.entries()){
    if(!valid())return
-   deliver(j)
+   const landed=deliver(j)
+   if(landed&&e.kind==='draw'&&e.turnDraw){
+    await landed
+    if(!valid())return
+    step=clock(now,wait)
+   }
    const p=e.p^seat,i=e.i
    if(e.kind==='chain'&&[62991792,34761841,13764881].includes(e.code)&&e.zone===4){
     const cue={start:now()/1000,code:e.code}
@@ -541,7 +558,9 @@ export function createPresentation({seat,names,assets,view,sound,current,
    }
   }
   if(!valid())return
-  deliver(g.events.length)
+  const lastExit=deliver(g.events.length)
+  // A cost may be the entire answer, before the placement prompt.
+  if(lastExit&&!g.events.length){await lastExit;if(!valid())return}
   if(g.events.some(e=>e.kind==='resolve'&&e.code===44095762)&&g.events.some(e=>e.kind==='leave'&&e.why==='destroy'&&e.i<5)){
    view.battle?.('shield',null,old)
    say('神圣防护罩 · 破坏攻击表示怪兽');await wait(490)

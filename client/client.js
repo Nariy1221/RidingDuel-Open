@@ -113,6 +113,7 @@ function card(code){
 }
 const fieldPrint=code=>decodedPrint(code)??card(code)
 const draw=id=>fieldPrint(codes[id])
+import {exitPlan,flyOut} from './hand-exit.js'
 import {publicFlight} from './public-flight.js'
 function preview(code){
  const im=decodedPrint(code)
@@ -494,6 +495,54 @@ const presentation=createPresentation({
  view:{
   skid:skidReaction,
   paySP(p,plan,valid){paySP($('p'+p),plan,valid)},
+  handExit(moves,old,beforeDraw){
+   if(fold||!busy||!$('controls').inert||!fan.isConnected)return
+   const plan=exitPlan(handFaces.map(f=>f.code),moves)
+   if(!plan)return
+   const flights=[]
+   if(plan.exits.length){
+    $('controls').classList.add('leavingHand')
+    if(beforeDraw){
+     $('actionNote').hidden=true
+     say('回合结束 · 丢弃 '+plan.exits.length+' 张手牌')
+    }
+   }
+   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    for(const [i,{origin,to}] of plan.exits.entries()){
+     const dock=table?.visible?document.querySelector('.boards:not(.foe) [data-zone="'+to+'"]'):
+      to===16?$('graveBtn'):to===32?$('banishedBtn'):null
+     const flight=flyOut($('app'),handFaces[origin].canvas,dock,i,plan.exits.length)
+     if(flight)flights.push(flight)
+    }
+   }
+   const hand=moves.at(-1).hand
+   syncPresentedHand(hand,false,null,0,[],plan.keep)
+   if(!beforeDraw)return flights.length?Promise.all(flights):undefined
+   // End-of-turn discards and the next player's draw can share one packet.
+   // Update only our own paid cards; the next hand and board are not visible yet.
+   const source=game
+   return Promise.all(flights).then(()=>{
+    if(game!==source||!busy)return
+    say(names[source.active]+' · 抽牌阶段')
+    updateAction(old,source)
+    $('round').textContent='高速世界 '+(msg.world===2?'Ⅱ':'Ⅰ')+'　/　TURN '+source.turn
+    $('phase').textContent=names[source.active]+' · 抽牌'
+    const paid=moves.flatMap(m=>m.items)
+    const side=old.sides[seat]
+    if(!paid.every(a=>a.to===16)||side.hand.length!==hand.length+paid.length)return
+    const grave=side.grave.concat(paid.map(a=>a.code)),sides=old.sides.slice()
+    sides[seat]={...side,hand,hand_size:hand.length,grave,publicHand:undefined}
+    const snapshot={...old,sides,turn:source.turn}
+    display($('p0'),names[seat]+' · 我方',sides[seat])
+    table?.commit(snapshot)
+    const dock=$('graveBtn')
+    if(dock){
+     dock.classList.remove('empty')
+     dock.firstChild.replaceWith(card(grave.at(-1)))
+     dock.lastChild.textContent='墓地 '+grave.length
+    }
+   })
+  },
   gain(moves,old,shown){
    const own=moves.filter(m=>m.p===seat)
    const hand=own.at(-1)?.hand,flights=new Map(),away=[]
@@ -710,12 +759,13 @@ function displayControls(pending,arriving=false){
  const controls=$('controls'),locked=busy||pending
  if(locked)table?.suspend()
  const visible=!!game&&!fold&&msg.stage==='duel'&&msg.online.every(Boolean)
- const keep=visible&&locked&&handFaces.length>0&&(table?.visible||pending||arriving||game.prompt?.kind==='SELECT_PLACE'||game.links?.length||
+ const keep=visible&&locked&&handFaces.length>0&&(game.handMoves?.some(m=>m.out)||table?.visible||pending||arriving||game.prompt?.kind==='SELECT_PLACE'||game.links?.length||
   game.events.some(e=>['draw','chain','solving','resolve','reveal'].includes(e.kind))||
   handOrigins(game.sides[seat].hand).includes(-1))
  controls.hidden=!visible||!!(locked&&!keep)
  controls.inert=!!locked
  controls.classList.toggle('handOnly',!!keep)
+ if(!locked)controls.classList.remove('leavingHand')
 }
 // An unselected card previews adding it, a selected card reflects the current set only.
 function comboKey(q,i){
@@ -799,7 +849,7 @@ function handOrigins(hand,incoming=[]){
   return i
  })
 }
-function syncPresentedHand(hand,draw=false,flights=null,travel=0,incoming=[]){
+function syncPresentedHand(hand,draw=false,flights=null,travel=0,incoming=[],keep=null){
  if(!incoming.length&&hand.length===handFaces.length&&hand.every((code,i)=>handFaces[i].code===code))return
  const count=handFaces.length
  if(draw&&(hand.length<=count||!handFaces.every((f,i)=>f.code===hand[i])))return
@@ -812,7 +862,7 @@ function syncPresentedHand(hand,draw=false,flights=null,travel=0,incoming=[]){
  const old=Array.from(strip.children)
  const origins=animate?old.map(b=>b.getBoundingClientRect().left):[]
  const left=strip.scrollLeft
- const previous=handFaces.slice(),indices=handOrigins(hand,incoming),added=[]
+ const previous=handFaces.slice(),indices=keep??handOrigins(hand,incoming),added=[]
  const cards=hand.map((code,i)=>{
   const j=indices[i]
   if(j>=0){
