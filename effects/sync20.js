@@ -1,3 +1,4 @@
+import {makePillar} from './sync-pillar.js'
 import {formationPlan,ringTrain,MIN_RADIUS} from './sync-layout.mjs'
 import {bodyAnchor} from './body-anchor.js'
 import {passCamera} from './pass-camera.js'
@@ -5,7 +6,7 @@ import {section,fitRadius} from './ring-fit.js'
 import {monster} from './monster.js'
 import {bindMotion} from './actor-motion.js'
 import {animatedActor} from './actor.js'
-import {elapsed,frame20} from './time20.js'
+import {elapsed,frame20,fullPillar,pillarCut} from './time20.js'
 import * as T from 'three'
 import {equation} from './equation20.js'
 import {vert as bv,frag as bf,composite} from './gold20.js'
@@ -189,21 +190,12 @@ const target=new T.WebGLRenderTarget(W,H,{count:2,type:T.HalfFloatType,minFilter
 const scene=new T.Scene(),cam=new T.OrthographicCamera(-16/9,16/9,1,-1,.1,20)
 cam.position.z=6
 const output=new T.Scene(),screen=new T.OrthographicCamera(-1,1,1,-1,0,2)
-const params={albedo:target.textures[0],field:target.textures[1],pixel:new T.Vector2(1/W,1/H),radius:0,flowTime:0,ride:0,clock:0,spacing:0,ink:1,zoom:1,rings:3,stars:5,flow:true,grouped:0,enter:1,exitMix:0,roadLine:new T.Vector3(0,1,0)}
+const params={albedo:target.textures[0],field:target.textures[1],pixel:new T.Vector2(1/W,1/H),radius:0,flowTime:0,ride:0,clock:0,spacing:0,ink:1,zoom:1,rings:3,stars:5,flow:true,grouped:0,enter:1}
 const u=Object.fromEntries(Object.entries(params).map(([k,value])=>[k,{value}]))
 output.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,uniforms:u,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:composite})))
 
  return (ren,active,ride,rings,stars,cut,transition)=>{
   u.enter.value=transition.enter
-  u.exitMix.value=transition.exit
-  if(transition.beamLine){
-   const [a,b]=transition.beamLine
-   const normal=u.roadLine.value.set(a.y-b.y,(b.x-a.x)*16/9,0)
-   if(normal.lengthSq()<1e-6)normal.set(0,1,0)
-   normal.normalize()
-   if(normal.y<0)normal.negate()
-   normal.z=-normal.x*a.x*16/9-normal.y*a.y
-  }
   scene.clear()
   const c=clockAt(ride),role=c<2.28?0:1
   u.rings.value=rings;u.stars.value=stars
@@ -357,17 +349,7 @@ function drawJump(j,from,to,age,hit,u,coil){
   o.material.opacity=flash?ss(age,hit-.14,hit)*(1-ss(age,hit,hit+.16)):(.36*k+.67*ss(u,0,.3))*(1-p)*(1-ss(age,hit-.13,hit+.14))
  }
 }
-const slices=184
-const beam=[0xfffdee,0x7cffff,0x448bff].map((color,j)=>{
- const o=effect(new T.CylinderGeometry(1,1,1,48,slices,true),color)
- o.frustumCulled=false
- o.material.side=T.BackSide
- o.material.onBeforeCompile=shader=>{
-  shader.vertexShader='varying vec2 coord;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncoord=uv;')
-  shader.fragmentShader='varying vec2 coord;\n'+shader.fragmentShader.replace('#include <opaque_fragment>','diffuseColor.a*=(.88+.12*cos(coord.x*150.79))*(smoothstep(0.,.14,coord.y));\n#include <opaque_fragment>')
- }
- return o
-})
+const pillar=makePillar(root)
 const trails=Array.from({length:26},(_,i)=>effect(new T.CylinderGeometry(.009,.035,1,5),i%3?0x96fffa:0xffebc0))
 const up=new T.Vector3(0,1,0)
 const lamp=new T.PointLight(0x70ffef,0,19)
@@ -476,18 +458,14 @@ let cutSide=1,inShot=false,shotCamera
    ;(s.cues??=[]).push(active.marker)
    active.marker=null
   }
-  const blue=active.choice==='blue'&&age>=.49&&time<7.88
+  const cutAt=active.choice==='close'?lead+elapsed(6.37,false):pillarCut(lead,e.stage20.anime)
+  const blue=active.choice==='blue'&&age>=.49&&age<cutAt
   active.blue=blue;active.time=time;active.n=n;active.r=ringCount;active.b=b
-  $('skip20').hidden=active.choice==='ride'||time>=7.88
+  $('skip20').hidden=active.choice==='ride'||age>=cutAt
   $('app').toggleAttribute('data-studio',blue)
   // Keep the actual track rendering underneath both handoffs.
   root.visible=!blue||age<hit+.12||time>=6.94
   active.enter=ss(age,.49,.94)
-  active.exit=f(7.14,7.88)
-  if(blue&&time>=6.94){
-   const project=d=>new T.Vector3(root.position.x+curve(-d),height,z0-d).project(cam)
-   active.beamLine=[project(5),project(50)]
-  }
   if(jump&&renderer&&age<e.start&&e.o.actor){
    const body=e.o.children[0]
    if(!active.warm){
@@ -509,7 +487,7 @@ let cutSide=1,inShot=false,shotCamera
    }
   }
   for(const {foot,sparks} of jumpFX){foot.visible=false;for(const o of sparks)o.visible=false}
- const sweep=f(3.05,5.16),blast=f(6.94,7.48),clear=f(7.91,8.65),settle=f(10.1,12.66)
+ const sweep=f(3.05,5.16),blast=1-Math.pow(1-f(6.94,fullPillar),2),clear=f(7.91,8.65),settle=f(10.1,12.66)
  const path=(o,z,y=height)=>o.position.set(curve(z),y,z)
  // Anticipate, spring up, then dive onto the ring axis without side drift.
  const coil=f(.02,.49)*(1-f(.5,.99)),launch=f(.41,1.65)
@@ -671,6 +649,24 @@ let cutSide=1,inShot=false,shotCamera
   active.lastShot=age
  }
  inShot=insert
+ // Change axes under full coverage, then reveal the live riding view.
+ const delta=age-cutAt
+ active.reveal=delta>=0
+ active.cover=active.choice!=='blue'?0:ss(delta,-.25,-.045)*(1-ss(delta,.035,.33))
+ if(active.cover>0){
+  if(blue)line.set(-.287*16/9,.958,0)
+  else{
+   cam.updateMatrixWorld()
+   const depth=12
+   const project=d=>new T.Vector3(root.position.x+curve(-d),height,z0-d).project(cam)
+   const a=project(depth),b=project(depth+3)
+   line.set(a.y-b.y,b.x-a.x,0)
+   if(line.lengthSq()<1e-8)line.set(0,1,0)
+   line.normalize()
+   line.z=-line.x*a.x-line.y*a.y
+  }
+ }
+ const ringOpacity=active.choice==='ride'?1-f(7.35,8.05):1-ss(blast,.04,.78)
  hoops.forEach((h,i)=>{
  if(i>=ringCount){h.visible=false;return}
  const depth=hoopDepth(i)
@@ -681,8 +677,8 @@ let cutSide=1,inShot=false,shotCamera
  }
  h.rotation.y=Math.PI+Math.atan((curve(-depth+1)-curve(-depth-1))*.5)
  h.scale.setScalar(.001+radius*f(1.78+i*.17,2.52+i*.17))
- h.visible=time>1.78&&time<8.33
- h.children.forEach((o,j)=>{o.material.blending=j===2?T.AdditiveBlending:T.NormalBlending;o.material.opacity=[.99,.84,.29][j]*(1-f(7.35,8.05))*(1-weight*(j===2?.56:.12))})
+ h.visible=time>1.78&&time<8.33&&ringOpacity>0
+ h.children.forEach((o,j)=>{o.material.blending=j===2?T.AdditiveBlending:T.NormalBlending;o.material.opacity=[.99,.84,.29][j]*ringOpacity*(1-weight*(j===2?.56:.12))})
  })
  document.body.dataset.depth=[-z,...(split?[-list[tuners.length+1].root.position.z]:[])].map(d=>d.toFixed(2)).join(',')
  let lit=0
@@ -703,26 +699,7 @@ let cutSide=1,inShot=false,shotCamera
  if(blue)drawFormula(elapsed(time,true),levels,elapsed(4.97,true),elapsed(6.82,true));else drawFormula(time,levels,3.62,6.89)
  document.body.dataset.stars=lit
  document.body.dataset.rings=hoops.filter(h=>h.visible&&h.scale.x>.01).length
- const power=f(6.37,6.82)*(1-clear)
- beam.forEach((o,j)=>{
- o.visible=power>.001
- if(!o.visible)return
- const pos=o.geometry.attributes.position
- const baseWidth=(.13+blast*(1.59+.31*(1-f(7.48,7.99))))*[1,1.17,1.36][j]
- for(let i=0;i<=slices;i++){
- const travel=i<56?i*.5:28+(i-56)*2.5
- const depth=lerp(-15,10,f(6.38,6.89))-travel*f(6.38,6.99)
- // Keep the near end clear of the rider, spread the expansion along the course to avoid a bulge.
- const gain=1+(radius/2.8-1)*T.MathUtils.clamp((12-depth)/42,0,1)
- const x=curve(depth),width=baseWidth*gain*(1-(offset<0?0:offset>0?.72:.49)*ss(depth,-14,12))
- for(let k=0;k<=48;k++){
- const angle=k*Math.PI/24
- pos.setXYZ(i*49+k,x+Math.sin(angle)*width,height+Math.cos(angle)*width,depth)
- }
- }
- pos.needsUpdate=true
- o.material.opacity=power*[.94,.34,.15][j]
- })
+ pillar.update({time,age,insert,blast,clear,radius,height,curve,cameraZ:cam.position.z-z0,cameraX:cam.position.x-root.position.x,cameraY:cam.position.y})
  trails.forEach((m,i)=>{
  const u=(time*.41+i*.618)%1,angle=i*2.4,r=2.92+.36*Math.sin(i)
  const near=5-41*u,far=near-2.2-(i%5)
@@ -738,11 +715,42 @@ let cutSide=1,inShot=false,shotCamera
  lamp.intensity=32*f(1.35,2.1)*(1-clear)+315*blast*(1-clear)
  $('app').dataset.sync20=blue?'blue':insert?'close':time>=7.88?'return':'ride'
  }
+ // Normalize distance by the furthest viewport corner.
+ const line=new T.Vector3(),reveal={value:false},cover={value:0}
+ const glare=new T.Scene(),screen=new T.OrthographicCamera(-1,1,1,-1,0,2)
+ glare.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+  transparent:true,depthTest:false,depthWrite:false,
+  uniforms:{axisLine:{value:line},reveal,cover},
+  vertexShader:'varying vec2 p;void main(){p=position.xy;gl_Position=vec4(p,0.,1.);}',
+  fragmentShader:`varying vec2 p;
+   uniform vec3 axisLine;
+   uniform float cover;
+   uniform bool reveal;
+   void main(){
+    float d=abs(dot(axisLine,vec3(p,1.)))/dot(abs(axisLine),vec3(1.));
+    float edge=d-cover;
+    float core=1.-smoothstep(0.,.15,edge);
+    float glow=exp(-max(edge,0.)*4.);
+    // On return, let the real pillar define its own edges.
+    float alpha=reveal ? pow(cover, .75+1.5*d)
+                       : smoothstep(0.,.42,cover)*mix(.72*glow,1.,core);
+    gl_FragColor=vec4(vec3(1.),alpha);
+   }`
+ })))
  function overlay(renderer){
   device=renderer
-  if(!active?.blue)return
-  renderBlue??=studio()
-  renderBlue(renderer,active.list,active.time,active.r,active.n,active.e.stage20.tuners.length,active)
+  if(!active)return
+  if(active.blue){
+   renderBlue??=studio()
+   renderBlue(renderer,active.list,active.time,active.r,active.n,active.e.stage20.tuners.length,active)
+  }
+  if(active.cover>0){
+   reveal.value=active.reveal
+   cover.value=active.cover
+   const auto=renderer.autoClear
+   try{renderer.autoClear=false;renderer.render(glare,screen)}
+   finally{renderer.autoClear=auto}
+  }
  }
  return {begin,tick,overlay,reset,
   get ownsCamera(){return !!active&&active.choice!=='ride'},

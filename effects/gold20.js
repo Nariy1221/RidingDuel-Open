@@ -25,8 +25,8 @@ void main(){
 export const composite=`
 uniform sampler2D albedo,field;
 uniform vec2 pixel;
-uniform float enter,exitMix,grouped;
-uniform vec3 roadLine;
+uniform float enter,grouped;
+
 uniform float radius,flowTime,ride,clock,spacing,ink,zoom;
 uniform int rings,stars;
 uniform bool flow;
@@ -156,18 +156,14 @@ void main(){
   col+=vec3(.61,.8,1.)*line(clock-9.62,.28)*(.52*glow+.47*a.a);
  }
  float charge=smoothstep(6.67,7.39,clock);
- float blast=smoothstep(7.44,8.4,clock);
- // Fold the screen-space beam into the track's actual vanishing line.
- float turn=smoothstep(6.94,7.61,ride);
- float r=abs(mix(p.y,dot(roadLine,vec3(world,1.)),turn));
- float width=.019*charge+.56*blast*blast;
+ float blast=smoothstep(6.94,7.26,ride);
+ float r=abs(p.y);
+ float width=.019*charge+.67*blast;
  float flash=1.-smoothstep(8.4,8.85,clock);
  col+=flash*charge*vec3(.48,.81,1.)*(exp(-max(0.,r-width)*8.)+.45*exp(-r*3.));
  col=mix(col,vec3(1.),flash*charge*(1.-smoothstep(width,width+.024,r)));
  float edgeTime=.12+.75*v.x+.05*sin(p.y*47.)+.05*hash(floor(p.y*72.));
  float wipe=smoothstep(edgeTime-.11,edgeTime+.11,enter*1.24);
  float coverage=mix(wipe,1.,a.a);
- // Open the road through the bright core first, then clear the edges.
- float fade=1.-smoothstep(.38*sat(r*1.5),.64+.36*sat(r*1.5),exitMix);
- gl_FragColor=vec4(col,coverage*fade);
+ gl_FragColor=vec4(col,coverage);
 }`

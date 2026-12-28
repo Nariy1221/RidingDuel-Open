@@ -7,5 +7,23 @@ function map(v,k){
  }
  return pace.at(-1)[1-k]
 }
-export const elapsed=(r,anime)=>anime?map(r,0):r/2.7
-export const frame20=(s,anime)=>anime?map(s,1):s*2.7
+// Stretch only the fully formed pillar. Keep the same map for the
+// simulation, voice/entry scheduling and sound cue offsets.
+const hold=.46,begin=7.29,end=7.87
+const original=(r,anime)=>anime?map(r,0):r/2.7
+export function elapsed(r,anime){
+ return original(r,anime)+hold*Math.max(0,Math.min(1,(r-begin)/(end-begin)))
+}
+export function frame20(s,anime){
+ const start=original(begin,anime),stop=original(end,anime)+hold
+ if(s>=start&&s<stop)return begin+(s-start)*(end-begin)/(stop-start)
+ const t=s>=stop?s-hold:s
+ return anime?map(t,1):t*2.7
+}
+
+// The cut follows the same full-width cue on both clocks. Hold in wall
+// seconds so changes to either buildup cannot steal the impact frame.
+export const fullPillar=7.32
+export function pillarCut(lead,anime){
+ return lead+elapsed(fullPillar,anime)+.15
+}
