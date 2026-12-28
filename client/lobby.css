@@ -14,7 +14,9 @@
 .prepHead,.prepFoot{grid-column:1/-1;gap:22px;position:relative;z-index:1}
 .prepHead strong{font-size:35px;letter-spacing:3px;transform:skew(-10deg)}
 #roomMode{font-size:19px;color:#bbcde5;border-left:1px solid #435570;padding-left:23px}
-.prepHead label{margin:0 118px 0 auto;font-size:18px}
+.prepVersions{margin-left:auto;white-space:nowrap;font-size:18px;color:#bbcde5}
+.prepVersions .mismatch{color:#ff6868}
+.prepHead label{margin-right:118px;font-size:18px}
 #prepQuality{color-scheme:dark;background:#10213a;color:#effaff;font:inherit;border:1px solid #334762;padding:7px 10px;margin-left:12px}
 .prepFoot{margin-top:25px;justify-content:space-between;height:71px;border-top:1px solid #2b3952;color:#9fb3ce;font-size:16px}
 .prepFoot kbd{border:1px solid #495c72;padding:3px 10px;color:#ecf7ff;font:bold 16px Arial;margin-right:6px}

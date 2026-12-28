@@ -1,3 +1,4 @@
+import {versionLine} from './startup-version.mjs'
 import {inkTarget} from '../racing/ink-target.mjs'
 import {installProfiles,validateProfile} from '../effects/profiles.js'
 import {actorFiles,readProfiles} from './actor-files.mjs'
@@ -32,7 +33,8 @@ const dev=process.env.RD_DEV==='1'
 const bundle=(await build({plugins:[pack.plugin],absWorkingDir:process.cwd(),define:{HAS_RING_SAMPLE:JSON.stringify(pack.files.has("assets/episode150.wav")),RD_LAB:JSON.stringify(dev),LOBBY_MEDIA:JSON.stringify(lobbyMedia),BUILD_INFO:JSON.stringify({rules:rulesVersion.slice(0,12),version:JSON.parse(read('../package.json')).version,started:Date.now(),packFiles:pack.files.size,missingVoice:pack.voices.missing,skipped:pack.skipped,models:pack.embeddedCount}),PACK_NAMES:JSON.stringify(pack.names),PACK_VOICE:JSON.stringify(pack.voices.client),PACK_SOUNDS:JSON.stringify(pack.sounds),CARD_SOURCES:JSON.stringify(prints.sources)},entryPoints:['../client/client.js'],bundle:true,write:false,minify:true})).outputFiles[0].contents
 const assets=new Set(readdirSync('../assets/media').filter(n=>/^[a-zA-Z0-9]+[.](json|png|wav)$/.test(n)).map(n=>'/assets/'+n))
 for(const name of pack.files.keys())if(name.startsWith('assets/'))assets.add('/'+name)
-const page=()=>read('../client/page.html').replace('<!--lobby-->',()=>read('../client/lobby.html')).replace('<!--curtain-->',()=>read('../client/curtain.html')).replace('</style>',read('../client/local.css')+read('../client/hud.css')+read('../client/v8.css')+read('../client/lobby.css')+'</style>').replace('逐光环道 · 双车对决','骑乘决斗 · 本地双人')
+const versions=versionLine(JSON.parse(read('../package.json')).version,pack,!!process.env.RD_PACK)
+const page=()=>read('../client/page.html').replace('<!--lobby-->',()=>read('../client/lobby.html').replace('<!--versions-->',versions)).replace('<!--curtain-->',()=>read('../client/curtain.html')).replace('</style>',read('../client/local.css')+read('../client/hud.css')+read('../client/v8.css')+read('../client/lobby.css')+'</style>').replace('逐光环道 · 双车对决','骑乘决斗 · 本地双人')
 import {statSync} from 'node:fs'
 import {modelIndex} from '../engine/model-cards.mjs'
 // Presentation data only. Keep the rules hash and the engine's BigInt race unchanged.

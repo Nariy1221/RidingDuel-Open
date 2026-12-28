@@ -51,6 +51,7 @@ Pack/
 
 - 高速魔法优先使用 `local/speed-art/卡号.webp`。同号的 `local/pics` 图片和旧版 `speed-art` PNG 依次作为备用。换包时先将旧 Pack 文件夹移到别处备份，再将含 Pack 文件夹的压缩包解压到游戏根目录，避免旧文件占用空间。只识别 speed-art PNG 的旧版游戏需要更新后再用独立目录中的 WebP。
 - 可选 pack.json 示例为 `{"names":["晨星","流火"]}`。每个名字最多十个字符。不提供时沿用默认队名。
+- 可在 pack.json 中增加 `"release":{"version":"1.2.0","minGame":"0.13.0","maxGame":"0.13.9"}`，分别表示素材包版本、最低和最高本体版本（含边界，最高版本可省略）。赛前顶栏按适配范围标红需要更新的一侧。
 - 可选 local/cache/cn.json 可带入本地中文卡名及效果缓存，格式与 engine/sync-cn.py 生成的文件一致。仅导入可信的资料。
 - 卡号采用十进制，不补前导零。备用卡图为 assets/card加卡号.png，卡背为 assets/cardBack.png。修改图片后重启并刷新。
 - WAV 语音按事件名命名，例如 start1.wav 和 start2.wav。角色台词按下方配置选择。

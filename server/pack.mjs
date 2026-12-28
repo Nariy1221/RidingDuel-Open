@@ -1,3 +1,4 @@
+import {identifyRelease} from './startup-version.mjs'
 import {speedBuild} from './speed988.mjs'
 import {courseCover} from '../racing/wii-ids.mjs'
 import {extendCatalog} from './track-folders.mjs'
@@ -117,7 +118,7 @@ export function openPack(path){
   const overlays=Object.fromEntries(Object.entries(catalog.overlays??{}).map(([id,t])=>[id,clientTrack(t)]))
   return {...catalog,routes:catalog.routes.map(clientTrack),overlays}
  }
- return {anime:courses?.anime?.resources,art,catalog,lobbyMedia,scenes:courses?.scenes,files,sounds,voices,skipped,embeddedCount,cn:get('local/cache/cn.json'),names:names??['青队','橙队'],plugin:{name:'local-media',setup(build){
+ return {get release(){return identifyRelease(settings,root,get)},anime:courses?.anime?.resources,art,catalog,lobbyMedia,scenes:courses?.scenes,files,sounds,voices,skipped,embeddedCount,cn:get('local/cache/cn.json'),names:names??['青队','橙队'],plugin:{name:'local-media',setup(build){
   courses?.install(build)
   build.onLoad({filter:/[\\/]racing[\\/]road\.js$/,namespace:"file"},({path})=>({contents:speedBuild(readFileSync(path,"utf8")),loader:"js"}))
   build.onLoad({filter:/[\\/]racing[\\/]map-data\.mjs$/},()=>({contents:JSON.stringify(clientCatalog()),loader:'json'}))
