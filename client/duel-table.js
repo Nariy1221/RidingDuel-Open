@@ -109,7 +109,11 @@ export function duelTable({seat,names=[],media={},selection=()=>null,ui,grave,ex
   ctx??=screen.getContext('2d',{alpha:false})
   const world=$('world')
   if(!ctx||!world.width||!world.height)return
-  try{ctx.drawImage(world,0,0,320,180)}
+  // The expanded world adds peripheral scenery. Keep the original centre
+  // in the 16:9 monitor, using backing pixels even under dynamic resolution.
+  const scale=Math.min(world.width/screen.width,world.height/screen.height)
+  const w=screen.width*scale,h=screen.height*scale
+  try{ctx.drawImage(world,(world.width-w)/2,(world.height-h)/2,w,h,0,0,screen.width,screen.height)}
   catch{nextFrame=now+1000} // A lost WebGL context must not interrupt the duel.
  }
  board.append(node('div','shell'),turn,halves[1],middle,halves[0],feed,wrist,node('div','lip'))
