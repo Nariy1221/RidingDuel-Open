@@ -49,6 +49,10 @@ for(const d of [20,40,80])for(const factor of [.5,1])for(const yaw of [0,.4,-.6]
   assert(Math.abs(nodes[id].cx-(1+pos.x)*800)<1e-4)
   assert(Math.abs(nodes[id].cy-(1-pos.y)*450)<1e-4)
  }
+ const box=projectBody(cards,cam,{...root.userData,box:true})
+ assert(Math.abs(box.x-nodes['.attackStart'].cx)<1e-4)
+ assert(Math.abs(box.y-nodes['.attackStart'].cy)<1e-4)
+ assert(box.w>=34&&box.w<=158&&box.h>=38&&box.h<=166)
  guide.play('declare',{p:0,i:3,j:-1},game)
  assert.deepEqual([nodes['.attackEnd'].cx,nodes['.attackEnd'].cy],[77,808])
 }

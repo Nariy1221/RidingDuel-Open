@@ -81,8 +81,8 @@
 #linkStage[data-mode=resolve] .aimCard:before{content:"";position:absolute;top:50%;left:-155px;width:122px;height:19px;background:linear-gradient(90deg,#ffcb4900,#ffdb78 50%,#fff5ce);clip-path:polygon(0 40%,81% 40%,77% 0,100% 50%,77% 100%,81% 60%,0 60%);animation:aimTrace .45s ease-out both}
 #linkStage[data-mode=dock] .aimCard{top:239px;left:1100px;scale:.61;transform-origin:0 0}
 #linkStage .aimSpot{position:absolute;top:0;left:0;z-index:-1;pointer-events:none}
-#linkStage .aimSpot:before{content:"";position:absolute;width:98px;height:119px;left:-49px;top:-59px;box-sizing:border-box;border-radius:9px;box-shadow:0 0 20px #ffcb55,inset 0 0 25px #ffda66a1;border:3px solid #ffe89a;animation:aimPulse .85s ease-in-out infinite alternate}
-#linkStage .aimSpot:after{content:"▼";position:absolute;left:-15px;top:-104px;font:bold 33px Arial;color:#ffdf77;text-shadow:0 0 12px #fa2,0 2px 4px black}
+#linkStage .aimSpot:before{content:"";position:absolute;width:var(--aim-w);height:var(--aim-h);left:calc(var(--aim-w) / -2);top:calc(var(--aim-h) / -2);box-sizing:border-box;border-radius:9px;box-shadow:0 0 20px #ffcb55,inset 0 0 25px #ffda66a1;border:3px solid #ffe89a;animation:aimPulse .85s ease-in-out infinite alternate}
+#linkStage .aimSpot:after{content:"▼";position:absolute;left:0;transform:translateX(-50%);top:calc(var(--aim-h) / -2 - 39px);font:bold 33px Arial;color:#ffdf77;text-shadow:0 0 12px #fa2,0 2px 4px black}
 #linkStage .aimSpot.broken:before{border:4px dashed coral;border-radius:50%;animation:aimBreak 1s both}
 #linkStage .aimSpot.broken:after{content:"×";color:#ffab76}
 #app:has(#linkStage:is(.aiming,.following)) :is(#msg,#actionNote){visibility:hidden}

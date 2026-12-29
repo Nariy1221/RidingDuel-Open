@@ -68,7 +68,7 @@ export function chainScene({card,name,fieldAnchor,seat}){
  }
  function mark(c,broken=false){
   if(!c||c.gone||![4,8].includes(c.zone))return
-  const field={p:c.p^seat,i:c.slot+(c.zone===8?5:0)}
+  const field={p:c.p^seat,i:c.slot+(c.zone===8?5:0),box:true}
   let highlighted=null
   const pointer=document.createElement('div');root.append(pointer)
   pointer.className='aimSpot'+(broken?' broken':'')
@@ -81,7 +81,11 @@ export function chainScene({card,name,fieldAnchor,seat}){
     highlighted?.classList.remove('aimChoice');highlighted=button;button?.classList.add('aimChoice')
    }
    pointer.hidden=!pt||!!covered&&!broken
-   if(!pointer.hidden)pointer.style.transform='translate('+pt.x+'px,'+(pt.y+(field.i<5?56:28))+'px)'
+   if(!pointer.hidden){
+    pointer.style.transform='translate('+pt.x+'px,'+pt.y+'px)'
+    pointer.style.setProperty('--aim-w',(pt.w??98)+'px')
+    pointer.style.setProperty('--aim-h',(pt.h??119)+'px')
+   }
    tracks.set(pointer,requestAnimationFrame(track))
   }
   track()

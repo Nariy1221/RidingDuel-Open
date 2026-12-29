@@ -1049,7 +1049,7 @@ $('viewBoard').onclick=()=>{
 }
 const grave=graveUI({seat,card,choose,menu:ui.menu,hover:code=>code?info(code):leaveCard(),get:()=>({game:game&&busy&&visibleBoard||game,db,busy:busy||connection.pending,multi,online:msg?.online.every(Boolean)}),clear:()=>{clearCardFocus();ui.hideMenu();window.clearDrive()}})
 import {musicControl} from './music.js'
-const timing=cockpit({seat,fieldAnchor,grave,choose,send:answer,name,show:info,card:preview,get:()=>({g:game,db,multi,valid:()=>validSum(game.prompt.multi,[...multi]),ready:!busy&&!connection.pending&&msg?.stage==='duel'&&msg.online.every(Boolean),rejected:connection.rejected})})
+const timing=cockpit({seat,fieldAnchor:slot=>slot.box?s.declarationAnchor?.(slot):fieldAnchor(slot),grave,choose,send:answer,name,show:info,card:preview,get:()=>({g:game,db,multi,valid:()=>validSum(game.prompt.multi,[...multi]),ready:!busy&&!connection.pending&&msg?.stage==='duel'&&msg.online.every(Boolean),rejected:connection.rejected})})
 const startMusic=musicControl($('music'))
 $('go').onclick=async()=>{
  if(!msg?.online[seat]||msg.stage!=='wait')return
