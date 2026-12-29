@@ -634,6 +634,8 @@ use.attackEdge,use.attackGlow{--attack-tip:none}
 #app:has(.duelTable:not([hidden])){
  & :is(#foe,#msg,#actionNote,#info,.zoneDock,#interval,.mutedMonster,#field){display:none}
  & header{visibility:hidden}
+ /* The cockpit has its own top row; keep the course clear of its feed. */
+ --map-x:238px;--map-y:0px;
  & #tools{top:22px;right:38px}
  & #tableOpen{background:#175975;color:#a6fffb}
  & #timing{top:24px}
@@ -706,10 +708,11 @@ use.attackEdge,use.attackGlow{--attack-tip:none}
    peripheral HUD into extra space outside the original 1600 x 900 area. */
 #app:not(:has(.duelTable:not([hidden]))):has(#start[hidden]){
  --hud-side:max(-260px,var(--view-left,0px));
- --hud-top:max(-120px,var(--view-top,0px))
+ --hud-top:var(--view-top,0px)
 }
 #app{
- --hud-side:0px;--hud-top:0px
+ --hud-side:0px;--hud-top:0px;
+ --map-x:992px;--map-y:calc(14px + var(--hud-top))
 }
 #app>header{margin-inline:var(--hud-side);margin-top:var(--hud-top)}
 #app #tools:not(.lobby),#app #foe{margin-right:var(--hud-side);margin-top:var(--hud-top)}
@@ -717,8 +720,23 @@ use.attackEdge,use.attackGlow{--attack-tip:none}
 #app .worldRail,#app #large:not(.worldCard){margin-top:var(--hud-top)}
 #app #logTab{right:var(--view-left,0px)}
 #app #log{right:calc(16px + var(--view-left,0px))}
-#app #controls:not(.asking,.respond,.handOnly,[data-pick]){
+/* Keep the bottom baseline through locks, responses and selection. The
+   full-screen response dialog and the cockpit own their own geometry. */
+#app #controls:not(.respond){
  margin-inline:var(--hud-side);margin-bottom:var(--hud-top)
+}
+#app #speedbox{margin-bottom:var(--hud-top)}
+#app:has(#start[hidden]):not(:has(.duelTable:not([hidden]))){
+ & #timing:not([hidden]),& #msg,& #actionNote{margin-top:var(--hud-top)}
+ /* The map occupies x=992..1130, y=14..144 beside the phase title. */
+ & #timing:not([hidden]){max-width:364px}
+ & #timing small{line-height:1.3}
+ &:not(:has(#timing:not([hidden]))) #msg{top:152px}
+ & #center{max-width:364px}
+ & #controls:is(.asking,[data-pick]) #hand{
+  /* Preserve the space occupied by #info and #ops plus their gaps. */
+  padding-inline:332px 320px
+ }
 }
 @media(max-width:1100px),(max-height:600px){
  #app #controls:not(.asking,.respond) #ops button,#app #tools:not(.lobby) button,#app #info,#app .worldRail .worldEffect{font-size:20px}
