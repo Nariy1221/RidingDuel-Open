@@ -136,7 +136,7 @@ export function settingsUI(dialog){
  const updates=Array.from(dialog.querySelectorAll('select'),select=>{
   const control={select,name:select.getAttribute('aria-label')||select.parentElement.firstChild.textContent.trim()}
   select.hidden=true
-  const render=select.closest('.stylePicker')?pictureChoices(control,choose,zoom):select.id==='quality'?combo(control):radios(control)
+  const render=select.closest('.stylePicker')?pictureChoices(control,choose,zoom):['quality','songs'].includes(select.id)?combo(control):radios(control)
   let previous
   const update=()=>{
    const state=select.selectedIndex+'-'+select.disabled

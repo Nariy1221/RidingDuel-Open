@@ -126,11 +126,16 @@ article{max-height:825px;overflow:auto}
 <div class="pref"><div>登场跟拍<small>跟随登场怪兽移动镜头</small></div><button id="entryFollow" role="switch"></button></div></div>
 </div>
 <div class="settingsPane" id="soundPage" hidden>
-<h3>对局声音</h3>
-<div class="pref"><div>语音与音效<small>角色台词、引擎声和战斗音效</small></div><button id="sound" role="switch"></button></div>
-<h3>背景音乐</h3>
-<div class="pref"><div>播放音乐<small id="noMusic">未找到音乐。将 MP3 放入游戏的 assets/music 目录后刷新。</small></div><button id="music" role="switch" hidden>开</button></div>
-<label class="musicLevel" hidden>音乐音量<input type="range" id="musicVolume" aria-label="背景音乐音量" min="0" max="100" value="30"><output for="musicVolume">30%</output></label>
+<div class="audioHead"><h3>音量调节</h3><span>对局声音</span><button id="sound" role="switch" aria-label="语音、战斗及引擎声音"></button></div>
+<div class="level"><label for="speechVolume">角色语音</label><input id="speechVolume" type="range" min="0" max="100"><output for="speechVolume"></output><button id="speechMute" aria-label="角色语音静音"></button></div>
+<div class="level"><label for="effectVolume">战斗音效</label><input id="effectVolume" type="range" min="0" max="100"><output for="effectVolume"></output><button id="effectMute" aria-label="战斗音效静音"></button></div>
+<div class="level"><label for="roadVolume">引擎与环境音</label><input id="roadVolume" type="range" min="0" max="100"><output for="roadVolume"></output><button id="roadMute" aria-label="引擎与环境音静音"></button></div>
+<div class="level"><label for="musicVolume">背景音乐</label><input id="musicVolume" type="range" min="0" max="100"><output for="musicVolume"></output><button id="musicMute" aria-label="背景音乐静音"></button></div>
+<div class="audioHead"><h3>背景音乐库 <small id="songCount"></small></h3><button id="folder">打开目录</button><button id="rescan">刷新</button></div>
+<div id="transport" hidden><button id="previous" aria-label="上一首">◀</button><button id="music"></button><button id="next" aria-label="下一首">▶</button><select aria-label="播放曲目" id="songs"></select></div>
+<input type="file" id="files" multiple accept=".mp3,audio/mpeg" hidden>
+<button id="dropMusic">＋　拖入 MP3 或点击选择文件</button>
+<small id="musicStatus" role="status">复制到本机 assets/music，单首最多 64 MB，同名文件保留原曲。</small>
 </div>
 <div id="keyPage" class="settingsPane" hidden><div class="pref quickRow"><div>快捷出牌<small>优先选表侧攻击，自动处理唯一同调素材。多组素材由你选择。</small></div><button id="quick" role="switch"></button></div><div class="settingsCols">
 <div id="keyLeft"></div><div id="keyRight"><div id="fixedKeys"><h3>固定操作</h3>

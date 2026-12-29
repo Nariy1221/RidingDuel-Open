@@ -28,7 +28,33 @@ function gates(){
  follow(speech.gain,live?.87:0,.015)
  follow(eventBus.gain,live?1:0,.012)
 }
-export function output(c){if(!supported)return c.destination;init(c);return speech}
+// Place user levels after dynamic fades and ducking so neither overwrites the other.
+const levels={speech:1,effect:1,road:1}
+const buses=new WeakMap()
+let active
+function bus(c,key){
+ if(!c.createGain)return c.destination
+ let group=buses.get(c)
+ if(!group)buses.set(c,group={})
+ active=group
+ if(!group[key]){
+  const g=group[key]=c.createGain()
+  g.gain.value=levels[key]
+  g.connect(c===ctx?master:c.destination)
+ }
+ return group[key]
+}
+export function setVolume(key,value){
+ if(!Object.hasOwn(levels,key))return
+ levels[key]=clamp(value)
+ const node=active?.[key]
+ if(node){
+  if(node.context.state==='running')node.gain.setTargetAtTime(levels[key],node.context.currentTime,.012)
+  else node.gain.value=levels[key]
+ }
+}
+export function effectOutput(c,key='effect'){init(c);return bus(c,key)}
+export function output(c){if(!supported)return bus(c,'speech');init(c);return speech}
 export function mute(off){enabled=!off;if(off)reset();gates()}
 export function reset(){
  counters.clear();counterSource=null
@@ -98,7 +124,7 @@ export function cue(name,delay=0,valid=()=>true,pan=0,passFx=null){
  p.pan.value=pan
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.005)
  g.gain.setValueAtTime(v,t+dur*.71);g.gain.linearRampToValueAtTime(0,t+dur)
- src.connect(g).connect(p).connect(eventBus)
+ src.connect(g).connect(p).connect(['pass','wall','scrape','crash'].includes(name)?bus(ctx,'road'):eventBus)
  shots.add(src);src.onended=()=>shots.delete(src);src.start(t);src.stop(t+dur)
  if(!['panel','pass','stop'].includes(name))dip=Math.max(dip,t+dur*.84)
  return true
@@ -131,10 +157,12 @@ export function init(c){
  master.threshold.value=-9;master.knee.value=6;master.ratio.value=16;master.attack.value=.002;master.release.value=.15
  master.connect(c.destination)
  speech=c.createGain();drive=c.createGain();eventBus=c.createGain()
- for(const g of [speech,drive,eventBus])g.connect(master)
+ speech.connect(bus(c,'speech'))
+ drive.connect(bus(c,'road'))
+ eventBus.connect(bus(c,'effect'))
  drive.gain.value=0;gates()
  const pressure=pressureBus(ctx,drive)
- space=acoustics(ctx,drive,master,shots,pressure)
+ space=acoustics(ctx,drive,bus(c,'road'),shots,pressure)
  lateralAudio=sideAudio(ctx,pressure,shots)
  for(const [name,hz] of Object.entries({motor:2100,foe:1550,wind:1700,road:3400,edge:4700,rail:5700,flank:1150}))
   layer(name,texture(name==='foe'?'motor':name),hz)
@@ -272,7 +300,7 @@ export function numberRoll(owner,on,settled=false,c=ctx){
    gain.gain.exponentialRampToValueAtTime(.0001,at+.03)
   }
  }
- src.connect(gain).connect(eventBus??c.destination)
+ src.connect(gain).connect(eventBus??effectOutput(c))
  counterSource={src,gain}
  shots.add(src)
  src.onended=()=>shots.delete(src)
@@ -292,7 +320,7 @@ export function dialSound(c,kind){
  gain.gain.value=.0001
  gain.gain.linearRampToValueAtTime(.036,t+.005)
  gain.gain.exponentialRampToValueAtTime(.0001,end)
- src.connect(gain).connect(eventBus??c.destination)
+ src.connect(gain).connect(eventBus??effectOutput(c))
  shots.add(src);src.onended=()=>shots.delete(src)
  src.start();src.stop(end)
 }

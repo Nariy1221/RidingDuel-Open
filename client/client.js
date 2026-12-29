@@ -44,6 +44,11 @@ const pics=images.map(src=>{const im=new Image();im.src=src;return im})
 import {baseCodes} from '../engine/model-cards.mjs'
 const codes=[...baseCodes,0,54343893,100100023,14315573,76103675]
 let db={},models={},msg,game,selected=-1,multi=new Set(),busy=false,fold=false,manual=false,enabled=!watching&&(!split||seat===0),audio,seq=-1
+const soundKey=split?'riding.sound.p'+seat:'riding.sound.solo'
+if(!watching)try{
+ const saved=localStorage.getItem(soundKey)
+ if(saved==='off'||saved==='on')enabled=saved==='on'
+}catch{}
 const keys=new Set()
 const name=id=>db[id]?.name||'盖卡'
 const arr=f=>[0,1].map(f)
@@ -108,7 +113,7 @@ function tone(f=550){
  if(!enabled)return
  audio??=new AudioContext()
  const o=audio.createOscillator(),g=audio.createGain()
- o.connect(g);g.connect(audio.destination);o.frequency.value=f;g.gain.value=.045;g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.18);o.start();o.stop(audio.currentTime+.2)
+ o.connect(g);g.connect(mix.effectOutput(audio));o.frequency.value=f;g.gain.value=.045;g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.18);o.start();o.stop(audio.currentTime+.2)
 }
 function card(code){
  const printed=printedCard(code)
@@ -297,7 +302,7 @@ function receive(a){
  }
  if(!tracks.room&&(a.type==='pace'||a.type==='race'))return
  if(a.type==='pace'){stream.add(a,performance.now());if(a.pass&&!busy)voice(a.pass,true);return}
- if(a.stage)window.parent?.ridingMusic?.countdown?.(a.stage==='count'||(a.stage==='wait'&&!!a.ready?.some(Boolean)))
+ if(a.stage)window.parent?.ridingMusic?.countdown?.(a.stage==='count'||(a.stage==='wait'&&(solo?!!a.ready?.[seat]:!!a.ready?.some(Boolean))))
  if(a.stage==='count'&&msg?.stage!=='count')warmModels(kits.ownMain(),true)
  if(a.type==='race'){
   if(msg.stage!==a.stage)diag.record('race-stage',a.stamp,a.left)
@@ -387,7 +392,7 @@ function showContact(r,jack){
   o.frequency.exponentialRampToValueAtTime(184,t+.24)
   g.gain.setValueAtTime(.14,t)
   g.gain.exponentialRampToValueAtTime(.001,t+.35)
-  o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+.36)
+  o.connect(g);g.connect(mix.effectOutput(audio,'road'));o.start(t);o.stop(t+.36)
  }
 }
 function updateAction(old,g){
@@ -1253,7 +1258,7 @@ table=duelTable({seat,names,media:LOBBY_MEDIA,selection:picks.cockpit,ui,grave,e
  get:()=>({game,world:msg?.world,online:!watching&&msg?.stage==='duel'&&msg.online.every(Boolean),busy:busy||connection.pending,fold})})
 import {musicControl} from './music.js'
 const timing=cockpit({seat,fieldAnchor,grave,choose,send:answer,name,show:info,card:preview,get:()=>({g:game,db,multi,valid:()=>validSum(game.prompt.multi,[...multi]),ready:!busy&&!connection.pending&&msg?.stage==='duel'&&msg.online.every(Boolean),rejected:connection.rejected})})
-const startMusic=musicControl($('music'))
+const startMusic=musicControl($('music'),mix.setVolume,soundKey)
 $('go').onclick=async()=>{
  if(!msg?.online[seat]||msg.stage!=='wait')return
  const request=msg
@@ -1273,7 +1278,7 @@ $('go').onclick=async()=>{
 }
 syncPreferences()
 $('reset').onclick=()=>{$('modal').hidden=true;send('reset')}
-$('sound').onclick=()=>{enabled=!enabled;mix.mute(!enabled);if(!enabled){presentation.cancelWave();silence()}else{audio??=new AudioContext();audio.resume();mix.prepare(audio)};syncPreferences();tone()}
+$('sound').onclick=()=>{enabled=!enabled;try{localStorage.setItem(soundKey,enabled?'on':'off')}catch{say('声音设置仅本次生效')}mix.mute(!enabled);if(!enabled){presentation.cancelWave();silence()}else{audio??=new AudioContext();audio.resume();mix.prepare(audio)};syncPreferences();tone()}
 $('auto').onclick=()=>{manual=false;fold=!fold;window.clearDrive();render()}
 const arrows={ArrowUp:'KeyW',ArrowDown:'KeyS',ArrowLeft:'KeyA',ArrowRight:'KeyD'}
 function transmit(){

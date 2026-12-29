@@ -340,3 +340,32 @@ header .player.r{flex-direction:row}
  #screenPage .styleCards label>div{height:auto;aspect-ratio:1.6}
  #keyPage .keyRow small{display:block;margin:0}
 }
+
+#settings #soundPage{padding:17px 28px}
+#soundPage .audioHead,#transport{display:flex;align-items:center;gap:10px}
+#soundPage .audioHead h3{flex:1;margin:0}
+#soundPage .audioHead span,#musicStatus{font-size:12px;color:#a6c2d2}
+#soundPage .level{display:grid;grid-template-columns:110px 1fr 48px 34px;align-items:center;gap:16px;height:46px}
+#soundPage .level output{text-align:right;font:14px Consolas;color:#a6eee4}
+#soundPage .level input,#settings #soundPage #musicVolume{width:100%;margin:0;max-width:none;accent-color:#77eddc;cursor:pointer}
+#app #soundPage .level button{padding:5px;background:transparent;color:#8ef6e5;border:0}
+#soundPage .level svg{width:20px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#soundPage .level:has([aria-pressed=true]){opacity:.55}
+#soundPage .level+.audioHead{margin:12px 0}
+#app #soundPage #dropMusic{width:100%;padding:17px;background:#133042;border:1px dashed #508793;color:#91e5e0;border-radius:6px}
+#app #soundPage #dropMusic:is(.over,:hover){background:#195160;border-color:#87ffe3}
+#musicStatus{display:block;margin-top:7px;overflow-wrap:anywhere}
+#transport{margin-bottom:10px}
+#app #transport .settingChoice{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-height:590px){
+ #settings #soundPage{padding-block:10px}
+ #soundPage .level{height:38px}
+}
+@media(max-width:680px){
+ #soundPage .level{grid-template-columns:85px minmax(0,1fr) 40px 30px;gap:6px;font-size:12px}
+ #settings #soundPage{padding-inline:12px}
+}
+
+#soundPage .level input[type=range]{appearance:none;height:5px;border:0;border-radius:4px;background:linear-gradient(to right,#72e3d5 var(--level),#2c4658 var(--level))}
+#soundPage .level input::-webkit-slider-thumb{appearance:none;width:13px;height:13px;background:#bafff4;border-radius:50%;box-shadow:0 0 0 3px #4fd6cf38}
+#soundPage .level input:focus-visible{outline:2px solid #fff;outline-offset:6px}
