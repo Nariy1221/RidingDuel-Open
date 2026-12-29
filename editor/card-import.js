@@ -1,8 +1,8 @@
-export function cardImport({$,pool,modeled,images,name,source,deck,refresh}){
+export function cardImport({$,pool,modeled,images,name,source,deck,refresh,single,focus,finished}){
  const dialog=$('artBox'),bar=$('artProgress'),result=$('artResult'),picker=$('artFiles')
  const options=[...dialog.querySelectorAll('input[type=radio]')]
  const start=$('artOpen'),retry=$('artRetry'),stop=$('artStop'),failures=$('artFailures')
- const allowed=new Set(pool)
+ const allowed=new Set(pool),later=$('artLater'),file=$('singleFile')
  let running=false,stopped=false,failed=[],requested=[]
  const selected=()=>options.find(input=>input.checked).value
  function missing(scope){
@@ -19,6 +19,7 @@ export function cardImport({$,pool,modeled,images,name,source,deck,refresh}){
   start.textContent=running?'正在补图…':count?(source?'补齐 '+count+' 张':'选择卡图文件夹'):'已补齐'
   retry.hidden=running||!failed.length
   stop.hidden=!running
+  single.disabled=running
  }
  function reset(){
   failed=[]
@@ -34,7 +35,19 @@ export function cardImport({$,pool,modeled,images,name,source,deck,refresh}){
   else counts()
   dialog.showModal()
  }
- $('artClose').onclick=()=>dialog.close()
+ $('artClose').onclick=later.onclick=()=>dialog.close()
+ dialog.onclose=()=>later.hidden=true
+ // Offer help once per browser origin. Opening the dialog never starts a transfer.
+ const welcome='riding.deck.artPrompt.v1'
+ if(missing('pool').length){
+  let seen=true
+  try{seen=!!localStorage.getItem(welcome);localStorage.setItem(welcome,'1')}catch{}
+  if(!seen){
+   options.find(input=>missing(input.value).length).checked=true
+   later.hidden=false
+   $('getArt').click()
+  }
+ }
  stop.onclick=()=>{stopped=true;stop.disabled=true}
  function request(action,id,body){
   return fetch('/api/card-art/'+action+'/'+id,{method:'POST',headers:{'X-Card-Import':'1'},body,signal:AbortSignal.timeout(25000)})
@@ -60,6 +73,7 @@ export function cardImport({$,pool,modeled,images,name,source,deck,refresh}){
  }
  async function run(ids,files){
   if(running||!ids.length)return
+  later.hidden=true
   running=true;stopped=false;stop.disabled=false
   failed=[]
   failures.hidden=true;failures.replaceChildren()
@@ -76,6 +90,7 @@ export function cardImport({$,pool,modeled,images,name,source,deck,refresh}){
    }catch(e){
     failed.push(id)
     const line=document.createElement('div')
+    line.dataset.id=id
     line.textContent=name(id)+' · '+id+'　'+e.message
     failures.append(line)
     failures.hidden=false
@@ -85,8 +100,46 @@ export function cardImport({$,pool,modeled,images,name,source,deck,refresh}){
    if(done%30===0)await new Promise(resolve=>setTimeout(resolve,0))
   }
   running=false
-  counts();report()
+  counts();report();finished()
   if(!dialog.open)$('toast').textContent='补图'+result.textContent
+ }
+ let target
+ async function one(id,files){
+  if(running||!allowed.has(id)||images[id]?.length)return
+  running=true
+  single.disabled=true
+  single.textContent='正在补图…'
+  $('toast').textContent=''
+  try{
+   images[id]=await save(id,files)
+   failed=failed.filter(item=>item!==id)
+   failures.querySelector('[data-id="'+id+'"]')?.remove()
+   if(failures.hidden===false)result.textContent='剩余失败 '+failed.length+' 张'
+   refresh(id)
+   $('toast').textContent='已补齐「'+name(id)+'」'
+  }catch(e){$('toast').textContent=name(id)+' · '+e.message+'，可再次点击补图'}
+  finally{
+   running=false
+   single.disabled=false
+   single.textContent='补这张卡图'
+   counts();finished()
+  }
+ }
+ single.onclick=()=>{
+  target=focus()
+  if(source)return one(target)
+  file.value=''
+  file.click()
+ }
+ file.onchange=()=>{
+  const input=file.files[0]
+  if(!input)return
+  const num=/^(\d+)\./.exec(input.name)
+  if(num&&Number(num[1])!==target){
+   $('toast').textContent='文件卡号与「'+name(target)+'」不符，请重新选择'
+   return
+  }
+  one(target,new Map([[target,input]]))
  }
  function begin(ids){
   if(running)return

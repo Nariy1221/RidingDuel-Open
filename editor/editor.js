@@ -6,7 +6,10 @@ function btn(label,action,off=false){const b=el('button',label);b.onclick=action
 const data=await fetch('/pool.json').then(r=>r.json()).catch(e=>{$('status').textContent='卡池加载失败，请刷新';throw e})
 const {catalog:db,presets,images}=data
 const modeled=deckModels(data)
-const only=$('onlyModels')
+const only=$('onlyModels'),missingOnly=$('onlyMissing')
+const single=btn('补这张卡图',()=>{})
+single.id='singleArt'
+missingOnly.onchange=search
 only.parentElement.hidden=!modeled.size
 only.onchange=search
 const colors={怪兽:'#eda669',调整:'#7ac7fc',同调:'#f1f4fa',融合:'#bd97fe',高速魔法:'#66debd',普通魔法:'#56cbaa',永续魔法:'#56cbaa',速攻魔法:'#56cbaa',装备魔法:'#56cbaa',仪式魔法:'#56cbaa',陷阱:'#f988ba'}
@@ -34,6 +37,9 @@ function select(id){
  const c=db[id],preview=el('div');preview.id='preview'
  paint(preview,id,el('small',cat(id)),el('b',name(id)),el('span',meta(id)))
  $('details').replaceChildren(preview,el('h2',name(id)),el('small',meta(id)+(modeled.has(id)?' · 有模型':'')+'　#'+id),el('p',c?.desc))
+ single.hidden=!category(c)||!!images[id]?.length
+ single.setAttribute('aria-label','补图 · '+name(id))
+ $('details').querySelector('p').before(single)
  if(c?.type&2&&!c.speed&&!c.world)$('details').append(el('p','高速世界下发动此卡受到 2000 点伤害。盖放或仅发动效果不受此伤害。'))
  if(c?.source)$('details').append(el('small','资料来源 · '+c.source))
  if(c&&!c.speed){
@@ -49,15 +55,16 @@ function search(){
  const q=$('search').value.trim().toLowerCase(),star=+$('level').value
  rows=pool.filter(id=>{
   const c=db[id]
-  return (!only.checked||modeled.has(id))&&(!star||c.level===star)&&(filter==='全部'||filter==='新支援'&&c.support||filter===cat(id)||filter==='怪兽'&&c.type&1)&&[id,c.name,c.en,...(c.aliases||[])].join(' ').toLowerCase().includes(q)
+  return (!missingOnly.checked||!images[id]?.length)&&(!only.checked||modeled.has(id))&&(!star||c.level===star)&&(filter==='全部'||filter==='新支援'&&c.support||filter===cat(id)||filter==='怪兽'&&c.type&1)&&[id,c.name,c.en,...(c.aliases||[])].join(' ').toLowerCase().includes(q)
  })
  const cmp=[null,(a,b)=>db[b].attack-db[a].attack,(a,b)=>db[a].level-db[b].level,(a,b)=>a-b][$('sort').selectedIndex]
  if(cmp)rows.sort(cmp)
  $('total').textContent=rows.length+' / '+pool.length
  $('list').replaceChildren();$('list').scrollTop=0
  if(!rows.length){
-  $('list').append(el('p',only.checked?'当前条件下没有可用的怪兽模型。':'没有匹配项，试试其他关键词或星级。'))
-  if(only.checked)$('list').append(btn('取消模型筛选',()=>{only.checked=false;search()}))
+  $('list').append(el('p',missingOnly.checked?'当前条件下没有缺图的卡。':only.checked?'当前条件下没有可用的怪兽模型。':'没有匹配项，试试其他关键词或星级。'))
+  if(missingOnly.checked)$('list').append(btn('取消缺图筛选',()=>{missingOnly.checked=false;search()}))
+  else if(only.checked)$('list').append(btn('取消模型筛选',()=>{only.checked=false;search()}))
  }
  more(0)
 }
@@ -214,7 +221,14 @@ $('archive').onchange=async e=>{
  }catch(err){note('导入失败 · '+err.message)}
 }
 
-cardImport({$,pool,modeled,images,name,source:data.pictureSource,deck:()=>zones.flatMap(z=>deck[z]),refresh(id){
+cardImport({$,pool,modeled,images,name,source:data.pictureSource,single,focus:()=>focus,finished(){
+ single.hidden=!category(db[focus])||!!images[focus]?.length
+ if(!missingOnly.checked)return
+ const scroll=$('list').scrollTop,count=$('list').querySelectorAll('.row').length
+ search()
+ for(let i=48;i<count&&i<rows.length;i+=48)more(i)
+ $('list').scrollTop=scroll
+},deck:()=>zones.flatMap(z=>deck[z]),refresh(id){
  for(const el of document.querySelectorAll('[data-picture="'+id+'"]')){
   if(el.querySelector('img'))continue
   const fallback=[...el.childNodes].filter(n=>n.nodeName!=='EM')
