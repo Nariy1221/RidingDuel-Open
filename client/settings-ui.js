@@ -1,6 +1,32 @@
+import {pictureChoices} from './settings-pictures.js'
 // Keep the original selects as the source of truth for renderer and network updates.
 export function settingsUI(dialog){
- const pane=dialog.querySelector('.settingsPane')
+ const tabs=[...dialog.querySelectorAll('[role=tab]')]
+ const zoom=dialog.querySelector('#styleZoom')
+ function activate(tab){
+  close()
+  for(const b of tabs){
+   const pane=document.getElementById(b.getAttribute('aria-controls'))
+   b.id=pane.id+'Tab'
+   b.tabIndex=tab===b?0:-1
+   b.setAttribute('aria-selected',String(tab===b))
+   pane.hidden=b!==tab
+   pane.role='tabpanel'
+   pane.setAttribute('aria-labelledby',b.id)
+   if(!pane.hidden)pane.scrollTop=0
+  }
+  dialog.querySelector('#keysFooter').hidden=tab.getAttribute('aria-controls')!=='keyPage'
+  dialog.dispatchEvent(new Event('settingschange'))
+ }
+ tabs.forEach((tab,i)=>{
+  tab.onclick=()=>activate(tab)
+  tab.onkeydown=e=>{
+   if(!['ArrowRight','ArrowLeft','Home','End'].includes(e.key))return
+   e.preventDefault()
+   const at=e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+tabs.length+(e.key==='ArrowRight'?1:-1))%tabs.length
+   activate(tabs[at]);tabs[at].focus()
+  }
+ })
  const menu=document.createElement('div')
  menu.id='settingsList'
  menu.role='listbox'
@@ -108,9 +134,9 @@ export function settingsUI(dialog){
   })
  }
  const updates=Array.from(dialog.querySelectorAll('select'),select=>{
-  const control={select,name:select.parentElement.firstChild.textContent.trim()}
+  const control={select,name:select.getAttribute('aria-label')||select.parentElement.firstChild.textContent.trim()}
   select.hidden=true
-  const render=['track','quality','look'].includes(select.id)?combo(control):radios(control)
+  const render=select.closest('.stylePicker')?pictureChoices(control,choose,zoom):select.id==='quality'?combo(control):radios(control)
   let previous
   const update=()=>{
    const state=select.selectedIndex+'-'+select.disabled
@@ -125,7 +151,7 @@ export function settingsUI(dialog){
  })
  function refresh(){updates.forEach(update=>update())}
  for(const sw of dialog.querySelectorAll('[role=switch]'))
-  if(!sw.hasAttribute('aria-label'))sw.setAttribute('aria-label',sw.parentElement.firstChild.textContent.trim())
+  if(!sw.hasAttribute('aria-label'))sw.setAttribute('aria-label',sw.parentElement.firstChild.firstChild?.textContent||sw.parentElement.firstChild.textContent.trim())
  menu.onmousedown=e=>e.preventDefault()
  dialog.addEventListener('pointerdown',e=>{
   if(open&&!menu.contains(e.target)&&!open.button.contains(e.target))close()
@@ -134,10 +160,11 @@ export function settingsUI(dialog){
   e.stopPropagation()
   if(e.key==='Escape'&&open){e.preventDefault();close()}
  })
- pane.addEventListener('scroll',close)
+ for(const pane of dialog.querySelectorAll('.settingsPane'))pane.addEventListener('scroll',close)
+ activate(tabs[0])
  window.addEventListener('resize',close)
  let timer
- dialog.addEventListener('close',()=>{clearInterval(timer);close()})
+ dialog.addEventListener('close',()=>{clearInterval(timer);close();if(zoom.open)zoom.close()})
  return ()=>{
   refresh()
   clearInterval(timer)
