@@ -2,6 +2,7 @@ import {inkTarget} from '../racing/ink-target.mjs'
 import {installProfiles,validateProfile} from '../effects/profiles.js'
 import {actorFiles,readProfiles} from './actor-files.mjs'
 import {serialize} from '../editor/deck-format.mjs'
+import {pictureImport} from './card-import.mjs'
 import {cardFiles} from './pictures.mjs'
 import {director} from './direction.mjs'
 import {journal} from './journal.mjs'
@@ -26,7 +27,8 @@ import {raceStep} from '../racing/race.mjs'
 import {resolveTrackSpec,wireTrackSpec} from '../racing/track-physics.mjs'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const read=f=>readFileSync(f,'utf8')
-const prints=cardFiles(catalog,pack.files)
+const pictureDir=process.env.RD_PICS_DIR||'../assets/pics'
+const prints=cardFiles(catalog,pack.files,pictureDir)
 const {lobbyMedia}=pack
 const dev=process.env.RD_DEV==='1'
 const bundle=(await build({plugins:[pack.plugin],absWorkingDir:process.cwd(),define:{HAS_RING_SAMPLE:JSON.stringify(pack.files.has("assets/episode150.wav")),RD_LAB:JSON.stringify(dev),LOBBY_MEDIA:JSON.stringify(lobbyMedia),BUILD_INFO:JSON.stringify({rules:rulesVersion.slice(0,12),version:JSON.parse(read('../package.json')).version,started:Date.now(),packFiles:pack.files.size,missingVoice:pack.voices.missing,skipped:pack.skipped,models:pack.embeddedCount}),PACK_NAMES:JSON.stringify(pack.names),PACK_VOICE:JSON.stringify(pack.voices.client),PACK_SOUNDS:JSON.stringify(pack.sounds),CARD_SOURCES:JSON.stringify(prints.sources)},entryPoints:['../client/client.js'],bundle:true,write:false,minify:true})).outputFiles[0].contents
@@ -123,7 +125,9 @@ const nova=process.env.RD_PACK&&pathJoin(process.env.RD_PACK,'895.glb')
 const nova902=!!(nova&&existsSync(nova)&&actorIds.has(99585850)&&createHash('sha256').update(readFileSync(nova)).digest('hex')==='af276bf1db6db239f1c700aac54da4cf2570f98203d86eaff2b1515739e0d13d')
 import {enableNova} from '../racing/beats.mjs'
 if(nova902)enableNova()
-const library=JSON.stringify({star909,star905:!!weights905,nova902,profiles,presets,catalog:displayCatalog,finishes:[...finishes.keys()].filter(code=>catalog[code]?.type&1),actors:[...actorIds],images:prints.sources,models:modelIndex(pack,catalog)})
+const poolData={pictureSource:!!process.env.RD_CARD_IMAGE_URL,star909,star905:!!weights905,nova902,profiles,presets,catalog:displayCatalog,finishes:[...finishes.keys()].filter(code=>catalog[code]?.type&1),actors:[...actorIds],images:prints.sources,models:modelIndex(pack,catalog)}
+let library
+const importPicture=pictureImport(catalog,prints,pictureDir,process.env.RD_CARD_IMAGE_URL,()=>{library=null})
 const preferred=Number(process.env.PORT||5210)
 import {musicHandler} from './music.mjs'
 const music=musicHandler()
@@ -131,6 +135,7 @@ import {movies} from './movies.mjs'
 const archive=movies(process.env.RD_MOVIE_DIR)
 const http=createServer((req,res)=>{
  const url=req.url.split('?')[0]
+ if(url.startsWith('/api/card-art/'))return importPicture(req,res,url)
  if(pack.anime?.has(url))return serveAnime(pack.anime.get(url),req,res)
  if(url.startsWith('/api/replays'))return archive.api(req,res,url,port)
  if(url==='/replays'||url==='/watch'){
@@ -188,10 +193,10 @@ const http=createServer((req,res)=>{
   res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':"attachment; filename="+deckFile.id+".ydk; filename*=UTF-8''"+encodeURIComponent(deckFile.name+'.ydk')})
   return res.end(serialize(deckFile))
  }
- if(url==='/pool.json'||url==='/decks'||url==='/deck-format.mjs'||url==='/editor.js'){
+ if(url==='/pool.json'||url==='/decks'||url==='/deck-format.mjs'||url==='/editor.js'||url==='/card-import.js'){
   const type=url==='/pool.json'?'application/json':url==='/decks'?'text/html':'text/javascript'
   res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store'})
-  return res.end(url==='/pool.json'?library:read('../editor/'+(url==='/decks'?'editor.html':url.slice(1))))
+  return res.end(url==='/pool.json'?(library??=JSON.stringify(poolData)):read('../editor/'+(url==='/decks'?'editor.html':url.slice(1))))
  }
  if(prints.files.has(url)||Object.values(lobbyMedia).includes(url)){
   const path=prints.files.get(url)??pack.files.get(url.slice(1))

@@ -1,9 +1,10 @@
+import {join} from 'node:path'
 import {readdirSync,existsSync,statSync} from 'node:fs'
 // Only advertise catalog entries, never the contents of a hand, deck or set slot.
-export function cardFiles(catalog,pack=new Map()){
+export function cardFiles(catalog,pack=new Map(),dir='../assets/pics'){
  const files=new Map(),sources={}
- const file=name=>pack.get(name)??'../assets/'+name.replace(/^assets\//,'media/')
- const pics=existsSync('../assets/pics')?readdirSync('../assets/pics',{withFileTypes:true}).filter(f=>f.isFile()).map(f=>f.name):[]
+ const file=name=>pack.get(name)??(name.startsWith('pics/')?join(dir,name.slice(5)):null)??'../assets/'+name.replace(/^assets\//,'media/')
+ const pics=existsSync(dir)?readdirSync(dir,{withFileTypes:true}).filter(f=>f.isFile()).map(f=>f.name):[]
  const index=new Map(),customPics=new Map()
  for(const name of pack.keys())if(name.startsWith('pics/'))customPics.set(name.slice(5).split('.')[0].toLowerCase(),name)
  for(const f of pics)if(/^(cover|\d+)\.(jpe?g|png|webp)$/i.test(f))index.set(f.split('.')[0].toLowerCase(),f)

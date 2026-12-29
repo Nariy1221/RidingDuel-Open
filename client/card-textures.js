@@ -1,17 +1,19 @@
 import {category} from '../editor/deck-format.mjs'
+let sources
+export function setCardSources(index){sources=index}
 const ready=new Map()
 const pending=new Map()
 export async function loadCards(ids=[]){
  const keys=new Set(['back','76103675','60800381','63977008',...ids.map(String)])
 
- await Promise.all(Object.entries(CARD_SOURCES).map(async ([key,urls])=>{
+ await Promise.all(Object.entries(sources??CARD_SOURCES).map(async ([key,urls])=>{
   if(!keys.has(key))return
   await fetchPrint(key)
  }))
 }
 function fetchPrint(key){
  if(!pending.has(key))pending.set(key,(async()=>{
-  const urls=CARD_SOURCES[key]
+  const urls=(sources??CARD_SOURCES)[key]
   for(const url of urls){
    const im=new Image()
    im.src=url
@@ -98,7 +100,7 @@ export function frameFallback(icon,d){
 
 export function fillLater(code,canvas){
  const key=String(code)
- if(CARD_SOURCES[key])fetchPrint(key).then(()=>{
+ if((sources??CARD_SOURCES)[key])fetchPrint(key).then(()=>{
   const im=ready.get(key)
   if(im)paintPrint(canvas,im,key)
  })

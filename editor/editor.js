@@ -1,3 +1,4 @@
+import {cardImport} from './card-import.js'
 import {deckModels,coverage,zones,zoneNames,category,section,blank,problems,library,writeLibrary,parseLibrary,storeKey,parseYdk,serialize} from './deck-format.mjs'
 const $=id=>document.getElementById(id)
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
@@ -15,6 +16,7 @@ const cat=id=>category(db[id])||'不可用'
 const name=id=>db[id]?.name||'未知卡 '+id
 const meta=id=>{const c=db[id];return cat(id)+(c?.type&1?'　★'+c.level+'　'+(c.attack<0?'?':c.attack)+' / '+(c.defense<0?'?':c.defense):'')}
 function paint(e,id,...fallback){
+ e.dataset.picture=id
  if(modeled.has(id)){
   e.classList.add('modeled')
   if(!e.title)e.title='有模型'
@@ -211,3 +213,14 @@ $('archive').onchange=async e=>{
   if(persist([...state.list,...added])){options();note('已新增 '+added.length+' 副牌组，原牌组未修改')}
  }catch(err){note('导入失败 · '+err.message)}
 }
+
+cardImport({$,pool,modeled,images,name,source:data.pictureSource,deck:()=>zones.flatMap(z=>deck[z]),refresh(id){
+ for(const el of document.querySelectorAll('[data-picture="'+id+'"]')){
+  if(el.querySelector('img'))continue
+  const fallback=[...el.childNodes].filter(n=>n.nodeName!=='EM')
+  const img=document.createElement('img')
+  img.alt=name(id)
+  img.onload=()=>{for(const n of fallback)n.remove();el.prepend(img)}
+  img.src=images[id][0]
+ }
+}})

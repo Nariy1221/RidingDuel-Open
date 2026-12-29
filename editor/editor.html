@@ -32,12 +32,46 @@ main{display:grid;grid-template-columns:minmax(310px,30fr) minmax(420px,47fr) mi
 #preview.modeled:after{width:23px;height:23px;top:17%;left:-5px;border-radius:4px}
 #stack .coverage{display:flex;align-items:center;gap:4px}
 .coverage:before{background-color:transparent}
+#getArt{color:var(--ice)}
+#artBox{width:min(490px,94vw);padding:22px 24px;background:linear-gradient(145deg,#13283a,#0b1726);color:#edf7ff;border:1px solid #436378;border-top:2px solid var(--ice);border-radius:10px}
+#artBox::backdrop{background:#020812bc}
+#artBox .title button{background:none;border:0;font-size:22px;padding:0 5px}
+#artBox .scopes{display:grid;gap:8px;margin:18px 0 12px}
+.scopes label{display:flex;align-items:center;gap:10px;border:1px solid #30475a;border-radius:6px;padding:12px;background:#0d1b2b;cursor:pointer}
+.scopes label:has(:checked){color:var(--ice);background:#12363e;border-color:#64cbca}
+.scopes input{appearance:none;width:15px;height:15px;border:1px solid #82a4b9;border-radius:50%;cursor:pointer;margin:0;padding:0}
+.scopes input:checked{border-color:var(--ice);background:var(--ice);box-shadow:inset 0 0 0 3px #12363e}
+.scopes span{margin-left:auto;font-variant-numeric:tabular-nums}
+#artBox [hidden]{display:none}
+#artBox small{display:block;line-height:1.7}
+#artBox progress{appearance:none;width:100%;border:0;height:6px;border-radius:4px;background:#294354;overflow:hidden;accent-color:var(--ice)}
+#artBox progress::-webkit-progress-bar{background:#294354}
+#artBox progress::-webkit-progress-value{background:var(--ice)}
+#artFailures{scrollbar-width:thin;scrollbar-color:#467282 transparent}
+#artResult{margin:12px 0 0;color:var(--ice);font-size:14px}
+#artFailures{max-height:96px;overflow:auto;color:#f5c194;font-size:13px;margin-top:6px}
+#artBox .toolbar{margin-top:15px}
+#artOpen{min-width:8em}
+@media(max-width:1300px){header{gap:6px;padding-block:11px}header>*:not(h1){padding:7px 9px;font-size:14px}}
 </style>
-<header><h1>骑乘决斗　/　组卡</h1><select id="library" aria-label="选择卡组"></select><button id="new">新建</button><button id="import">导入 YDK</button><input type=file accept=".ydk,.txt" hidden id="file"><button id="export">导出 YDK</button><button id="backup">备份</button><button id="restore">导入备份</button><input type=file hidden id="archive" accept=".json"><a href="/play?seat=0&solo"  id="play" class="go">单人试玩 ↗</a></header>
+<header><h1>骑乘决斗　/　组卡</h1><select id="library" aria-label="选择卡组"></select><button id="new">新建</button><button id="import">导入 YDK</button><input type=file accept=".ydk,.txt" hidden id="file"><button id="export">导出 YDK</button><button id="getArt">补齐卡图</button><button id="backup">备份</button><button id="restore">导入备份</button><input type=file hidden id="archive" accept=".json"><a href="/play?seat=0&solo"  id="play" class="go">单人试玩 ↗</a></header>
 <main><section><div class="title"><h2>卡池</h2><small id="total"></small><label class="modelFilter" hidden><input type="checkbox" id="onlyModels">仅看有模型</label></div>
 <input id="search" type=search placeholder="卡名、英文名或卡号" autocomplete="off"><nav id="filters"></nav><div class="toolbar"><select id="level" aria-label="星级"><option value="">全部星级</option></select><select id="sort" aria-label="排序"><option>常用优先</option><option>攻击力 ↓</option><option>星级 ↑</option><option>卡号 ↑</option></select></div>
 <div id="list"></div><small>发动非高速魔法卡受到 2000 点伤害，盖放不扣血。场地区由高速世界占用。</small></section>
 <section id="edit"><div class="toolbar"><input id="deckName" aria-label="卡组名称" maxlength="36" placeholder="卡组名称"><button id="save" class="go">保存</button><button id="copy">另存</button></div>
 <div class="stats" id="stats"></div><div id="stack"></div><div id="status"></div><div class="foot"><button id="undo">撤销</button><button id="clear">清空</button><button id="delete">删除存档</button></div><div id="toast" role=status></div></section>
 <aside><div id="details"></div><div id="adjust"></div><div id="hint">点卡片查看详情，点 ＋ 加入。右键点牌组内的卡可移除一张。副卡只随牌表保存，不参与单局。</div></aside></main>
+<dialog id="artBox" aria-labelledby="artHeading">
+<div class="title"><h2 id="artHeading">补齐卡图</h2><button id="artClose" aria-label="关闭">×</button></div>
+<div class="scopes">
+<label><input type="radio" name="range" value="deck" checked>当前卡组<span></span></label>
+<label><input type="radio" name="range" value="model">有模型的怪兽<span></span></label>
+<label><input type="radio" name="range" value="pool">全部卡池<span></span></label>
+</div>
+<small id="artHelp"></small><small>按卡号去重，只补缺图，不替换已有卡图。</small>
+<div id="artResult" role="status"></div><progress id="artProgress" hidden></progress>
+<div id="artFailures" hidden></div>
+<input id="artFiles" type="file" multiple webkitdirectory hidden>
+<div class="toolbar"><button id="artStop" hidden>停止</button><button id="artRetry" hidden>重试失败项</button><button class="go" id="artOpen"></button></div>
+</dialog>
 <script type=module src="/editor.js"></script></html>
