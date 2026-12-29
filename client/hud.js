@@ -209,7 +209,8 @@ export function preload(ctx,key){
   }
   // Countdown has its own short gesture-time budget. Never queue a late
   // opening line over the start signal or wait for a stalled decoder.
-  const sound=PACK_SOUNDS.includes(key)?readAudio(ctx,'/assets/'+key+'.wav',start?400:4000).then(b=>balanceIntro(key,b)).catch(()=>{
+  const url='/assets/'+key+'.wav'
+  const sound=PACK_SOUNDS.includes(key)?(start?readAudio(ctx,url,1000,'high'):readAudio(ctx,url)).then(b=>balanceIntro(key,b)).catch(()=>{
    retryLater(buffers,key,sound)
    return buf
   }):Promise.resolve(buf)

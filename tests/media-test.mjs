@@ -39,7 +39,12 @@ for(const buf of [bad,slow])assert.equal(buf.getChannelData().length,1520)
  let finish
  PACK_SOUNDS.push('start1')
  const audio={...ctx,decodeAudioData:()=>new Promise(resolve=>{finish=resolve})}
+ const request=globalThis.fetch
+ let priority
+ globalThis.fetch=(url,options)=>{priority=options.priority;return request(url,options)}
  const intro=preload(audio,'start1')
+ globalThis.fetch=request
+ assert.equal(priority,'high')
  assert.equal(preload(audio,'start1'),intro)
  const fallback=await intro
  assert.equal(fallback.getChannelData().length,17600)
