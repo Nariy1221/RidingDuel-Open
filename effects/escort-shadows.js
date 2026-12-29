@@ -33,7 +33,9 @@ export function escortShadows(scene){
  let count=0
  function cast(o,space,dir){
   const a=o.roadAnchor
-  if(!a||!space||count===capacity)return false
+  // Only measured actors can use the projected mesh. Others use the
+  // environment's span-based contact shadow until their rig is ready.
+  if(!a||!space||!o.dimensions||count===capacity)return false
   const size=o.scale.x,dim=o.dimensions
   const lift=Math.max(0,a.y)
   const reach=Math.max(.28,Math.min(dim.x*.53,dim.z*.41+dim.y*.2)*size)
