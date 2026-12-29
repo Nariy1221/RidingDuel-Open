@@ -17,6 +17,18 @@ export function fitViewport(){
  }
  return view
 }
+// Clear the entire effects buffer, including the expanded margins. Keep the
+// map and projected effects in the same logical coordinates as the HUD.
+export function beginOverlay(ctx){
+ const {width,height,left,top}=viewport(),canvas=ctx.canvas
+ const scale=Math.min(1,4096/Math.max(width,height))
+ const w=Math.round(width*scale),h=Math.round(height*scale)
+ if(canvas.width!==w)canvas.width=w
+ if(canvas.height!==h)canvas.height=h
+ ctx.resetTransform()
+ ctx.clearRect(0,0,w,h)
+ ctx.setTransform(w/width,0,0,h/height,-left*w/width,-top*h/height)
+}
 export function stagePoint(v){
  const {width,height}=viewport()
  return {x:800+v.x*width/2,y:450-v.y*height/2}

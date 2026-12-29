@@ -1,4 +1,4 @@
-import {stagePoint} from '../client/viewport.js'
+import {stagePoint,beginOverlay} from '../client/viewport.js'
 import {riderView,followChase,setChaseTrack} from './rider-view.js'
 import {startArt,lightArt} from './art-style.js'
 import {mapPass} from './visibility.js'
@@ -260,7 +260,7 @@ export function road(dt,state){
   finishPass(cam,me,foe,cards,dist,curve,null,state);crash.render(f)
   cards.fallFrame(state,me,foe,t,dt)
   cam.updateProjectionMatrix()
-  wind.clearRect(0,0,1600,900)
+  beginOverlay(wind)
   meter.beforeDraw()
   try{
    if(scenery){renderer.autoClear=false;renderer.clear();scenery.renderSky(pass.sky,cam);renderer.clearDepth()}
@@ -416,7 +416,7 @@ export function road(dt,state){
   theatre.overlay(renderer)
   timing.submitted()
  }finally{meter.afterDraw()}
- wind.clearRect(0,0,1600,900)
+ beginOverlay(wind)
  const windFade=stand||state.closeup?0:(1-Math.min(0.65,(state.wide||0)*0.7))
  const windCount=windFade>0?Math.round(52+speedNorm*76+boost*36):0
  for(let j=0;j<windCount;j++){

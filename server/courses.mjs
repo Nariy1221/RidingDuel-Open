@@ -151,7 +151,8 @@ export function loadCourses(get,skipped,art=new Map()){
     contents:path===roadKey?modules.get(path).toString()
      // Keep the approved external road's field, rider and aiming points in
      // the same stage coordinates as the built-in road, after verification.
-     .replace('export function aimPoints()', "import {stagePoint} from '../client/viewport.js'\nexport function aimPoints()")
+     .replace('export function aimPoints()', "import {stagePoint,beginOverlay} from '../client/viewport.js'\nexport function aimPoints()")
+     .replaceAll('wind.clearRect(0,0,1600,900)','beginOverlay(wind)')
      .replace('p,i,x:(v.x+1)*800,y:(1-v.y)*450','p,i,...stagePoint(v)')
      .replaceAll('{x:(1+v.x)*800,y:(1-v.y)*450}','stagePoint(v)')
      // Verified course bundles carry their own older copy of the field raycast.

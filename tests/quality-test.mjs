@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {adapt} from '../racing/quality.js'
-import {viewport,stagePoint,pointerNDC} from '../client/viewport.js'
+import {beginOverlay,viewport,stagePoint,pointerNDC} from '../client/viewport.js'
 import {PerspectiveCamera,Group} from 'three'
 import {projectBody} from '../effects/body-anchor.js'
 assert.deepEqual(viewport(),{width:1600,height:900,left:0,top:0,scale:1,aspect:16/9})
@@ -132,6 +132,15 @@ for(const [w,h,dpr] of [[1600,900,1],[1680,720,1],[1024,768,1],[1280,800,1],[639
  assert.ok(Math.abs(x/y/(w/h)-1)<.003)
  assert.ok(Math.abs(x*y/(960*540)-1)<.003)
  const {width,height,scale,left,top}=viewport()
+ const canvas={},calls=[]
+ beginOverlay({canvas,resetTransform(){calls.push('reset')},clearRect(...r){calls.push(r)},setTransform(...m){calls.push(m)}})
+ assert.deepEqual(calls.slice(0,2),['reset',[0,0,canvas.width,canvas.height]])
+ const [sx,,,sy,dx,dy]=calls[2]
+ // Centre and both expanded corners must map to the same pixels as the world.
+ for(const [u,v] of [[0,0],[.5,.5],[1,1]]){
+  const p=stagePoint({x:2*u-1,y:1-2*v})
+  close(p.x*sx+dx,u*canvas.width);close(p.y*sy+dy,v*canvas.height)
+ }
  close(width*scale,w);close(height*scale,h)
  close(+styles.get('--stage-scale'),scale)
  for(const [k,v] of Object.entries({width,height,left,top}))assert.equal(styles.get('--view-'+k),v+'px')
