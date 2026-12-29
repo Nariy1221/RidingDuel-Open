@@ -1,3 +1,4 @@
+import {readAudio} from './audio-buffer.js'
 import {pressureBus} from './pressure-bus.js'
 import {sideAudio} from './side-audio.js'
 let lateralAudio
@@ -234,15 +235,17 @@ let preparing
 export function prepare(c){
  if(!supported)return
  init(c)
- if(!preparing&&typeof HAS_RING_SAMPLE!=='undefined'&&HAS_RING_SAMPLE){
-  fetch('/assets/episode150.wav').then(r=>r.arrayBuffer()).then(b=>c.decodeAudioData(b))
+ if(!preparing&&!bank.fxepisode150&&typeof HAS_RING_SAMPLE!=='undefined'&&HAS_RING_SAMPLE){
+  readAudio(c,'/assets/episode150.wav')
    .then(b=>{if(b.duration>1)bank.fxepisode150=b}).catch(()=>{})
  }
- if(!preparing)preparing=Promise.all(keys.map(async key=>{
-  const res=await fetch('/assets/fx'+key+'.wav')
-  if(!res.ok)throw Error(key)
-  bank['fx'+key]=await c.decodeAudioData(await res.arrayBuffer())
- })).catch(e=>{console.error('音效载入失败',e);preparing=null})
+ if(!preparing)preparing=Promise.allSettled(keys.map(async key=>{
+  const id='fx'+key
+  if(!bank[id])bank[id]=await readAudio(c,'/assets/'+id+'.wav')
+ })).then(results=>{
+  // Keep successful samples. Retry only missing ones on the next gesture.
+  if(results.some(r=>r.status==='rejected'))preparing=null
+ })
  return preparing
 }
 function trackShot(src,base){

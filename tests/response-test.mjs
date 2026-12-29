@@ -168,7 +168,7 @@ for(const rejoined of [false,true]){
  const go={},sent=[]
  let finish
  const original={stage:'wait',online:[true,true],world:1,ready:[false,true]}
- const ctx={mix:{reset:noop,prepare:noop},msg:original,seat:0,enabled:true,$:()=>go,startMusic:noop,
+ const ctx={readyAttempt:null,mix:{reset:noop,prepare:noop},msg:original,seat:0,enabled:true,$:()=>go,startMusic:noop,
   audio:{resume:()=>new Promise(resolve=>{finish=resolve})},preload:async()=>{},
   send:type=>sent.push(type),say:noop,kits:{options:()=>({})},tracks:{hash:'classic'}}
  vm.runInNewContext(section("$('go').onclick=async", '\nsyncPreferences()'),ctx)
@@ -180,7 +180,31 @@ for(const rejoined of [false,true]){
  assert.equal(go.disabled,true)
  assert.deepEqual(sent,[])
 }
-console.log('PASS disabled during reconnect, no stale ready after audio preload')
+// Optional effects and a suspended device cannot hold either seat hostage.
+// A second click before the acknowledgement must not toggle readiness back.
+for(const seat of [0,1])for(const enabled of [true,false]){
+ const go={},sent=[]
+ let finish,resumes=0
+ const stalled=()=>new Promise(()=>{})
+ const ctx={readyAttempt:null,seat,enabled,$:()=>go,startMusic:noop,say:noop,
+  msg:{stage:'wait',world:1,online:[true,true],ready:[false,false]},
+  audio:{resume(){resumes++;return stalled()}},mix:{reset:noop,prepare:stalled},
+  preload:()=>new Promise(resolve=>{finish=resolve}),kits:{options:()=>({})},
+  send:type=>sent.push(type),tracks:{hash:'classic'}}
+ vm.runInNewContext(section("$('go').onclick=async", '\nsyncPreferences()'),ctx)
+ const loading=go.onclick()
+ assert.equal(resumes,Number(enabled))
+ if(enabled){
+  assert.deepEqual(sent,[])
+  await go.onclick()
+  finish()
+ }
+ await loading
+ await go.onclick()
+ assert.deepEqual(sent,['ready'])
+ assert.ok(go.disabled)
+}
+console.log('PASS disabled during reconnect, no stale ready after audio preload, duplicate or muted unlock')
 
 // Only a free command may add a grave action. Preserve exact instance and prompt.
 {

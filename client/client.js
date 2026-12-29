@@ -270,10 +270,12 @@ const openLab=typeof RD_LAB!=='undefined'&&RD_LAB?()=>import('./lab.js'):null
 const testing=!!openLab&&location.pathname==='/dev'
 const diag=diagnostics(BUILD_INFO,zipSync,strToU8,testing)
 const delivery=liveDelivery(receive,a=>stream.add(a,performance.now()))
+let readyAttempt
 const connection=roomConnection({
  seat,solo,say,record:diag.record,track:()=>tracks.payload(),state:()=>msg,receive:delivery.receive,
  occupied:()=>{globalThis.stageCurtain?.hide();$('start').hidden=true},
  offline:()=>{
+  readyAttempt=null
   delivery.reset();timing.release();msg.online[seat]=false
   keys.clear();manual=false
   $('go').disabled=true
@@ -310,6 +312,12 @@ function receive(a){
  if(a.type==='accelPreview'){extra.previewed(a);return}
  if(a.type==='tune'){extra.receive(a);return}
  if(a.type==='fieldAim'){aim.receive(a);return}
+ if(readyAttempt&&(a.type==='deckError'||a.type==='trackMismatch'||a.stage&&(
+    a.stage!=='wait'||a.world!==readyAttempt.world||a.ready?.[seat]!==readyAttempt.ready||
+    a.track?.hash&&a.track.hash!==readyAttempt.hash))){
+  readyAttempt=null
+  $('go').disabled=!msg?.online[seat]||!tracks.hash
+ }
  if(a.type==='deckError'){say(a.error);return}
  if(a.type==='trackError'){say('赛道配置无效 · '+a.error);return}
  if(a.type==='trackMismatch'){
@@ -346,7 +354,10 @@ function receive(a){
    source.addEventListener('ended',()=>send('movieCue',{id,n,end:true}),{once:true})
   }
  }
- if(!a.still&&a.stage==='count'&&msg?.stage!=='count')voice('start'+a.world)
+ if(!a.still&&a.stage==='count'&&msg?.stage!=='count'){
+  const due=performance.now()+150
+  voice('start'+a.world,false,undefined,()=>watching||msg?.stage==='count'&&msg.online[seat]&&audio.state==='running'&&performance.now()<=due)
+ }
  if(a.track&&!tracks.apply(a.track,false))return
  tracks.update(a.stage)
  const change=a.seq!==seq||(!game&&a.game)
@@ -1291,21 +1302,31 @@ import {musicControl} from './music.js'
 const timing=cockpit({seat,fieldAnchor:slot=>slot.box?s.declarationAnchor?.(slot):fieldAnchor(slot),grave,choose,send:answer,name,show:info,card:preview,get:()=>({g:game,db,multi,valid:()=>validSum(game.prompt.multi,[...multi]),ready:!busy&&!connection.pending&&msg?.stage==='duel'&&msg.online.every(Boolean),rejected:connection.rejected})})
 const startMusic=musicControl($('music'),mix.setVolume,soundKey)
 $('go').onclick=async()=>{
- if(!msg?.online[seat]||msg.stage!=='wait')return
- const request=msg
+ if(!msg?.online[seat]||msg.stage!=='wait'||readyAttempt||$('go').disabled)return
+ const {world,online}=msg,hash=tracks.hash,ready=msg.ready[seat]
  mix.reset()
- if(!msg.ready[seat])startMusic(true)
- const world=msg.world
- if(enabled&&!msg.ready[seat]){
-  $('go').disabled=true
+ if(!ready)startMusic(true)
+ // One request through the server acknowledgement, including a muted seat.
+ const request=readyAttempt={world,hash,ready}
+ $('go').disabled=true
+ if(enabled&&!ready){
   try{
    audio??=new AudioContext()
+   // Unlock on the gesture. Only the bounded countdown cue is on the ready path.
+   audio.resume().catch(()=>{})
+   const intro=preload(audio,'start'+world)
+   mix.prepare(audio)?.catch(()=>{})
    for(const key of typeof PACK_VOICE==="undefined"?[]:PACK_VOICE.bump)preload(audio,key).catch(()=>{})
-   await Promise.all([audio.resume(),mix.prepare(audio),preload(audio,'start'+world)])
-  }catch{say('开场音频不可用，继续起跑')}
-  finally{if(request.online[seat]&&tracks.hash)$('go').disabled=false}
+   await intro
+  }catch{if(readyAttempt===request)say('开场音频不可用，继续起跑')}
  }
- if(request.online[seat]&&msg.stage==='wait'&&msg.world===world){try{send('ready',msg.ready[seat]?{}:{...kits.options(),trackHash:tracks.hash})}catch(e){say(e.message)}}
+ if(readyAttempt!==request)return
+ if(online[seat]&&msg.online[seat]&&msg.stage==='wait'&&msg.world===world&&tracks.hash===hash&&msg.ready[seat]===ready){
+  try{if(send('ready',ready?{}:{...kits.options(),trackHash:hash}))return}
+  catch(e){say(e.message)}
+ }
+ readyAttempt=null
+ if(online[seat]&&msg.online[seat]&&tracks.hash)$('go').disabled=false
 }
 syncPreferences()
 $('reset').onclick=()=>{$('modal').hidden=true;send('reset')}

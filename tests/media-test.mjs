@@ -33,6 +33,20 @@ await new Promise(resolve=>setImmediate(resolve))
 assert.equal(decodedPrint(2).src,'stalled')
 for(const buf of [bad,slow])assert.equal(buf.getChannelData().length,1520)
 
+// The network can complete while Web Audio never finishes decoding.
+// Only the fallback may reach this countdown, even after a late resolution.
+{
+ let finish
+ PACK_SOUNDS.push('start1')
+ const audio={...ctx,decodeAudioData:()=>new Promise(resolve=>{finish=resolve})}
+ const intro=preload(audio,'start1')
+ assert.equal(preload(audio,'start1'),intro)
+ const fallback=await intro
+ assert.equal(fallback.getChannelData().length,17600)
+ finish({duration:8})
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(await preload(audio,'start1'),fallback)
+}
 const owner=new EventTarget(),played=[]
 let timeout
 Object.assign(owner,{Event,Audio:class{
