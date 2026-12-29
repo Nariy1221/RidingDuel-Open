@@ -9,6 +9,8 @@ const modeled=deckModels(data)
 const only=$('onlyModels'),missingOnly=$('onlyMissing')
 const single=btn('补这张卡图',()=>{})
 single.id='singleArt'
+const localArt=btn('从本地选择图片',()=>{})
+localArt.id='localArt'
 missingOnly.onchange=search
 only.parentElement.hidden=!modeled.size
 only.onchange=search
@@ -39,7 +41,7 @@ function select(id){
  $('details').replaceChildren(preview,el('h2',name(id)),el('small',meta(id)+(modeled.has(id)?' · 有模型':'')+'　#'+id),el('p',c?.desc))
  single.hidden=!category(c)||!!images[id]?.length
  single.setAttribute('aria-label','补图 · '+name(id))
- $('details').querySelector('p').before(single)
+ $('details').querySelector('p').before(single,localArt)
  if(c?.type&2&&!c.speed&&!c.world)$('details').append(el('p','高速世界下发动此卡受到 2000 点伤害。盖放或仅发动效果不受此伤害。'))
  if(c?.source)$('details').append(el('small','资料来源 · '+c.source))
  if(c&&!c.speed){

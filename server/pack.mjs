@@ -1,3 +1,4 @@
+import {validateTemplate} from '../editor/card-source.js'
 import {packWarning} from './startup-messages.mjs'
 import {identifyRelease} from './startup-version.mjs'
 import {speedBuild} from './speed988.mjs'
@@ -9,6 +10,26 @@ import {loadCourses} from './courses.mjs'
 import {readMaps,baseCatalog} from './map-pack.mjs'
 import {existsSync,statSync,readFileSync,readdirSync,realpathSync} from 'node:fs'
 import {join,relative,isAbsolute,basename,resolve} from 'node:path'
+
+// Parse optional pack data independently so a bad address never disables the pack.
+export function readCardSource(get,skipped){
+ try{
+  const file=get('card-source.json')
+  if(!file)return ''
+  if(statSync(file).size>8192)throw Error('配置文件超过 8 KB')
+  let config
+  try{config=JSON.parse(readFileSync(file,'utf8').replace(/^\uFEFF/,''))}
+  catch{throw Error('JSON 格式无效')}
+  if(typeof config?.url!=='string')throw Error('url 需要填写字符串')
+  const url=config.url.trim()
+  if(!url)return ''
+  if(url.length>2048||!/^https:\/\//i.test(url))throw Error('需要 HTTPS 网址，长度不超过 2048 字符')
+  return validateTemplate(url)
+ }catch(error){
+  packWarning(skipped,null,'【卡图来源】已忽略素材包中的 card-source.json。对局不受影响，仍可在组卡页配置图源或本地导入。',error.message)
+  return ''
+ }
+}
 
 const array=a=>Array.isArray(a)&&a.length>0
 const image=s=>typeof s==='string'&&s.startsWith('data:image/')
@@ -123,7 +144,7 @@ export function openPack(path){
   const overlays=Object.fromEntries(Object.entries(catalog.overlays??{}).map(([id,t])=>[id,clientTrack(t)]))
   return {...catalog,routes:catalog.routes.map(clientTrack),overlays}
  }
- return {get release(){return identifyRelease(settings,root,get)},anime:courses?.anime?.resources,art,catalog,lobbyMedia,scenes:courses?.scenes,files,sounds,voices,skipped,embeddedCount,cn:get('local/cache/cn.json'),names:names??['青队','橙队'],plugin:{name:'local-media',setup(build){
+ return {get cardSource(){return readCardSource(get,skipped)},get release(){return identifyRelease(settings,root,get)},anime:courses?.anime?.resources,art,catalog,lobbyMedia,scenes:courses?.scenes,files,sounds,voices,skipped,embeddedCount,cn:get('local/cache/cn.json'),names:names??['青队','橙队'],plugin:{name:'local-media',setup(build){
   courses?.install(build)
   build.onLoad({filter:/[\\/]racing[\\/]road\.js$/,namespace:"file"},({path})=>({contents:speedBuild(readFileSync(path,"utf8")),loader:"js"}))
   build.onLoad({filter:/[\\/]racing[\\/]map-data\.mjs$/},()=>({contents:JSON.stringify(clientCatalog()),loader:'json'}))

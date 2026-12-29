@@ -140,9 +140,18 @@ const nova=process.env.RD_PACK&&pathJoin(process.env.RD_PACK,'895.glb')
 const nova902=!!(nova&&existsSync(nova)&&actorIds.has(99585850)&&createHash('sha256').update(readFileSync(nova)).digest('hex')==='af276bf1db6db239f1c700aac54da4cf2570f98203d86eaff2b1515739e0d13d')
 import {enableNova} from '../racing/beats.mjs'
 if(nova902)enableNova()
-const poolData={pictureSource:!!process.env.RD_CARD_IMAGE_URL,star909,star905:!!weights905,nova902,profiles,presets,catalog:displayCatalog,finishes:[...finishes.keys()].filter(code=>catalog[code]?.type&1),actors:[...actorIds],images:prints.sources,models:modelIndex(pack,catalog)}
-let library
-const importPicture=pictureImport(catalog,prints,pictureDir,process.env.RD_CARD_IMAGE_URL,()=>{library=null})
+const poolData={pictureSource:false,star909,star905:!!weights905,nova902,profiles,presets,catalog:displayCatalog,finishes:[...finishes.keys()].filter(code=>catalog[code]?.type&1),actors:[...actorIds],images:prints.sources,models:modelIndex(pack,catalog)}
+let library,activeSource
+function poolResponse(){
+ const source=process.env.RD_CARD_IMAGE_URL?true:pack.cardSource||false
+ if(source!==activeSource){
+  activeSource=source
+  poolData.pictureSource=typeof source==='string'?{packHost:new URL(source).hostname}:source
+  library=null
+ }
+ return library??=JSON.stringify(poolData)
+}
+const importPicture=pictureImport(catalog,prints,pictureDir,process.env.RD_CARD_IMAGE_URL,()=>{library=null},()=>pack.cardSource)
 const preferred=Number(process.env.PORT||5210)
 import {musicHandler} from './music.mjs'
 const music=musicHandler()
@@ -210,10 +219,10 @@ const http=createServer((req,res)=>{
   res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':"attachment; filename="+deckFile.id+".ydk; filename*=UTF-8''"+encodeURIComponent(deckFile.name+'.ydk')})
   return res.end(serialize(deckFile))
  }
- if(url==='/pool.json'||url==='/decks'||url==='/deck-format.mjs'||url==='/editor.js'||url==='/card-import.js'){
+ if(url==='/pool.json'||url==='/decks'||url==='/deck-format.mjs'||url==='/editor.js'||url==='/card-import.js'||url==='/card-source.js'){
   const type=url==='/pool.json'?'application/json':url==='/decks'?'text/html':'text/javascript'
   res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store'})
-  return res.end(url==='/pool.json'?(library??=JSON.stringify(poolData)):read('../editor/'+(url==='/decks'?'editor.html':url.slice(1))))
+  return res.end(url==='/pool.json'?poolResponse():read('../editor/'+(url==='/decks'?'editor.html':url.slice(1))))
  }
  if(prints.files.has(url)||Object.values(lobbyMedia).includes(url)){
   const path=prints.files.get(url)??pack.files.get(url.slice(1))

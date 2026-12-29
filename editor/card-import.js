@@ -1,15 +1,23 @@
-export function cardImport({$,pool,modeled,images,name,source,deck,refresh,single,focus,finished}){
+import {mountCardSource} from './card-source.js'
+
+export function cardImport({$,pool,modeled,images,name,source:serverSource,deck,refresh,single,focus,finished}){
  const dialog=$('artBox'),bar=$('artProgress'),result=$('artResult'),picker=$('artFiles')
  const options=[...dialog.querySelectorAll('input[type=radio]')]
  const start=$('artOpen'),retry=$('artRetry'),stop=$('artStop'),failures=$('artFailures')
  const allowed=new Set(pool),later=$('artLater'),file=$('singleFile')
  let running=false,stopped=false,failed=[],requested=[]
+ let source,sourceLabel
  const selected=()=>options.find(input=>input.checked).value
  function missing(scope){
   const ids=scope==='deck'?new Set(deck()):scope==='model'?modeled:pool
   return [...ids].filter(id=>allowed.has(id)&&!images[id]?.length)
  }
  function counts(){
+  $('sourceTop').disabled=$('pictureConfig').disabled=running
+  if(!running){
+   $('pictureMode').textContent=sourceLabel
+   $('artHelp').textContent=source?'按卡号下载并缓存到本地，每张不超过 5 MB。':'选择包含卡号命名图片的文件夹，例如 44508094.jpg。支持 JPG、PNG、WebP，每张不超过 5 MB。'
+  }
   for(const input of options){
    input.disabled=running
    input.nextElementSibling.textContent='缺 '+missing(input.value).length+' 张'
@@ -19,6 +27,9 @@ export function cardImport({$,pool,modeled,images,name,source,deck,refresh,singl
   start.textContent=running?'正在补图…':count?(source?'补齐 '+count+' 张':'选择卡图文件夹'):'已补齐'
   retry.hidden=running||!failed.length
   stop.hidden=!running
+  $('localArt').hidden=!source
+  $('localArt').disabled=running
+  $('localBatch').hidden=!source||running||!count
   single.disabled=running
  }
  function reset(){
@@ -29,7 +40,14 @@ export function cardImport({$,pool,modeled,images,name,source,deck,refresh,singl
  }
  options[1].parentElement.hidden=!modeled.size
  for(const input of options)input.onchange=reset
- $('artHelp').textContent=source?'使用本机配置的图源，完成后自动更新卡图。':'选择包含卡号命名图片的文件夹，例如 44508094.jpg。支持 JPG、PNG、WebP，每张不超过 5 MB。'
+ mountCardSource($('pictureConfig'),serverSource,(value,label)=>{
+  source=value
+  sourceLabel=label
+  $('sourceTop').dataset.online=String(!!value)
+  $('sourceTop').title=label
+  if(!running)counts()
+ })
+ $('sourceTop').onclick=()=>$('pictureConfig').click()
  $('getArt').onclick=()=>{
   if(!running&&!failed.length)reset()
   else counts()
@@ -49,16 +67,22 @@ export function cardImport({$,pool,modeled,images,name,source,deck,refresh,singl
   }
  }
  stop.onclick=()=>{stopped=true;stop.disabled=true}
- function request(action,id,body){
-  return fetch('/api/card-art/'+action+'/'+id,{method:'POST',headers:{'X-Card-Import':'1'},body,signal:AbortSignal.timeout(25000)})
+ function request(action,id,body,headers={}){
+  return fetch('/api/card-art/'+action+'/'+id,{method:'POST',headers:{'X-Card-Import':'1',...headers},body,signal:AbortSignal.timeout(25000)})
  }
- async function save(id,files){
+ async function save(id,files,origin){
   let blob
   if(files)blob=files.get(id)
   else{
-   const res=await request('source',id)
+   const res=await request('source',id,undefined,typeof origin==='string'?{'X-Card-Source':origin}:{})
    if(res.status===409)return (await request('save',id)).json()
-   if(!res.ok)throw Error('图源暂不可用')
+   if(!res.ok){
+    const status=res.headers.get('X-Image-Status')
+    const message={403:'图源地址不可用或被拒绝',404:'没有配置图源，请刷新组卡页',413:'超过 5 MB',415:'图源返回的内容不是支持的图片',429:'正在补图，请稍后重试',504:'图源响应超过 15 秒'}
+    const error=new Error(status?'图源返回 HTTP '+status:message[res.status]||'本机服务无法连接图源')
+    error.unreadable=!status&&[403,404,502,504].includes(res.status)
+    throw error
+   }
    blob=await res.blob()
   }
   if(!blob)throw Error('未找到文件')
@@ -79,13 +103,14 @@ export function cardImport({$,pool,modeled,images,name,source,deck,refresh,singl
   failures.hidden=true;failures.replaceChildren()
   bar.max=ids.length;bar.value=0;bar.hidden=false
   counts()
+  const batchSource=source
   let done=0
   const report=()=>result.textContent=(stopped?'已停止':done===ids.length?'完成':'进度')+' '+done+' / '+ids.length+'　已补 '+(done-failed.length)+'　失败 '+failed.length
   report()
   for(const id of ids){
    if(stopped)break
    try{
-    images[id]=await save(id,files)
+    images[id]=await save(id,files,batchSource)
     refresh(id)
    }catch(e){
     failed.push(id)
@@ -94,6 +119,10 @@ export function cardImport({$,pool,modeled,images,name,source,deck,refresh,singl
     line.textContent=name(id)+' · '+id+'　'+e.message
     failures.append(line)
     failures.hidden=false
+    if(e.unreadable){
+     stopped=true
+     line.textContent+='。已停止批量请求，剩余卡片仍可从文件夹导入。'
+    }
    }
    bar.value=++done
    report()
@@ -107,17 +136,17 @@ export function cardImport({$,pool,modeled,images,name,source,deck,refresh,singl
  async function one(id,files){
   if(running||!allowed.has(id)||images[id]?.length)return
   running=true
-  single.disabled=true
+  counts()
   single.textContent='正在补图…'
   $('toast').textContent=''
   try{
-   images[id]=await save(id,files)
+   images[id]=await save(id,files,source)
    failed=failed.filter(item=>item!==id)
    failures.querySelector('[data-id="'+id+'"]')?.remove()
    if(failures.hidden===false)result.textContent='剩余失败 '+failed.length+' 张'
    refresh(id)
    $('toast').textContent='已补齐「'+name(id)+'」'
-  }catch(e){$('toast').textContent=name(id)+' · '+e.message+'，可再次点击补图'}
+  }catch(e){$('toast').textContent=name(id)+' · '+id+' · '+e.message+(e.unreadable?'。可从本地选择图片。':'')}
   finally{
    running=false
    single.disabled=false
@@ -125,9 +154,10 @@ export function cardImport({$,pool,modeled,images,name,source,deck,refresh,singl
    counts();finished()
   }
  }
- single.onclick=()=>{
+ single.onclick=()=>source?one(focus()):chooseFile()
+ $('localArt').onclick=chooseFile
+ function chooseFile(){
   target=focus()
-  if(source)return one(target)
   file.value=''
   file.click()
  }
@@ -141,9 +171,9 @@ export function cardImport({$,pool,modeled,images,name,source,deck,refresh,singl
   }
   one(target,new Map([[target,input]]))
  }
- function begin(ids){
+ function begin(ids,local=false){
   if(running)return
-  if(source)return run(ids)
+  if(source&&!local)return run(ids)
   requested=ids
   picker.value=''
   picker.click()
@@ -156,6 +186,7 @@ export function cardImport({$,pool,modeled,images,name,source,deck,refresh,singl
   }
   run(requested,files)
  }
+ $('localBatch').onclick=()=>begin(missing(selected()),true)
  start.onclick=()=>begin(missing(selected()))
  retry.onclick=()=>begin([...failed])
 }
