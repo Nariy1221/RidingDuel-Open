@@ -87,7 +87,8 @@ export function loadCourses(get,skipped,art=new Map()){
    else if(file!=='effects/formation.js')modules.set(resolve(base,file),bytes)
   }
   let anime
-  if(supportsArt(get,art)){
+  const useArt=supportsArt(get,art)
+  if(useArt){
    if(art.has("duel-district.js"))anime=readAnime(get,skipped)
    for(const [name,bytes] of art)if(name.endsWith('.js'))modules.set(resolve(base,'racing',name),bytes)
   }
@@ -136,7 +137,7 @@ export function loadCourses(get,skipped,art=new Map()){
   if(modules.has(roadKey))modules.set(roadKey,speedBuild(modules.get(roadKey).toString()
    .replace('state.wiiRoof=wii.enabled?', 'state.escortPortal=null;state.wiiRoof=wii.enabled?')
    .replace('course:wii.enabled?wii:null','course:wii.enabled?wii:null,pavement:typeof anime!=="undefined"&&anime&&world?world.pavement:null')
-   .replace('mapPass(renderer,scene,()=>scenery?.root??batches)','mapPass(renderer,scene,()=>scenery?.root??batches,roadsideView)')))
+   .replace('mapPass(renderer,scene,()=>scenery?.root??batches)','mapPass(renderer,scene,()=>scenery?.root??batches,roadsideView)'),anime?'anime':useArt?'art':'enhanced'))
   return {scenes,data,anime,install(build){
    build.onResolve({filter:/[.]m?js$/},args=>{
     if(!args.path.startsWith('.'))return

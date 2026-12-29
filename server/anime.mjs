@@ -10,12 +10,18 @@ const prefix='/wrgp-anime/'
 // Admit the complete matching set or none of it. Keep verified bytes pinned
 // so a change on disk cannot replace a module or desync the route mid-session.
 export function readAnime(get,skipped){
+ let missing
  try{
   if(!get(folder))return
   const resources=new Map()
   let route,road
   for(const [name,digest] of Object.entries(files)){
-   const bytes=readFileSync(get(folder+'/'+name))
+   const key=folder+'/'+name,path=get(key)
+   if(!path){
+    missing=key
+    throw Error('Missing animation asset: '+key)
+   }
+   const bytes=readFileSync(path)
    if(createHash('sha256').update(bytes).digest('hex')!==digest)throw Error(name)
    if(name==='route.json')route=JSON.parse(bytes)
    else if(name==='road.js')road=bytes
@@ -26,7 +32,7 @@ export function readAnime(get,skipped){
   return {resources,route,road}
  }catch(error){
   skipped.push('wrgp-anime')
-  packWarning(skipped,null,'动画赛道缺失或校验失败，保留原有地图',error)
+  packWarning(skipped,missing,'动画赛道缺失或校验失败，保留原有地图',error)
  }
 }
 

@@ -23,7 +23,7 @@ const effects={
 // Only print playability after the server has bound its port. Report actual
 // choices, not an assumed total for a particular edition of the pack.
 export function startupMessages(status,pack,routeCount){
- const {game,label,wrongGame,wrongPack,targetGame}=status
+ const {game,label,wrongGame,wrongPack,basicModels,targetGame}=status
  const lines=['游戏本体 '+game+'  |  素材包 '+label+'  |  可选路线 '+routeCount+' 个']
  if(label==='未启用')lines.push('【可继续游玩】基础模式。要使用素材包，请改用 StartPack.cmd。')
  const skipped=new Set(),groups=new Map()
@@ -41,6 +41,7 @@ export function startupMessages(status,pack,routeCount){
    '【建议】将完整素材包解压到游戏目录，确认 Pack 与 StartPack.cmd 同级后重启。')
   return lines
  }
+ if(basicModels&&!wrongPack)lines.push('【可继续游玩】素材包版本偏旧，原配游戏 '+targetGame+'。部分怪兽使用基础模型，可换用配套完整包查看精修效果。')
  const issues=[...skipped].map(k=>effects[k]??'部分扩展素材未加载')
  if(wrongGame||wrongPack||issues.length){
   const reason=wrongGame?'游戏本体版本偏旧':wrongPack?'素材包版本偏旧':'部分素材缺失或未通过校验'

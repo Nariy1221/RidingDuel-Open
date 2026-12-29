@@ -6,7 +6,7 @@ import {join} from 'node:path'
 // never trust a folder name or use this hint to authorize loading an asset.
 const legacy=new Map([
  ['4d735b1d65bc1f96f486c5f8c270ea168a207c38b037a52fd93119ec9d8a03aa',
-  {version:'1.1.0',target:'0.9.0',layout:'75cadb7788b46f4a0ba4a95125ca9373b5833b92dcbdc22304d160c173da49a6'}],
+  {version:'1.1.0',target:'0.9.0',basicModels:true,layout:'75cadb7788b46f4a0ba4a95125ca9373b5833b92dcbdc22304d160c173da49a6'}],
  ['479dbc4819934d5a062ef8ea539211d09210024c441f3bd07a4cd6869fca25b3',
   {version:'0.13.0',target:'0.13.0',layout:'033f06230a2730e37ed728d679fed09746e9e38f3badadca70533f307b29e5db'}]
 ])
@@ -55,7 +55,7 @@ function compare(a,b){
 
 export function startupStatus(game,pack,requested){
  const build=parse(game)
- let label=requested?'未知':'未启用',wrongGame=false,wrongPack=false,targetGame
+ let label=requested?'未知':'未启用',wrongGame=false,wrongPack=false,basicModels=false,targetGame
  if(requested){
   const r=pack.release
   if(pack.skipped?.includes('pack'))label='未加载'
@@ -65,6 +65,9 @@ export function startupStatus(game,pack,requested){
    targetGame='v'+target
    if(build){
     const diff=compare(build,parse(target))
+    // This historical core predates the refined models. Its roads can
+    // still be fully compatible, so keep the hint separate from mismatch.
+    basicModels=diff>0&&!!r.historic.basicModels
     wrongGame=diff<0
     wrongPack=diff>0&&pack.skipped?.includes('enhanced')
    }
@@ -78,7 +81,7 @@ export function startupStatus(game,pack,requested){
    }
   }
  }
- return {game:build?'v'+game:'未知',label,wrongGame,wrongPack:!!wrongPack,targetGame}
+ return {game:build?'v'+game:'未知',label,wrongGame,wrongPack:!!wrongPack,basicModels,targetGame}
 }
 
 export function versionLine(game,pack,requested){

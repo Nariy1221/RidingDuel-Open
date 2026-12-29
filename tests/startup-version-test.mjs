@@ -30,6 +30,11 @@ assert.match(output({},1,false),/基础模式/)
 assert.match(output({skipped:['pack'],packIssue:'找不到素材包目录'}),/找不到素材包目录.*\n.*可以继续游玩.*\n.*StartPack/)
 const old={release:{historic:{version:'1.1.0',target:'0.9.0'},original:true},skipped:['enhanced','track:wii-city']}
 assert.match(output(old,9),/可选路线 9 个.*\n.*游戏 v0\.9\.0.*\n.*Wii 赛道未加载/)
+const restored={release:{historic:{...old.release.historic,basicModels:true},original:true},skipped:[]}
+assert.match(output(restored,22),/22 个.*\n.*可继续游玩.*素材包版本偏旧.*v0\.9\.0.*基础模型/)
+assert.doesNotMatch(output(restored,22),/Wii 赛道未加载|未通过校验/)
+assert.doesNotMatch(notice(restored.release),/mismatch/)
+assert.equal(startupStatus('0.9.0',restored,true).basicModels,false)
 const current={release:{historic,original:true},skipped:[]}
 assert.equal(output(current,23).split('\n').length,1)
 const partial=output({...current,skipped:['art','enhanced']},9)
