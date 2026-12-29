@@ -98,7 +98,7 @@ export function placeLabels(){
    v.setFromMatrixPosition(tag.matrixWorld).applyMatrix4(cam.matrixWorldInverse)
    if(v.z>=-.1)continue
    const f=-cam.projectionMatrix.elements[5]/v.z
-   const h=f*tag.scale.y*o.scale.y,w=f*tag.scale.x*o.scale.x/cam.aspect
+   const h=f*tag.scale.y*o.scale.y,w=-cam.projectionMatrix.elements[0]*tag.scale.x*o.scale.x/v.z
    v.applyMatrix4(cam.projectionMatrix)
    const row=placed[n]??={}
    let y=v.y
