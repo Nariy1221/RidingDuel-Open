@@ -4,7 +4,7 @@ import {startClient} from './startup.js'
 startClient(async prints=>{
  const {launch}=await import('./client.js')
  return launch(prints)
-}).catch(error=>{
+},parent!==window&&location.pathname==='/play'?()=>parent.waitForInitialPrints?.(window):null).catch(error=>{
  window.stageCurtain.hide()
  console.error('游戏启动失败',error)
  const msg=document.getElementById('msg')

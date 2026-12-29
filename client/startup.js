@@ -9,14 +9,14 @@ export function attachStartup(log){
  for(const entry of early)log(...entry)
  early.length=0
 }
-export function startClient(open){
+export function startClient(open,join){
  const start=performance.now()
  const prints=loadCards([511600373,511600374],(...entry)=>record(...entry))
   .then(()=>record('startup-prints',Math.round(performance.now()-start)))
  // A missing print must not serialize the full lobby timeout with scene loading.
  // The client still joins the original batch before opening the room.
  let timer
- return Promise.race([prints,new Promise(resolve=>{timer=setTimeout(resolve,350)})])
+ return Promise.race([join?prints.then(join):prints,new Promise(resolve=>{timer=setTimeout(resolve,350)})])
   .finally(()=>clearTimeout(timer))
   .then(()=>open(prints))
 }

@@ -15,6 +15,18 @@ nav,main{display:flex;align-items:center;justify-content:center;gap:12px}nav{hei
 <main><iframe title="左侧" src="/play?seat=0"></iframe><iframe title="右侧" src="/play?seat=1"></iframe></main>
 <script>
 const frames2=[...document.querySelectorAll('iframe')]
+// Both initial frames share a renderer thread. Exchange only readiness,
+// never card identities or deck contents. Each child bounds its own wait.
+const openingSeats=new Set()
+let releaseSeats
+const openings=new Promise(resolve=>{releaseSeats=resolve})
+function waitForInitialPrints(source){
+ const seat=frames2.findIndex(frame=>frame.contentWindow===source)
+ if(seat<0)return
+ openingSeats.add(seat)
+ if(openingSeats.size===frames2.length)releaseSeats()
+ return openings
+}
 function view(s){
  document.querySelector('main').className=s===2?'':'single'
  frames2.forEach((f,i)=>f.hidden=s!==2&&s!==i)
