@@ -1,3 +1,4 @@
+import {original} from './legacy-decks.mjs'
 import {presets} from '../engine/decks.mjs'
 import {prepareReplay} from '../server/rollbacks.mjs'
 import {Duel} from '../engine/engine.mjs'
@@ -115,7 +116,7 @@ export function scenario(key,record){
  if(!Object.hasOwn(cases,key))return
  const [ids,a,b,initial,ops]=cases[key]
  const decks=ids.map((id,i)=>{
-  const d=presets[id],main=d.main.slice(),top=[...(i?b:a)]
+  const d=id===5?{...presets[id],...original[1]}:presets[id],main=d.main.slice(),top=[...(i?b:a)]
   if(simultaneous)top.splice(0,top.length,...(i?[49881766,mirror,97021916,41197012,t]:[56410040,20932152,9365703,53855409,63977008,57421866]))
   if(group)top.splice(0,top.length,...(i?[97021916,100100078,cyclone,41197012,49881766,t]:[40975574,52589809,trial==='callWind'?call:41197012,['triggerRed','rugTwins'].includes(trial)?40975574:97021916,draw]))
   if(back&&!i)top[5]=call
