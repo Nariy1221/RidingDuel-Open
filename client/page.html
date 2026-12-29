@@ -37,8 +37,18 @@ header{position:absolute;top:24px;left:34px;right:34px;display:flex;justify-cont
 .card span{position:absolute;right:4px;top:24px;background:#030921dd;padding:2px 6px;color:white;font:16px Arial}
 #slots{position:absolute;bottom:217px;left:50%;transform:translateX(-50%);display:flex;gap:6px;white-space:nowrap}
 #slots button{font-size:17px;padding:10px 14px;min-width:108px;border-color:#6bfaff;color:#83faff}
-#modal{position:absolute;inset:0;background:#030819ad;display:grid;place-items:center;z-index:9}
+/* Block the full screen, keeping the dialog centred in logical space. */
+#modal,#app #controls.respond,#linkStage:before{inset:var(--view-top,0px) var(--view-left,0px)}
+#panel{max-height:calc(var(--view-height,900px) - 48px);overflow:auto}
+#modal{position:absolute;background:#030819ad;display:grid;place-items:center;z-index:200}
 article{width:690px;background:#0b1730;border:1px solid #83d5ef;padding:32px 42px;line-height:1.7;border-radius:12px}
+@media(max-width:900px){
+ #app #panel{width:min(1450px,calc(var(--view-width,1600px) - 60px));font-size:clamp(22px,calc(14px / var(--stage-scale,1)),46px);line-height:1.5}
+ #app #panel :is(p,button){font-size:inherit}
+ #app #panel{display:flex;flex-direction:column}
+ #app #panel p{overflow:auto;margin:12px 0;scrollbar-width:thin}
+ #app #panel :is(h2,button){flex:none}
+}
 article h2{margin:0;color:#74faff}article p{font-size:20px}article button{width:100%}
 /* Paint the edge once and fade its layer, without animating a viewport-sized blur. */
 #impact.hit::before{content:"";position:absolute;inset:0;box-shadow:inset 0 0 230px var(--hit);animation:flash .45s ease-out both}

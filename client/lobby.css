@@ -90,7 +90,8 @@
 #start :is(#w1,#w2).on strong{color:var(--ice)}
 #app #start #go{position:absolute;bottom:0;width:100%;height:74px;background:var(--ice);color:#051c24;font-size:29px;letter-spacing:4px;clip-path:polygon(4% 0,100% 0,100% 78%,96% 100%,0 100%,0 22%)}
 #go:after{content:"  »";font-size:34px}
-#kitShade{position:absolute;inset:0;z-index:3;background:linear-gradient(90deg,#030819dc 0 62%,transparent 67%);display:grid;place-items:center;padding-right:510px}
+/* Cover the margins while leaving the pilot column undimmed. */
+#kitShade{position:absolute;inset:var(--view-top,0px) var(--view-left,0px);z-index:3;background:linear-gradient(90deg,#030819dc 0 calc(50% + 192px),transparent calc(50% + 272px));display:grid;place-items:center;padding-right:510px}
 #kitBox{display:block;background:#09192cfb;width:745px;box-shadow:0 24px 100px #020512;border-top:3px solid var(--ice);padding:30px 35px}
 .kitTabs{gap:30px;border-bottom:1px solid #2c465b;padding:20px 0 0}
 #app #start .kitTabs button{padding-bottom:10px;color:#bacadf}

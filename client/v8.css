@@ -41,7 +41,7 @@
 #linkStage{position:absolute;inset:0;pointer-events:none;z-index:6;--ease:cubic-bezier(.2,.76,.21,1);--ice:#87fff4;--gold:#ffdf95}
 #linkStage.dust910:is([data-mode=build],[data-mode=resolve]){transform:translate(29%,-4%) scale(.59)}
 #linkStage.dust910:is([data-mode=build],[data-mode=resolve]):before{opacity:0}
-#linkStage:before{content:"";position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,#061628c9,transparent 70%);transition:opacity .26s}
+#linkStage:before{content:"";position:absolute;opacity:0;background:radial-gradient(ellipse at center,#061628c9,transparent 70%);transition:opacity .26s}
 #linkStage:is([data-mode=resolve],[data-mode=build]):before{opacity:1}
 #linkStage .face{position:absolute;left:calc(50% - 106px);top:calc(50% - 152px);opacity:0;transition:transform .33s var(--ease),opacity .22s,filter .26s;filter:brightness(.72);--light:var(--ice)}
 #linkStage .face.lead{filter:brightness(1)}
@@ -716,6 +716,7 @@ use.attackEdge,use.attackGlow{--attack-tip:none}
 #app .worldRail,#app #large:not(.worldCard),#app #speedbox{margin-left:var(--hud-side)}
 #app .worldRail,#app #large:not(.worldCard){margin-top:var(--hud-top)}
 #app #logTab{right:var(--view-left,0px)}
+#app #log{right:calc(16px + var(--view-left,0px))}
 #app #controls:not(.asking,.respond,.handOnly,[data-pick]){
  margin-inline:var(--hud-side);margin-bottom:var(--hud-top)
 }

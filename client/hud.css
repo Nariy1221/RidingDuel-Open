@@ -104,7 +104,7 @@ header .player.r{flex-direction:row}
 #contact{font-variant-numeric:tabular-nums;letter-spacing:1px}
 
 /* Center response choices in the same 1600 x 900 cockpit as the board. */
-#app #controls.respond{position:absolute;inset:0;display:grid;place-items:center;z-index:8;background:radial-gradient(ellipse,#05122048,#020c19b5);pointer-events:auto}
+#app #controls.respond{position:absolute;display:grid;place-items:center;z-index:8;background:radial-gradient(ellipse,#05122048,#020c19b5);pointer-events:auto}
 #app #controls.respond :is(#hand,#info),#app:has(.respond:not([hidden])) #large{display:none}
 #app #controls.respond #ops{width:740px;max-height:710px;min-height:0;background:linear-gradient(125deg,#112739f7,#061322fc 72%);border:1px solid #658da688;border-top:3px solid var(--ice);border-radius:6px;box-shadow:0 20px 65px #0008;padding:22px 26px;color:#f3f9ff;text-align:left}
 .respond header,.respond footer{display:flex;align-items:center;gap:14px}
