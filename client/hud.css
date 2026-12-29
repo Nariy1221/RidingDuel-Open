@@ -341,6 +341,17 @@ header .player.r{flex-direction:row}
  #keyPage .keyRow small{display:block;margin:0}
 }
 
+#settings #screenPage{padding-block:12px}
+#screenPage .stylePicker h2{margin-bottom:7px}
+#screenPage .lighting{margin-top:11px}
+#screenPage .lighting .styleCards{grid-template-columns:repeat(3,minmax(0,1fr))}
+#screenPage .stylePicker:not(.textOnly) p,#screenPage .stylePicker:not(.textOnly) em{display:none}
+#screenPage .styleCards label>div{height:96px;margin-bottom:4px}
+#screenPage .lighting:not(.textOnly) .styleCards em{display:inline;margin-left:8px}
+#screenPage .lighting .styleCards img{width:149%;transform:translate(-47%,-60%)}
+#screenPage .styleCards label{padding-bottom:4px}
+#screenPage .pref{min-height:47px}
+#screenPage #lightNote{margin-top:9px;font-size:12px;color:#b0ccd8}
 #settings #soundPage{padding:17px 28px}
 #soundPage .audioHead,#transport{display:flex;align-items:center;gap:10px}
 #soundPage .audioHead h3{flex:1;margin:0}
@@ -358,14 +369,25 @@ header .player.r{flex-direction:row}
 #transport{margin-bottom:10px}
 #app #transport .settingChoice{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-height:590px){
+ #screenPage .styleCards label>div{height:78px}
+ #settings #screenPage{padding-block:8px}
+ #screenPage .stylePicker h2{margin-bottom:4px}
+ #screenPage .lighting{margin-top:6px}
+ #screenPage #lightNote{margin-top:5px}
+ #screenPage .pref{min-height:44px}
+ #screenPage .textOnly .styleCards label{padding-block:11px}
  #settings #soundPage{padding-block:10px}
  #soundPage .level{height:38px}
 }
 @media(max-width:680px){
  #soundPage .level{grid-template-columns:85px minmax(0,1fr) 40px 30px;gap:6px;font-size:12px}
  #settings #soundPage{padding-inline:12px}
+ #screenPage .lighting .styleCards label>div{height:60px}
+ #screenPage .lighting .styleCards img{height:100%;object-fit:cover}
 }
 
 #soundPage .level input[type=range]{appearance:none;height:5px;border:0;border-radius:4px;background:linear-gradient(to right,#72e3d5 var(--level),#2c4658 var(--level))}
 #soundPage .level input::-webkit-slider-thumb{appearance:none;width:13px;height:13px;background:#bafff4;border-radius:50%;box-shadow:0 0 0 3px #4fd6cf38}
 #soundPage .level input:focus-visible{outline:2px solid #fff;outline-offset:6px}
+
+@media(max-width:840px){#screenPage .lighting:not(.textOnly) .styleCards em{display:none}}

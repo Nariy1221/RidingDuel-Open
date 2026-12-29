@@ -99,13 +99,14 @@ article{max-height:825px;overflow:auto}
 <div class="settingsPane" id="screenPage">
 <div class="stylePicker"><select id="artStyle" hidden aria-label="美术风格">
 <option value="0">原版</option><option value="1">动画还原</option><option value="2">现代动画</option><option value="3" selected>半写实</option></select></div>
+<div class="stylePicker lighting"><select id="environment" aria-label="赛道光影">
+<option value="0">关闭</option><option value="1">环境融合</option><option value="3" selected>环境与战斗光照</option></select></div>
+<div id="lightNote"></div>
 <div class="pref"><div>画质<small>影响画面清晰度和运行流畅度</small></div><select id="quality" aria-label="画质">
 <option value="auto">自动</option><option value="low">流畅 · 540p</option><option value="medium">均衡 · 720p</option>
 <option value="high">高清 · 900p</option><option value="fullhd">全高清 · 1080p</option>
 <option value="ultra">超清 · 1440p</option><option value="max">4K · 2160p</option>
 </select></div>
-<div class="pref"><div>赛道光影<small id="lightNote"></small></div><select id="environment" aria-label="赛道光影">
-<option value="0">关闭</option><option value="1">环境融合</option><option value="3" selected>环境与战斗光照</option></select></div>
 <div class="switchRow">
 <div class="pref"><div>气流线<small>高速时掠过车身的气流</small></div><button id="airflow" role="switch"></button></div>
 <div class="pref"><div>速度尾迹<small>车后留下的速度轨迹</small></div><button id="trail" role="switch"></button></div></div>
