@@ -11,6 +11,9 @@ export const castRelease=.62
 export function castFrame(t){
  return Math.round(t<castRelease?140*t/castRelease:Math.min(195,140+55*(t-castRelease)/.42))
 }
+// Keep the initial reach under the last 350 ms of the board.
+export const turnBoardMs=Math.round(37*1000/24)
+export const turnDrawDelay=turnBoardMs-350
 export const drawRate=60*1.6
 // Wrist velocity peaks relative to frame 180. Last audible 10 ms window at -35 dB relative to peak RMS, excluding trailing silence.
 export const drawPeak=seat=>seat?135:130

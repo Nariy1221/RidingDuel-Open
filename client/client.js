@@ -68,11 +68,12 @@ try{
 // The old full preset forced airflow, with the same lighting as mode 3.
 if(looks.environment===2){looks.environment=3;looks.airflow=true}
 const params20=new URLSearchParams(location.search)
-const showPrefs={mode:'standard',follow:false,shake:0,impact:true}
+const showPrefs={mode:'standard',follow:false,shake:0,impact:true,board:true}
 try{
  const saved=localStorage.ridingTempo
  if(['full','standard','fast'].includes(saved))showPrefs.mode=saved
  if([0,.26,1,1.65].includes(+localStorage.ridingShake))showPrefs.shake=+localStorage.ridingShake
+ showPrefs.board=localStorage.ridingBoard!=='off'
  showPrefs.impact=localStorage.ridingImpact!=='off'
  showPrefs.follow=localStorage.ridingEntryFollow==='on'
 }catch{}
@@ -342,6 +343,7 @@ function receive(a){
  if(!msg||!msg.online[seat])$('go').disabled=!a.online[seat]
  diag.state?.(a,seat)
  connection.sync(a,change)
+ if(change||a.stage!=='duel')turnPanel.close()
  msg=a;seq=a.seq
  if(!watching&&!a.online.every(Boolean)){keys.clear();manual=false}
  if(a.stage==='count'&&!watching){
@@ -510,6 +512,8 @@ function board(g){
 }
 const guide=battleGuide({fieldAnchor,declarationAnchor:slot=>s.declarationAnchor?.(slot),riderAnchor,seat,name,
  tableAnchor:()=>table?.visible?table.anchor:null})
+import {createTurnBoard} from './turn-board.js'
+const turnPanel=createTurnBoard(names,()=>!showPrefs.board||manual||document.hidden||msg?.stage!=='duel'||!msg.online.every(Boolean),!!clock)
 const presentation=createPresentation({
  ...(clock?{now:clock.now,wait:clock.wait,later:clock.later}:{}),
  seat,names,current:(g,version)=>seq===version&&game===g,
@@ -529,6 +533,18 @@ const presentation=createPresentation({
   }
  },
  view:{
+  turnBoard(board,g,valid,now,old){
+   turnPanel.show(board,g.active,valid,now,()=>{
+    for(const p of [0,1]){
+     const a=p^seat
+     s.sp[p]=board.to[a].sp
+     display($('p'+p),names[a]+(p?(solo?' · 电脑':' · 对方'):' · 我方'),{...(old??g).sides[a],...board.to[a]})
+    }
+   })
+  },
+  damageBoard(plan,active,valid,now){
+   turnPanel.show(plan,active,valid,now)
+  },
   skid:skidReaction,
   paySP(p,plan,valid){paySP($('p'+p),plan,valid)},
   transfer(moves,fast){
@@ -1211,7 +1227,7 @@ const settings=$('settings')
 function syncPreferences(){
  const note=looks.environment===3?'':'开启环境与战斗光照后可调整气流线和尾迹'
  if($('lightNote').textContent!==note)$('lightNote').textContent=note
- for(const [id,value,label] of [['airflow',looks.environment===3&&looks.airflow,'气流线'],['trail',looks.environment>=2&&looks.trail,'速度尾迹'],['customLook',looks.custom,'专属材质'],['entryFollow',showPrefs.follow,'登场跟拍'],['impactLight',showPrefs.impact,'命中冲击光'],['quick',quick,'快捷出牌'],['sound',enabled,'语音与音效']]){
+ for(const [id,value,label] of [['airflow',looks.environment===3&&looks.airflow,'气流线'],['trail',looks.environment>=2&&looks.trail,'速度尾迹'],['customLook',looks.custom,'专属材质'],['entryFollow',showPrefs.follow,'登场跟拍'],['showBoard',showPrefs.board,'报幕板'],['impactLight',showPrefs.impact,'命中冲击光'],['quick',quick,'快捷出牌'],['sound',enabled,'语音与音效']]){
   const button=$(id)
   if(id==='airflow'||id==='trail')button.disabled=id==='trail'?looks.environment<2:looks.environment!==3
   button.setAttribute('aria-label',label)
@@ -1244,6 +1260,12 @@ if($('battleShake')){
   try{localStorage.ridingImpact=s.impactLight?'on':'off'}catch{say('偏好仅本次生效')}
   syncPreferences()
  }
+}
+$('showBoard').onclick=()=>{
+ showPrefs.board=!showPrefs.board
+ if(!showPrefs.board)turnPanel.dismiss()
+ try{localStorage.ridingBoard=showPrefs.board?'on':'off'}catch{say('偏好仅本次生效')}
+ syncPreferences()
 }
 $('entryFollow').onclick=()=>{
  s.followEntry=showPrefs.follow=!showPrefs.follow
@@ -1295,6 +1317,7 @@ function transmit(){
  if(watching)return
  const gas=keys.has('KeyW'),brake=keys.has('KeyS'),steer=Number(keys.has('KeyD'))-Number(keys.has('KeyA'))
  manual=!!game&&keys.size>0
+ if(manual)turnPanel.dismiss()
  if(game)$('auto').textContent=manual?'手动驾驶 · 松开自动':fold?'展开手牌':'收起手牌 · 驾驶'
  // Carry held controls through the server tick that opens the duel.
  send('keys',{gas,brake,steer,manual:keys.size>0})

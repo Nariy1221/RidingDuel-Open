@@ -271,7 +271,9 @@ header .player.r{flex-direction:row}
 #screenPage .styleCards img,#modelPage .styleCards img{position:absolute;left:50%;top:50%;width:132%;height:auto;transform:translate(-56%,-56%)}
 #modelPage .styleCards img{width:166%;transform:translate(-41%,-48%)}
 #modelPage .styleCards label>div{height:101px}
-#effectPage .styleCards label>div{height:137px}
+#effectPage .styleCards label>div{height:120px}
+#settings #effectPage{padding-block:12px}
+#effectPage .pref{min-height:46px}
 #settings .textOnly .styleCards label>div{display:none}
 #settings .textOnly .styleCards label{padding:19px 4px}
 #settings .textOnly .styleCards em{display:block;margin:5px 0 0}
@@ -310,7 +312,7 @@ header .player.r{flex-direction:row}
  #settings .pref{min-height:47px}
  #screenPage .styleCards label>div{height:107px}
  #modelPage .styleCards label>div{height:91px}
- #effectPage .styleCards label>div{height:121px}
+ #effectPage .styleCards label>div{height:88px}
 }
 @media(max-width:840px){
  #app #settings{width:min(690px,96vw)}

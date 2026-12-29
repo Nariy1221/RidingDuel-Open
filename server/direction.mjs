@@ -1,4 +1,4 @@
-import {beats} from '../racing/beats.mjs'
+import {beats,turnDrawDelay,turnBoardMs} from '../racing/beats.mjs'
 import {readVoices} from './voices.mjs'
 // Pick once in the room, using public information only. Alternate takes share
 // a memory per speaker and situation, not per browser or per card slot.
@@ -8,7 +8,7 @@ export function director(random=Math.random,sounds=[],config=readVoices(undefine
  const lines=p=>config.profiles[p].events
  const present=k=>available.has(k)?k:undefined
  const last=new Map(),materials=[[],[]]
- let prior,lastPass,passTime=-Infinity,reactionTime=-Infinity,lead,leadSince,passPending=false
+ let pendingTurn,prior,lastPass,passTime=-Infinity,reactionTime=-Infinity,lead,leadSince,passPending=false
  function pick(p,scene,options=lines(p)[scene]){
   if(!Array.isArray(options))return options
   const usable=options.filter(n=>available.has(n))
@@ -39,7 +39,7 @@ export function director(random=Math.random,sounds=[],config=readVoices(undefine
    (e.slot!=null&&key('Slot'+e.slot+'For'))||
    (loc&&key(loc))||key('')
  }
- function plan(g,target,now=performance.now()){
+ function plan(g,target,now=performance.now(),prompt,loss){
   let tuning
   const field=[{},{}],events=[],arrivals={}
   // A slot can be reused before the chain ends. Read the first snapshot
@@ -129,8 +129,51 @@ export function director(random=Math.random,sounds=[],config=readVoices(undefine
   }
   if(!g.summoning||g.events.some(e=>e.kind==='arrival'&&e.extra))for(const m of materials)m.length=0
   const timing=beats(g,prior,events,config.chainMs)
+  // A turn may span several responses, including automatic passes with no events.
+  // Hold only the public hand-off until the first safe action window.
+  const draw=g.events.at(-1)
+  let turnBoard,damageBoard
+  const publicStats=state=>state.sides.map(({lp,sp})=>({lp,sp}))
+  if(loss&&g.world===1&&g.winner==null&&g.turn===prior?.turn&&g.active===prior.active&&
+     (prompt==='SELECT_BATTLECMD'||prompt==='SELECT_IDLECMD')&&!g.links?.length&&
+     g.events.filter(e=>e.kind==='damage').length===1&&!g.events.some(e=>e.kind==='draw'||e.kind==='arrival')){
+   const {owner,before,after}=loss,hit=g.events.find(e=>e.kind==='damage')
+   const was=prior.sides[owner],side=g.sides[owner]
+   if(hit.p===owner&&side.lp>0&&was.lp-side.lp===hit.n&&was.sp===before&&side.sp===after&&
+      before>after&&before-after===Math.min(before,Math.floor(hit.n/1000))&&
+      prior.sides[1-owner].sp===g.sides[1-owner].sp&&prior.sides[1-owner].lp===g.sides[1-owner].lp){
+    const from=publicStats(g)
+    from[owner].sp=before
+    damageBoard={from,to:publicStats(g),previous:g.active,damage:true}
+   }
+  }
+  if(g.turn!==prior?.turn){
+   pendingTurn=prior?.turn>0&&prior.turn+1===g.turn?
+    {previous:prior.active,from:publicStats(prior)}:null
+  }
+  if(g.winner!=null||g.phase>=256)pendingTurn=null
+  if(pendingTurn&&g.actor===g.active&&!g.links?.length&&
+     (g.phase===4&&prompt==='SELECT_IDLECMD'||g.phase===8&&prompt==='SELECT_BATTLECMD')){
+   const cue=present(pick(g.active,'turnStart'))
+   const lead=cue?600:0
+   const direct=prior.turn!==g.turn&&!g.frames?.length&&draw?.kind==='draw'&&
+    draw.turnDraw===true&&draw.p===g.active&&
+    g.events.slice(0,-1).every(e=>e.kind==='phase'&&e.phase===512)
+   const to=publicStats(g)
+   const {previous,from}=pendingTurn
+   pendingTurn=null
+   if(direct){
+    turnBoard={from,to,previous,cue,lead}
+    timing[timing.length-1]+=lead+turnDrawDelay
+   }else{
+    // A resolved effect may have changed LP or spent counters. Don't undo it.
+    const start=to.map(({lp,sp},p)=>({lp,sp:sp===from[p].sp+1?from[p].sp:sp}))
+    turnBoard={from:start,to,previous,cue,lead,afterMs:lead+turnBoardMs}
+    damageBoard=undefined
+   }
+  }
   prior=g
-  return {field,events,finale,tuning,timing,...(g.frames?.length?{arrivals}:{})}
+  return {field,events,finale,tuning,timing,...(turnBoard?{turnBoard}:{}),...(damageBoard?{damageBoard}:{}),...(g.frames?.length?{arrivals}:{})}
  }
  function pass(race,now,quiet){
   const gap=race[0].meters-race[1].meters

@@ -7,10 +7,13 @@ import {drawCue} from '../racing/beats.mjs'
 const noop=()=>{}
 for(const actor of [0,1]){
  const duel=new Duel(actor,2,true)
+ const room=director()
  let spell=false,done=false
  try{
   for(let k=0;k<30;k++){
    const g=duel.view(actor),q=duel.prompt
+   const plan=room.plan(g,null,0,q.kind)
+   if(spell||q.kind!=='SELECT_IDLECMD')assert.equal(plan.turnBoard,undefined)
    for(const draw of g.events.filter(e=>e.kind==='draw')){
     assert.equal(draw.turnDraw,!spell)
     if(spell)done=true

@@ -1,0 +1,19 @@
+.turn-panel{position:absolute;inset:0;overflow:hidden;z-index:80;pointer-events:none;container-type:size;color:white;font-family:Arial,sans-serif;--u:min(1cqw,1.77778cqh)}
+.turn-panel[hidden]{display:none!important}
+.turn-row{position:absolute;display:grid;width:calc(100 * var(--u));left:50%;margin-left:calc(-50 * var(--u));grid-template-columns:47fr 30fr 23fr;gap:calc(.46 * var(--u));padding:0 calc(.42 * var(--u)) calc(.42 * var(--u));background:#bfc2c3;overflow:hidden;box-sizing:border-box}
+.turn-row:first-child{top:calc(50% - 28.125 * var(--u));height:calc(32.1 * var(--u));grid-template-rows:calc(7 * var(--u)) 1fr;padding-top:calc(.4 * var(--u))}
+.turn-row:last-child{top:calc(50% + 3.975 * var(--u));height:calc(24.15 * var(--u))}
+.turn-row>div{display:flex;position:relative;align-items:center;justify-content:center;overflow:hidden;background:linear-gradient(#858c92,#253542 52%,#8b949d)}
+.turn-row b{font:normal calc(8.3 * var(--u))/1 Arial,sans-serif;transform:scaleX(.8);background:linear-gradient(#364756 12%,white 48%,white 66%,#b7bdc6 92%);background-clip:text;color:transparent;-webkit-text-stroke:calc(.12 * var(--u)) #c0c6cb}
+.turn-row .turn-num{background:linear-gradient(#1e2c33 27%,#bcc2c5 27% 29%,#415c66 29% 70%,#bcc2c5 70% 72%,#1e2c33 72%)}
+.turn-num span{font:normal calc(11 * var(--u))/1 Arial,sans-serif;transform:scaleX(.86);-webkit-text-stroke:calc(.18 * var(--u)) currentColor}
+.turn-num .long{transform:scaleX(.7)}
+.turn-row .turn-face{background:radial-gradient(ellipse at 50% 95%,#e1ffff,#73e4d9 47%,#287c78)}
+.turn-row:last-child .turn-face{background:radial-gradient(ellipse at 50% 95%,#fff9d0,#ffbd81 35%,#dc654b 67%,#801b28 98%)}
+.turn-face.dim{filter:grayscale(1)}
+.turn-face>div{position:absolute;aspect-ratio:760/800;left:50%;transform:translateX(-50%)}
+.turn-face img{position:absolute;inset:0;width:100%;height:auto}
+.turn-face img+img{width:31.578947%;left:34.210526%;top:15%}
+.turn-face strong{position:absolute;bottom:7%;font:1000 calc(7.5 * var(--u))/.98 "Arial Black",Arial,sans-serif;text-shadow:calc(.4 * var(--u)) calc(.35 * var(--u)) calc(.1 * var(--u)) #252030aa;transform:scaleX(.72);white-space:nowrap}
+.turn-face strong:only-child{bottom:auto;font-size:calc(5 * var(--u))}
+.turn-panel .turn-num span.danger{color:#ff4949}

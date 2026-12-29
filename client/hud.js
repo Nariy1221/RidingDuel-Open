@@ -254,7 +254,8 @@ export function callout(ctx,key,optional=false,onStart,volume=1,valid,start){
  // it is still decoding or waiting for a protected summon to finish.
  const wave=optional==='wave'
  const effect=wave||optional==='effect'||optional==='explain'
- const priority=optional===true?0:optional==='reaction'?1:optional==='routine'?2:effect?3:4
+ const handoff=optional==='handoff'
+ const priority=optional===true?0:optional==='reaction'?1:(handoff||optional==='routine')?2:effect?3:4
  if(priority===0&&ctx.currentTime-lastEnd<8)return
  const previous=interruptible
  // An entrance follows the effect that brought the group out. Let
@@ -264,7 +265,10 @@ export function callout(ctx,key,optional=false,onStart,volume=1,valid,start){
   // Within the final syllable, yielding naturally sounds better than a cut.
   if(!previous.effect||!previous.source||previous.end-ctx.currentTime>.45)previous.cancel()
   interruptible=null
- }else if(optional&&!effect&&pending)return
+ }else if(optional&&!effect&&pending){
+  // Queue one turn declaration behind the ending line, never behind a chant.
+  if(!handoff||pending!==1||previous?.priority!==2)return
+ }
  const version=generation,requested=ctx.currentTime
  pending++
  const clip=preload(ctx,key).catch(()=>{buffers.delete(key);return null})
