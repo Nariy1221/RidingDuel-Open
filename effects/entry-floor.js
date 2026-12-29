@@ -29,19 +29,22 @@ function* matrixDepths(actor,frames){
 }
 
 const profiles=new WeakMap()
+// Capture the monotonic clock before movieClock installs its presentation time.
+// Pausing or speeding up a replay must not change the CPU budget for loading.
+const budgetNow=performance.now.bind(performance)
 // Slice the matrix scan during asynchronous asset loading. Never block a
 // render frame on an entire skinned entrance or read its dummy vertex clip.
 export async function prepareEntry(actor,spec){
  const matrix=actor.rig983?.wii60?.enter
  if(!matrix||!actor.entry||!spec?.native||spec.ground||spec.fighter||profiles.has(matrix))return
  const depths=[]
- let start=performance.now()
+ let start=budgetNow()
  for(const d of matrixDepths(actor,matrix)){
   depths.push(d)
-  if(performance.now()-start>3){
+  if(budgetNow()-start>3){
    if(globalThis.scheduler?.yield)await globalThis.scheduler.yield()
    else await new Promise(resolve=>setTimeout(resolve,0))
-   start=performance.now()
+   start=budgetNow()
   }
  }
  profiles.set(matrix,profileFor(actor,depths))

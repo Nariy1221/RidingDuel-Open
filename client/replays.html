@@ -91,13 +91,13 @@ window.movieError=(w,msg)=>{if(w===frame?.contentWindow)fail(msg)}
 window.openMovie=w=>{
  if(w!==frame?.contentWindow)return
  const current=()=>w===frame?.contentWindow
- return {...data,index,offset,time(t){
+ return {...data,index,offset,current,time(t){
   if(!current())return
   const m=data.meta
   const stamp=v=>String(Math.floor(v/60000)).padStart(2,'0')+':'+String(Math.floor(v/1000)%60).padStart(2,'0')
   $('timer').hidden=false
   if(!dragging)$('seek').value=Math.min(m.duration,Math.round(t))
-  const label=t>m.duration?stamp(m.duration)+' · 终局演出':stamp(t)+' / '+stamp(m.duration)
+  const label=t>m.duration&&index===data.frames.length-1?stamp(m.duration)+' · 终局演出':stamp(Math.min(t,m.duration))+' / '+stamp(m.duration)
   if($('timer').textContent!==label)$('timer').textContent=label
   if(t>=m.crossing&&t<m.crossing+2200)$('event').textContent=m.names[m.first]+' 先过线 · 先攻'
   else if(t>=m.crossing+2200&&$('event').textContent.includes('先过线'))locate()
@@ -118,6 +118,7 @@ function seek(i,stop=paused,ms=0){
  offset=ms
  if(!Number.isInteger(i)||!data||i<0||i>=data.frames.length)return fail('定位步骤不存在')
  clearTimeout(timer)
+ player?.dispose?.()
  player=null;ended=false;paused=stop;index=i;locate()
  $('play').disabled=$('dump').disabled=true
  $('status').hidden=false;$('status').textContent='正在定位第 '+(i+1)+' 步…'
@@ -128,7 +129,7 @@ function seek(i,stop=paused,ms=0){
  timer=setTimeout(()=>fail('载入超时，请刷新或检查素材包'),45000)
 }
 async function load(i,ms=0){
- clearTimeout(timer);frame?.remove();frame=null;player=null
+ clearTimeout(timer);player?.dispose?.();frame?.remove();frame=null;player=null
  $('status').hidden=false;$('status').textContent='正在载入录像…'
  $('play').disabled=$('dump').disabled=$('seek').disabled=$('jump').disabled=$('turn').disabled=$('prev').disabled=$('next').disabled=true
  const n=++serial
