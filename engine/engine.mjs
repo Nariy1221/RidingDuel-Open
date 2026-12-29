@@ -345,7 +345,7 @@ export class Duel{
   this.visualMoves=new Map()
   let combatRisk=null
   const onLink=()=>this.links[this.resolvingLink-1]
-  this.frames=[[],[]];this.closedChain=[];this.events=[];this.prompt=null;this.actor=null
+  this.frames=[[],[]];this.closedChain=[];this.damageLoss=null;this.events=[];this.prompt=null;this.actor=null
   const h=this.h
   let last
   for(let n=0;n<5000;n++){
@@ -434,7 +434,16 @@ export class Duel{
       this.summon=null;this.attack=null;this.phase=m.phase;this.attackedThisPhase=false
       if(m.phase===8||m.phase===512)push('phase',{p:this.active,phase:m.phase})
       break
-     case M.ADD_COUNTER:case M.REMOVE_COUNTER:if(m.counter_type===145)this.sp[m.controller]+=(m.type===M.ADD_COUNTER?1:-1)*m.count;break
+     case M.ADD_COUNTER:case M.REMOVE_COUNTER:{
+      if(m.counter_type!==145)break
+      const before=this.sp[m.controller],owner=m.controller^this.first
+      this.sp[m.controller]+=(m.type===M.ADD_COUNTER?1:-1)*m.count
+      // Record an observed removal for presentation only. Never infer a loss from LP.
+      if(this.world===1&&m.type===M.REMOVE_COUNTER&&m.count>0&&
+         this.events.some(e=>e.kind==='damage'&&e.p===owner&&e.n>0))
+       this.damageLoss={owner,before,after:this.sp[m.controller]}
+      break
+     }
      case M.DRAW:
       // A single response can span multiple phases. Classify the draw here,
       // before the final view advances to Main Phase or the next turn.

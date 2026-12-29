@@ -5,7 +5,7 @@ import {meteorEvent} from '../effects/meteor.js'
 import {exchange} from '../effects/combat.js'
 import {tempo,entrance} from '../racing/tempo.mjs'
 const voiceGroups=typeof PACK_VOICE==='undefined'?{routine:[],special:[],summon:[]}:PACK_VOICE
-import {paymentPlan,layerTime,handoff,exitTime,summonTime,beats,clock,drawRate,drawFrame,drawPeak,drawVoiceLead,hitRecovery,strikeRecovery} from '../racing/beats.mjs'
+import {paymentPlan,layerTime,handoff,exitTime,summonTime,beats,clock,turnDrawDelay,drawRate,drawFrame,drawPeak,drawVoiceLead,hitRecovery,strikeRecovery} from '../racing/beats.mjs'
 
 export function createPresentation({seat,names,assets,view,sound,current,
  now=()=>performance.now(),wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),later=setTimeout}){
@@ -329,6 +329,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
     else voice(cue,reaction?'reaction':routine?'routine':false)
    }
    if(e.kind==='phase'){
+    if(lines?.turnBoard?.cue)sound.prepare(lines.turnBoard.cue,true)
     const battle=e.phase===8
     say(names[e.p]+(battle?' · 战斗阶段':' · 回合结束'))
     await step(timing[j])
@@ -336,6 +337,18 @@ export function createPresentation({seat,names,assets,view,sound,current,
    }
    if(e.kind==='draw'){
     if(cue)sound.prepare(cue,true)
+    const board=e.turnDraw&&!lines?.turnBoard?.afterMs&&lines?.turnBoard
+    if(board){
+     if(board.cue){
+      const start=now()
+      voice(board.cue,'handoff',undefined,()=>valid()&&now()-start<400)
+      await step(board.lead)
+      if(!valid())return
+     }
+     view.turnBoard?.(board,g,valid,now,old)
+     await step(turnDrawDelay)
+     if(!valid())return
+    }
     s.cast=null;s.active=p;s.drawOwner=p;s.drawId=(s.drawId||0)+1;s.drawTime=0
     const id=s.drawId
     // Start inside the existing draw beat, even without a rider model or voice.
@@ -351,7 +364,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
      if(cue)sound.draw(cue,lead,()=>valid()&&s.drawId===id&&s.drawTime>=0)
      if(!fx('draw'))tone()
     }
-    await step(timing[j])
+    await step(timing[j]-(board?board.lead+turnDrawDelay:0))
     if(!valid())return
     s.onDraw=null
    }
@@ -482,6 +495,8 @@ export function createPresentation({seat,names,assets,view,sound,current,
     view.skid?.(e.p,fatal)
     s.hits[p]={amount:n,age:0,kind,force:Math.max(.79,force),side:p?-1:1};if(!p)s.stun=1.35
     view.hit(p,e.p,g.sides[e.p])
+    const report=source.lines?.damageBoard
+    if(report&&!fatal)view.damageBoard?.(report,g.active,valid,now)
     if(!view.skid)tone(125)
     duration=Math.max(duration,hitRecovery)
    }
@@ -625,6 +640,18 @@ export function createPresentation({seat,names,assets,view,sound,current,
   s.arrivals=null
   if(duration)await wait(duration)
   if(!valid())return
+  const delayedBoard=final&&lines?.turnBoard
+  if(delayedBoard?.afterMs){
+   const start=now()
+   if(delayedBoard.cue){
+    voice(delayedBoard.cue,'handoff',undefined,()=>valid()&&now()-start<400)
+    await wait(delayedBoard.lead)
+    if(!valid())return
+   }
+   view.turnBoard?.(delayedBoard,source,valid,now,source)
+   await wait(delayedBoard.afterMs-delayedBoard.lead)
+   if(!valid())return
+  }
   const triggered=g.events.find(e=>e.onSummon)
   if(triggered){
    view.trigger(triggered.code,old,g)

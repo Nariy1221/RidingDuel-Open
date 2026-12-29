@@ -50,7 +50,7 @@ export function openPack(path){
    }
   }
  }
- scan('assets',/^(?:[a-zA-Z0-9]+\.wav|m\d+\.json|(?:card(?:Back|\d+)|dial)\.png)$/)
+ scan('assets',/^(?:[a-zA-Z0-9]+\.wav|m\d+\.json|(?:card(?:Back|\d+)|dial|turn[01](?:Body|Face))\.png)$/)
  scan('pics',/^(?:cover|\d+)\.(?:png|jpe?g|webp)$/i)
  scan('speed-art',/^\d+\.(?:png|webp)$/)
  for(const [group,keys] of [
@@ -96,6 +96,13 @@ export function openPack(path){
  const settings=manifest?JSON.parse(readFileSync(manifest,'utf8').replace(/^\uFEFF/,'')):null
  const names=settings?.names
  if(names!=null&&(!Array.isArray(names)||names.length!==2||names.some(n=>typeof n!=='string'||!/^[\p{L}\p{N} ·_-]{1,10}$/u.test(n))))throw Error('pack.json 需要两个简短的队名')
+ const turnBoard=[0,1].map(p=>{
+  const row=settings?.turnBoard?.[p]
+  if(!row||typeof row.name!=='string'||!/^[\p{L}\p{N} ·_-]{1,12}$/u.test(row.name))return null
+  const portrait=['Body','Face'].every(part=>files.has('assets/turn'+p+part+'.png'))
+  return {name:row.name,portrait,scale:Math.max(80,Math.min(180,Number(row.scale)||130)),
+   top:Math.max(-100,Math.min(0,Number(row.top)||0))}
+ })
  const sounds=[...files.keys()].filter(n=>n.endsWith('.wav')).map(n=>basename(n,'.wav'))
  const voices=readVoices(settings?.voices,get,sounds,skipped)
  // Keep the original digest and server image. Only omit identical client bytes
@@ -117,7 +124,7 @@ export function openPack(path){
   const overlays=Object.fromEntries(Object.entries(catalog.overlays??{}).map(([id,t])=>[id,clientTrack(t)]))
   return {...catalog,routes:catalog.routes.map(clientTrack),overlays}
  }
- return {anime:courses?.anime?.resources,art,catalog,lobbyMedia,scenes:courses?.scenes,files,sounds,voices,skipped,embeddedCount,cn:get('local/cache/cn.json'),names:names??['青队','橙队'],plugin:{name:'local-media',setup(build){
+ return {turnBoard,anime:courses?.anime?.resources,art,catalog,lobbyMedia,scenes:courses?.scenes,files,sounds,voices,skipped,embeddedCount,cn:get('local/cache/cn.json'),names:names??['青队','橙队'],plugin:{name:'local-media',setup(build){
   courses?.install(build)
   build.onLoad({filter:/[\\/]racing[\\/]road\.js$/,namespace:"file"},({path})=>({contents:speedBuild(readFileSync(path,"utf8")),loader:"js"}))
   build.onLoad({filter:/[\\/]racing[\\/]map-data\.mjs$/},()=>({contents:JSON.stringify(clientCatalog()),loader:'json'}))

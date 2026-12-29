@@ -29,10 +29,10 @@ const read=f=>readFileSync(f,'utf8')
 const prints=cardFiles(catalog,pack.files)
 const {lobbyMedia}=pack
 const dev=process.env.RD_DEV==='1'
-const bundle=(await build({plugins:[pack.plugin],absWorkingDir:process.cwd(),define:{HAS_RING_SAMPLE:JSON.stringify(pack.files.has("assets/episode150.wav")),RD_LAB:JSON.stringify(dev),LOBBY_MEDIA:JSON.stringify(lobbyMedia),BUILD_INFO:JSON.stringify({rules:rulesVersion.slice(0,12),version:JSON.parse(read('../package.json')).version,started:Date.now(),packFiles:pack.files.size,missingVoice:pack.voices.missing,skipped:pack.skipped,models:pack.embeddedCount}),PACK_NAMES:JSON.stringify(pack.names),PACK_VOICE:JSON.stringify(pack.voices.client),PACK_SOUNDS:JSON.stringify(pack.sounds),CARD_SOURCES:JSON.stringify(prints.sources)},entryPoints:['../client/client.js'],bundle:true,write:false,minify:true})).outputFiles[0].contents
+const bundle=(await build({plugins:[pack.plugin],absWorkingDir:process.cwd(),define:{HAS_RING_SAMPLE:JSON.stringify(pack.files.has("assets/episode150.wav")),RD_LAB:JSON.stringify(dev),LOBBY_MEDIA:JSON.stringify(lobbyMedia),BUILD_INFO:JSON.stringify({rules:rulesVersion.slice(0,12),version:JSON.parse(read('../package.json')).version,started:Date.now(),packFiles:pack.files.size,missingVoice:pack.voices.missing,skipped:pack.skipped,models:pack.embeddedCount}),TURN_PORTRAITS:JSON.stringify(pack.turnBoard),PACK_NAMES:JSON.stringify(pack.names),PACK_VOICE:JSON.stringify(pack.voices.client),PACK_SOUNDS:JSON.stringify(pack.sounds),CARD_SOURCES:JSON.stringify(prints.sources)},entryPoints:['../client/client.js'],bundle:true,write:false,minify:true})).outputFiles[0].contents
 const assets=new Set(readdirSync('../assets/media').filter(n=>/^[a-zA-Z0-9]+[.](json|png|wav)$/.test(n)).map(n=>'/assets/'+n))
 for(const name of pack.files.keys())if(name.startsWith('assets/'))assets.add('/'+name)
-const page=()=>read('../client/page.html').replace('<!--lobby-->',()=>read('../client/lobby.html')).replace('<!--curtain-->',()=>read('../client/curtain.html')).replace('</style>',read('../client/local.css')+read('../client/hud.css')+read('../client/v8.css')+read('../client/lobby.css')+'</style>').replace('逐光环道 · 双车对决','骑乘决斗 · 本地双人')
+const page=()=>read('../client/page.html').replace('<!--lobby-->',()=>read('../client/lobby.html')).replace('<!--curtain-->',()=>read('../client/curtain.html')).replace('</style>',read('../client/local.css')+read('../client/hud.css')+read('../client/turn-board.css')+read('../client/v8.css')+read('../client/lobby.css')+'</style>').replace('逐光环道 · 双车对决','骑乘决斗 · 本地双人')
 import {statSync} from 'node:fs'
 import {modelIndex} from '../engine/model-cards.mjs'
 // Presentation data only. Keep the rules hash and the engine's BigInt race unchanged.
@@ -289,7 +289,7 @@ function sync(replay=false,reply=null){
  let lines
  if(replay&&duel){
   const view=duel.view(0)
-  lines=voices.plan(view,duel.syncTarget)
+  lines=voices.plan(view,duel.syncTarget,performance.now(),duel.prompt?.kind,duel.damageLoss)
   recordPlay(race,view,lines.timing);history=record(view)
   if(movie)movie.append(duel,seq,stage,riderFrame(),visibleEvents(duel),lines)
   quietAt=performance.now()+8000
@@ -308,7 +308,7 @@ function sync(replay=false,reply=null){
   const playback=g.events.some(e=>e.kind==='solving'&&e.depth>=6)?stackTime(g.events):chainTime
   const nested=g.events.some((e,i)=>e.kind==='arrival'&&e.extra&&g.events[i+1]?.kind==='solving')
   nextMove=Date.now()+(nested?4900:0)+playback+(placement?100:450)+(tuningLead[lines?.tuning]||0)
-   +lines.timing.reduce((n,ms)=>n+ms,0)+recovery
+   +lines.timing.reduce((n,ms)=>n+ms,0)+recovery+(lines.turnBoard?.afterMs??0)
    +(g.events.some(e=>e.kind==='leave'&&e.why!=='material')?930:0)
  }
  for(const p of [0,1]){
