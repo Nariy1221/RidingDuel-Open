@@ -1,3 +1,5 @@
+import {attachStartup} from './startup.js'
+import {retryLater} from './retry-cache.js'
 import {pointerNDC,stagePoint} from './viewport.js'
 import {bindHandHover} from './hand-hover.js'
 import {syncHandLayout} from './sync-hand.js'
@@ -205,6 +207,7 @@ function ensureModel(code){
    await loadMotion(actor,{nova902,star905})
    actors[slot]=actor
   }).catch(error=>{
+   retryLater(pendingActors,code,task)
    diag.record('actor-fallback',+code);console.warn('扩展模型不可用，保留基础外观',code,error.message)
   })
   pendingActors.set(code,task)
@@ -239,7 +242,11 @@ function ensureLegacy(code){
  const slot=codes.indexOf(+code)
  if(models[slot]===n+10)return
  if(!pendingModels.has(n)){
-  pendingModels.set(n,loadModel(n,finishIds.has(+code)?+code:null).catch(error=>{diag.record('model-fallback',+code);console.warn('模型不可用，使用通用外观',n,error);return null}))
+  const task=loadModel(n,finishIds.has(+code)?+code:null).catch(error=>{
+   retryLater(pendingModels,n,task)
+   diag.record('model-fallback',+code);console.warn('模型不可用，使用通用外观',n,error);return null
+  })
+  pendingModels.set(n,task)
  }
  return pendingModels.get(n).then(id=>{
   if(id!=null)models[slot]=id
@@ -1434,7 +1441,15 @@ function tick(now){
 }
 $('controls').hidden=$('race').hidden=true
 prepareReadout()
-say('连接本机房间…');Promise.all([loadCards([511600373,511600374],diag.record),fetch('/pool.json').then(r=>r.json()),prepared]).then(([,data])=>{setCardSources(data.images);star909=data.star909;star905=data.star905;nova902=data.nova902;if(nova902)enableNova();if(data.actors?.includes(53855409)){
+export function launch(prints){
+ attachStartup(diag.record)
+ say('连接本机房间…')
+ const start=performance.now()
+ const pool=fetch('/pool.json').then(r=>r.json())
+ return Promise.all([prints,pool,prepared]).then(([,data])=>{
+ diag.record('startup-scene',Math.round(performance.now()-start))
+ if(!testing)startFrames()
+ setCardSources(data.images);star909=data.star909;star905=data.star905;nova902=data.nova902;if(nova902)enableNova();if(data.actors?.includes(53855409)){
  const profiles=data.profiles??={}
  for(const id of [53855410,53855411]){
   if(!data.actors.includes(id))data.actors.push(id)
@@ -1459,6 +1474,7 @@ say('连接本机房间…');Promise.all([loadCards([511600373,511600374],diag.r
   }}).catch(e=>{console.error(e);parent.movieError?.(window,e.message)})
  }
  return loadCards(data.presets.flatMap(d=>[...d.main,...d.extra])).then(connect)}).catch(e=>{window.stageCurtain.hide();say('卡池载入失败 · '+e.message);if(watching)parent.movieError?.(window,'卡池加载失败')})
+}
 function startFrames(){guardedFrames(clock?real=>clock.frame(real,tick):tick,(error,count)=>{
  diag.failure?.(error);diag.record('render-error',count,seq)
  console.error('绘制中断',error)
@@ -1471,7 +1487,6 @@ function startFrames(){guardedFrames(clock?real=>clock.frame(real,tick):tick,(er
   $('tools').append(retry)
  }
 })}
-if(!testing)startFrames()
 
 // Vehicle movement remains available with silent or asset-free clients.
 function skidReaction(owner,fatal){

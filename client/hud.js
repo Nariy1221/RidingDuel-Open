@@ -1,3 +1,4 @@
+import {retryLater} from './retry-cache.js'
 import {arrangeDials} from './dial-layout.js'
 import * as mix from './duel-audio.js'
 function dial(title,n,level){
@@ -205,7 +206,10 @@ export function preload(ctx,key){
    const t=i/ctx.sampleRate,u=start?t%.55:t
    v[i]=.18*Math.sin(2*Math.PI*(start?(t>1.65?880:440):hz)*u)*Math.exp(-u*22)
   }
-  const sound=PACK_SOUNDS.includes(key)?fetch('/assets/'+key+'.wav',{signal:AbortSignal.timeout(4000)}).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b)).then(b=>balanceIntro(key,b)).catch(()=>buf):Promise.resolve(buf)
+  const sound=PACK_SOUNDS.includes(key)?fetch('/assets/'+key+'.wav',{signal:AbortSignal.timeout(4000)}).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b)).then(b=>balanceIntro(key,b)).catch(()=>{
+   retryLater(buffers,key,sound)
+   return buf
+  }):Promise.resolve(buf)
   buffers.set(key,sound)
  }
  return buffers.get(key)

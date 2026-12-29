@@ -25,7 +25,7 @@ for(const [name,version] of Object.entries(meta.dependencies)){
 }
 const pack=openPack()
 for(const dev of [false,true]){
- const {metafile}=await build({plugins:[pack.plugin],format:'esm',define:{RD_LAB:String(dev)},entryPoints:dev?['client/client.js']:['client/client.js','editor/editor.js'],bundle:true,minify:true,metafile:true,write:false,outdir:'out',logLevel:'silent'})
+ const {metafile}=await build({plugins:[pack.plugin],format:'esm',define:{RD_LAB:String(dev)},entryPoints:dev?['client/boot.js']:['client/boot.js','editor/editor.js'],bundle:true,minify:true,metafile:true,write:false,outdir:'out',logLevel:'silent'})
  const inputs=Object.keys(metafile.inputs)
  for(const module of ['client/lab.js','client/agent-task.mjs','client/review-ui.js']){
   if(inputs.includes(module)!==dev)throw Error('入口隔离不符 '+module+' RD_LAB='+dev)

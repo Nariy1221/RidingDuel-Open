@@ -75,7 +75,16 @@ export function warmEffects(renderer,scene){
  async function prepare(){
   const maps=[...new Set([...preloadMonsters(),...preloadProjection(),...preloadPassage()])]
   await renderer.compileAsync(stage,camera)
-  for(const texture of maps)if(texture.image?.width)renderer.initTexture(texture)
+  // Yield only between complete uploads. Never suspend with a modified scissor.
+  let slice=performance.now()
+  for(const texture of maps)if(texture.image?.width){
+   if(performance.now()-slice>=8){
+    if(globalThis.scheduler?.yield)await globalThis.scheduler.yield()
+    else await new Promise(resolve=>setTimeout(resolve,0))
+    slice=performance.now()
+   }
+   renderer.initTexture(texture)
+  }
   const rect=renderer.getScissor(new T.Vector4()),test=renderer.getScissorTest()
   try{
    renderer.setScissor(0,0,1,1)

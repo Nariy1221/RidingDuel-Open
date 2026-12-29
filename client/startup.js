@@ -1,0 +1,22 @@
+// Keep the public opening textures ahead of modules that construct the road,
+// request large assets and start GPU compilation during module evaluation.
+import {loadCards} from './card-textures.js'
+
+const early=[]
+let record=(...entry)=>early.push(entry)
+export function attachStartup(log){
+ record=log
+ for(const entry of early)log(...entry)
+ early.length=0
+}
+export function startClient(open){
+ const start=performance.now()
+ const prints=loadCards([511600373,511600374],(...entry)=>record(...entry))
+  .then(()=>record('startup-prints',Math.round(performance.now()-start)))
+ // A missing print must not serialize the full lobby timeout with scene loading.
+ // The client still joins the original batch before opening the room.
+ let timer
+ return Promise.race([prints,new Promise(resolve=>{timer=setTimeout(resolve,350)})])
+  .finally(()=>clearTimeout(timer))
+  .then(()=>open(prints))
+}
