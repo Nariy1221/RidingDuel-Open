@@ -19,7 +19,7 @@ const element=()=>({dataset:{},classList:{remove:noop,add:noop,toggle:noop},appe
 for(const mode of ['closed','peer','local','throw','solo']){
  const sent=[],nodes={go:{disabled:false}},side={hand:[],field:[]}
  const prompt={kind:'SELECT_CARD',title:'必须选择',rows:[{label:'A'},{label:'B'}]}
- const ctx={...controls,strip:{scrollLeft:0},diag:{record:noop},roomConnection:options=>roomConnection(options,ctx),
+ const ctx={...controls,keys:new Set(['KeyW','KeyA']),manual:true,strip:{scrollLeft:0},diag:{record:noop},roomConnection:options=>roomConnection(options,ctx),
   WebSocket:class{
    constructor(){ctx.ws=this}
    readyState=1
@@ -87,6 +87,8 @@ for(const mode of ['closed','peer','local','throw','solo']){
   ctx.retry()
   assert.equal(nodes.go.disabled,true)
  }
+ assert.equal(ctx.keys.size,0,'clear held keys on either disconnect')
+ assert.equal(ctx.manual,false,'release manual control on either disconnect')
  assert.equal(nodes.controls.hidden,true)
  if(mode==='solo'){
   ctx.msg={stage:'wait',online:[true,true],ready:[false,true],reset:[]}
@@ -117,7 +119,7 @@ console.log('PASS response recovery, prompt controls, presentation lock and solo
 
 for(const [seat,solo] of [[0,false],[1,false],[0,true],[1,true]]){
  const sent=[],timers=[],store=new Map(),nodes={}
- const ctx={...controls,strip:{scrollLeft:0},diag:{record:noop},roomConnection:options=>roomConnection(options,ctx),seat,other:1-seat,solo,location:{host:'localhost',search:'?world=1'},URLSearchParams,
+ const ctx={...controls,keys:new Set(['KeyW','KeyA']),manual:true,strip:{scrollLeft:0},diag:{record:noop},roomConnection:options=>roomConnection(options,ctx),seat,other:1-seat,solo,location:{host:'localhost',search:'?world=1'},URLSearchParams,
   sessionStorage:{getItem:key=>store.get(key)??null,setItem:(k,v)=>store.set(k,v)},
   tracks:{payload:()=>'classic'},msg:null,
   $:id=>nodes[id]??=element(),say:t=>ctx.hint=t,setTimeout:(fn,ms)=>timers.push({fn,ms}),
