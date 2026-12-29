@@ -15,7 +15,7 @@ import {liveDelivery,hasMovement} from './live-delivery.js'
 import {roomConnection} from './room-connection.js'
 import {createPresentation} from './presentation.js'
 import {loadout} from './loadout.js'
-import {loadCards,fillLater,decodedPrint,printedCard,frameFallback} from './card-textures.js'
+import {setCardSources,loadCards,fillLater,decodedPrint,printedCard,frameFallback} from './card-textures.js'
 import {graveUI} from './grave.js'
 import {timeline,closingLabel,collisionVoice} from '../racing/motion.mjs'
 import {prepareReadout,preload,announce,paySP,display,callout,playDraw,playBump,silence,stopWave} from './hud.js'
@@ -1416,7 +1416,7 @@ function tick(now){
 }
 $('controls').hidden=$('race').hidden=true
 prepareReadout()
-say('连接本机房间…');Promise.all([loadCards([511600373,511600374]),fetch('/pool.json').then(r=>r.json()),prepared]).then(([,data])=>{star909=data.star909;star905=data.star905;nova902=data.nova902;if(nova902)enableNova();if(data.actors?.includes(53855409)){
+say('连接本机房间…');Promise.all([loadCards([511600373,511600374]),fetch('/pool.json').then(r=>r.json()),prepared]).then(([,data])=>{setCardSources(data.images);star909=data.star909;star905=data.star905;nova902=data.nova902;if(nova902)enableNova();if(data.actors?.includes(53855409)){
  const profiles=data.profiles??={}
  for(const id of [53855410,53855411]){
   if(!data.actors.includes(id))data.actors.push(id)
