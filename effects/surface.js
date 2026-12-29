@@ -121,7 +121,8 @@ export function surface(map,id,env,guard,contact=null,image=-1){
  vec3 c=t.rgb;float a=1.;
  #ifdef ACTOR944
  bool raw944=finish944<.5&&guard15==0.&&hit15==0.&&fade15==0.&&exit34<0.&&silence==0.&&style<5.;
- bool edit944=finish944>1.5&&(part944<8.||alpha>=.999)&&guard15==0.&&hit15==0.&&fade15==0.&&exit34<0.&&style==3.&&artMode>2.5&&special>.5;
+ // Base finish and environment response stay paired throughout combat overlays.
+ bool edit944=finish944>1.5&&style==3.&&artMode>2.5&&special>.5;
  bool old944=!raw944&&(!edit944||finish944<2.5);
  if(old944){
  #endif

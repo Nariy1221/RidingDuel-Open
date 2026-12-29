@@ -37,8 +37,7 @@ export function attach(o,asset){
  })
  const effects=arsenal(mount,palms),show=layers(mount,meshes,bones)
 
- const hold947={value:0}
- novaFinish(meshes,o.materialEnv947,finish944,hold947)
+ novaFinish(meshes,o.materialEnv947,finish944)
  const dispose=o.dispose
  o.dispose=()=>{
   mount.traverse(m=>{if(m.isMesh||m.isPoints||m.isLine){m.material.dispose();if(!meshes.includes(m))m.geometry.dispose();m.skeleton?.dispose();if(m.isInstancedMesh)m.dispose()}})
@@ -88,7 +87,6 @@ export function attach(o,asset){
  }
  if(times.back>2.5)times.back=-100
  const pose=perform(flightPose,{...times,side,gun},aim)
- hold947.value=+(exit||o.guard>0||times.hit>=0&&times.hit<.42||times.death>=0||times.away>=0)
  rig.visible=pose.visible
  meshes.forEach((m,j)=>m.material.color.copy(colors[j]).multiplyScalar(1-(o.nova.dim||0)*.78))
  if(exit)o.tag.visible=false

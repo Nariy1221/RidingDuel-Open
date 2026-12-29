@@ -82,18 +82,18 @@ vec3 toon947(vec3 t,float kind,float d,float h,float edge){
 }`
 // Native Basic meshes already carry their guard and fade tint in diffuseColor.
 // Derive the current triangle normal directly from the skinned position.
-export function nativeFinish(m,kind,env,finish,guard){
+export function nativeFinish(m,kind,env,finish){
  if(!kind||!env||!m.map)return
  const prev=m.onBeforeCompile,key=m.customProgramCacheKey()
  m.userData.part947=kind
  m.customProgramCacheKey=()=>key+'-native947'
  m.onBeforeCompile=function(sh,r){
   prev.call(this,sh,r)
-  Object.assign(sh.uniforms,{native947:finish,kind947:{value:kind},guard947:guard,look947:env.style,custom947:env.special,mode947:mode,sun947:env.sunDir})
+  Object.assign(sh.uniforms,{native947:finish,kind947:{value:kind},look947:env.style,custom947:env.special,mode947:mode,sun947:env.sunDir})
   sh.vertexShader='varying vec3 point947;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\npoint947=mvPosition.xyz;')
-  sh.fragmentShader='varying vec3 point947;uniform vec3 sun947;uniform float native947,kind947,guard947,look947,custom947,mode947;\n'+shade947+sh.fragmentShader.replace('#include <colorspace_fragment>',`
+  sh.fragmentShader='varying vec3 point947;uniform vec3 sun947;uniform float native947,kind947,look947,custom947,mode947;\n'+shade947+sh.fragmentShader.replace('#include <colorspace_fragment>',`
    vec3 cross947=cross(dFdx(point947),dFdy(point947));
-   if(guard947==0.&&opacity>=.999&&look947==3.&&custom947>.5&&mode947>2.5){
+   if(look947==3.&&custom947>.5&&mode947>2.5){
     vec3 n947=cross947*inversesqrt(max(dot(cross947,cross947),1.e-16));
     vec3 light947=mat3(viewMatrix)*sun947,eye947=normalize(-point947);
     float d947=dot(n947,light947),h947=dot(n947,normalize(light947+eye947));
@@ -107,7 +107,7 @@ export function nativeFinish(m,kind,env,finish,guard){
 }
 // The independent 902 rig has its own PBR materials and dissolve pass.
 // Evaluate before the cut so its sparks, discard and rim survive untouched.
-export function novaFinish(meshes,env,finish,hold){
+export function novaFinish(meshes,env,finish){
  if(!env?.style)return
  for(const mesh of meshes){
   const m=mesh.material,prev=m.onBeforeCompile,key=m.customProgramCacheKey()
@@ -115,9 +115,9 @@ export function novaFinish(meshes,env,finish,hold){
   m.customProgramCacheKey=()=>key+'-nova947'
   m.onBeforeCompile=function(sh,r){
    prev.call(this,sh,r)
-   Object.assign(sh.uniforms,{novaFinish947:finish,novaKind947:{value:kind},novaHold947:hold,novaLook947:env.style,novaSpecial947:env.special,novaMode947:mode,novaSun947:env.sunDir})
-   sh.fragmentShader='uniform float novaFinish947,novaKind947,novaHold947,novaLook947,novaSpecial947,novaMode947; uniform vec3 novaSun947;\n'+shade947+sh.fragmentShader.replace('if(cut901>0.){',`
-    if(novaHold947==0.&&novaLook947==3.&&novaSpecial947>.5&&novaMode947>2.5){
+   Object.assign(sh.uniforms,{novaFinish947:finish,novaKind947:{value:kind},novaLook947:env.style,novaSpecial947:env.special,novaMode947:mode,novaSun947:env.sunDir})
+   sh.fragmentShader='uniform float novaFinish947,novaKind947,novaLook947,novaSpecial947,novaMode947; uniform vec3 novaSun947;\n'+shade947+sh.fragmentShader.replace('if(cut901>0.){',`
+    if(novaLook947==3.&&novaSpecial947>.5&&novaMode947>2.5){
      vec3 l947=mat3(viewMatrix)*novaSun947,v947=normalize(vViewPosition);
      float d947=dot(normal,l947),e947=smoothstep(.76,.97,1.-abs(dot(normal,v947)))*smoothstep(.06,.46,d947);
      if(novaFinish947==0.)outgoingLight=diffuseColor.rgb;

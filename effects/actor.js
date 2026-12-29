@@ -278,7 +278,7 @@ function buildActor(data,env,calibration){
   geometry.setAttribute('occlusion',new T.Float32BufferAttribute(ao??new Float32Array(uv.length/2).fill(1),1))
   geometry.setAttribute('zoneAttr',new T.Float32BufferAttribute(zone??new Float32Array(uv.length/2),1))
   const material=data.fixed?new T.MeshBasicMaterial({map:data.images[image],side:T.DoubleSide,fog:false,alphaTest:.2}):surface(data.images[image],data.code,env,{value:0},contact,(data.skin||data.shooting||data.scar940||data.refined||data.junk923||data.sync936||data.res934||data.res928||data.rise932||data.speed938||data.formula925||data.converter?1:-1)*(image+1))
-  if(data.fixed)nativeFinish(material,family(data.code),env,finish944,guard)
+  if(data.fixed)nativeFinish(material,family(data.code),env,finish944)
   const mesh=new T.Mesh(geometry,material)
   mesh.frustumCulled=false;body.add(mesh)
   return {geometry,pos,material}
