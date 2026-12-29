@@ -65,14 +65,32 @@ export function visualLane(b,max,road,rig){
 }
 
 // Ground escorts follow the same visual centre as the bikes at their own
-// station. Resolve the lateral coordinate on the real banked road plane;
-// do not borrow the filtered camera elevation or translate through a wall.
+// station. Resolve the lateral coordinate on the real banked road plane.
 export function escortLane(road,rig,x,width,half){
  if(!rig)return x
  right.setFromMatrixColumn(road,0)
  const centre=origin.setFromMatrixPosition(rig).sub(delta.setFromMatrixPosition(road)).dot(right)
  const bound=Math.max(Math.abs(x),width-half)
  return T.MathUtils.clamp(x+centre,-bound,bound)
+}
+
+// Intersect the lane's native normal with the smooth plane at this station.
+// Use the plane offset only: the actor's animated height stays additive.
+// Working in the common frame cancels the rider's own pitch on short grades.
+export function escortHeight(road,rig,x,height,ceiling){
+ const reserve=height-.025
+ if(!rig||reserve<=0)return height
+ const normal=side.setFromMatrixColumn(rig,1)
+ const alignment=normal.dot(tangent.setFromMatrixColumn(road,1))
+ if(alignment<.8)return height
+ delta.setFromMatrixPosition(rig).sub(origin.setFromMatrixPosition(road))
+ delta.addScaledVector(right.setFromMatrixColumn(road,0),-x)
+ const offset=delta.dot(normal)/alignment
+ // Keep contact poses pinned. Limit upward float to 6 cm and never
+ // spend the roof margin or consume the last 25 mm of ground clearance.
+ const budget=Math.min(reserve,offset>0?Math.min(.06,ceiling-height):.11)
+ if(!(budget>0))return height
+ return height+offset/Math.pow(1+(offset/budget)**8,1/8)
 }
 
 // Formation uses road-local world positions for the board. Only the
