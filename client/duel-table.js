@@ -1,3 +1,4 @@
+import {command,keyHint} from './shortcuts.js'
 const $=id=>document.getElementById(id)
 function node(tag,cl,text=''){
  const n=document.createElement(tag)
@@ -40,7 +41,7 @@ export function duelTable({seat,names=[],media={},selection=()=>null,ui,grave,ex
    button.dataset.zone=z
    button.append(node('b','',count))
    if(key&&!pick){
-    button.append(node('kbd','',(p?'⇧ ':'')+key))
+    button.append(keyHint((p?'Shift+':'')+'Key'+key))
     button.onclick=()=>z===64?browseExtra():pile(z,who)
     if(!p&&game.prompt?.rows.some(r=>r.zone===z&&!r.enemy&&r.label.startsWith(z===64?'同调':'发动')))button.classList.add('ready')
    }
@@ -161,7 +162,7 @@ export function duelTable({seat,names=[],media={},selection=()=>null,ui,grave,ex
   const ops=$('ops')
   if(free&&ops?.querySelector&&!ops.querySelector('.cockpitExit')){
    const exit=node('button','cockpitExit','返回骑乘视角 ')
-   exit.append(node('kbd','','Z'));exit.onclick=toggle;ops.append(exit)
+   exit.append(keyHint('KeyZ'));exit.onclick=toggle;ops.append(exit)
   }
   if(board.hidden)board.hidden=false
  }
@@ -190,15 +191,16 @@ export function duelTable({seat,names=[],media={},selection=()=>null,ui,grave,ex
  window.addEventListener('pointerdown',e=>{if(e.button===2)back(e)},true)
  window.addEventListener('keydown',e=>{
   if(e.repeat||e.isComposing||e.altKey||e.metaKey||e.ctrlKey||e.target.closest?.('select,input,textarea,[contenteditable]')||blocked())return
-  if(e.code==='Escape')return back(e)
-  if(e.code==='Space'&&!board.hidden&&available()&&!grave.visible()){toggle();$('auto').click();e.preventDefault();e.stopImmediatePropagation();return}
-  if(!['KeyZ','KeyG','KeyE','KeyX'].includes(e.code)||e.shiftKey&&['KeyZ','KeyE'].includes(e.code))return
-  const swap=e.code==='KeyZ'&&document.querySelector('.swapPick')
+  const code=command(e)
+  if(code==='Escape')return back(e)
+  if(code==='Space'&&!board.hidden&&available()&&!grave.visible()){toggle();$('auto').click();e.preventDefault();e.stopImmediatePropagation();return}
+  if(!['KeyZ','KeyG','KeyE','KeyX','Shift+KeyG','Shift+KeyX'].includes(code))return
+  const swap=code==='KeyZ'&&document.querySelector('.swapPick')
   if(swap?.offsetWidth&&!get().busy){swap.click()}
   else if(!available())return
-  else if(e.code==='KeyZ')toggle()
-  else if(e.code==='KeyE')browseExtra()
-  else pile(e.code==='KeyG'?16:32,seat^Number(e.shiftKey))
+  else if(code==='KeyZ')toggle()
+  else if(code==='KeyE')browseExtra()
+  else pile(code.endsWith('KeyG')?16:32,seat^Number(code.startsWith('Shift+')))
   e.preventDefault();e.stopImmediatePropagation()
  },true)
  return {paint,suspend,commit,frame,anchor,get active(){return active},get visible(){return !board.hidden}}

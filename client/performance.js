@@ -1,3 +1,4 @@
+import {command,shortcut} from './shortcuts.js'
 // Keep diagnostics off the hot path until the user asks for them.
 export function performancePanel(renderer){
  const gl=renderer.getContext(), debug=gl.getExtension('WEBGL_debug_renderer_info')
@@ -20,11 +21,11 @@ export function performancePanel(renderer){
  function show(value){
   box.hidden=!value
   reset()
-  title.textContent='F3　采样中…';details.data=''
+  title.textContent=shortcut('F3')+'　采样中…';details.data=''
  }
  window.showPerf=show
  function toggle(e){
-  if(e.code!=='F3')return
+  if(command(e)!=='F3'||document.getElementById('settings')?.open)return
   e.preventDefault();e.stopImmediatePropagation()
   if(e.repeat)return
   if(parent!==window&&parent.togglePerf)parent.togglePerf()
@@ -93,7 +94,7 @@ export function performancePanel(renderer){
    }
    lines.splice(6,0,'赛道 '+rd.trackId+' ('+(rd.loadedThemes.join(',')||'classic')+')  对象 '+rd.formation.activeCards+'/'+rd.formation.cachedObjects+' 释'+rd.formation.disposedObjects)
   }
-  title.textContent='F3   '+(1000/avg('dt')).toFixed(1)+' FPS · 最低 '+Math.round(1000/worst)
+  title.textContent=shortcut('F3')+'   '+(1000/avg('dt')).toFixed(1)+' FPS · 最低 '+Math.round(1000/worst)
   details.data=lines.join('\n')
  }
  return {begin,beforeDraw,afterDraw,end}

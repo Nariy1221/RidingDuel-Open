@@ -742,7 +742,7 @@ function leaveCard(){
 function info(code){
  clearTimeout(leaveTimer)
  ui.show(code??activation)
- $('info').innerHTML='<b>驾驶辅助</b><br>W 加速 · S 刹车 · A / D 转向<br>松开自动驾驶 · 空格收起手牌'
+ $('info').innerHTML='<b>驾驶辅助</b><br>'+shortcut('KeyW')+' 加速 · '+shortcut('KeyS')+' 刹车 · '+shortcut('KeyA')+' / '+shortcut('KeyD')+' 转向<br>松开自动驾驶 · '+shortcut('Space')+'收起手牌'
 }
 function clearCardFocus(){
  selected=-1;inspected=null;clearTimeout(leaveTimer)
@@ -1035,8 +1035,8 @@ function renderMain(){
  const auto=game.events.find(e=>e.onSummon)
  const tip=auto?name(auto.code)+' · 登场效果自动发动　':declare?names[declare.p]+(declare.redirect?' 调整目标 ':' 攻击 ')+(declare.j<0?'骑手':name(game.sides[1-declare.p].field[declare.j]?.code))+' · ':game.events.some(e=>e.kind==='chain'&&e.p===seat)?'连锁 · '+name(game.events.filter(e=>e.kind==='chain').at(-1).code)+'　':''
  if(connection.rejected&&q)say('回答未确认，请重新选择 · '+q.title)
- else say(tip+(q?q.kind==='SELECT_CHAIN'?'请选择响应卡片，或不发动':q.kind==='SELECT_IDLECMD'?'请选择操作':q.title:'等待'+names[game.actor]+'操作')+(fold?'　空格展开':''))
- if(fold&&q)say('等待选择 · 空格展开手牌')
+ else say(tip+(q?q.kind==='SELECT_CHAIN'?'请选择响应卡片，或不发动':q.kind==='SELECT_IDLECMD'?'请选择操作':q.title:'等待'+names[game.actor]+'操作')+(fold?'　'+shortcut('Space')+'展开':''))
+ if(fold&&q)say('等待选择 · '+shortcut('Space')+'展开手牌')
  const foe=game.sides[other]
  $('foe').innerHTML=foe.field.slice(0,5).map((c,i)=>c?'<div>'+name(c.code)+(c.code?' ★'+(c.level??db[c.code]?.level):'')+'　'+(!c.code?'未公开':c.position&12?'守 '+c.defense:'攻 '+c.attack)+'</div>':'').join('')
  const scroll=$('ops').prompt===q?$('ops').querySelector('.actionList')?.scrollTop:0
@@ -1187,6 +1187,7 @@ function panel(title,body){
 }
 $('help').onclick=()=>panel('本地双人 · 骑乘决斗','<p>单人可选场地，双人由左侧玩家选择场地，两人各点准备。倒计时后按住加速，率先通过黑白格先攻线的一方先攻。双屏左侧用 WASD，右侧用方向键。随时按住 WASD 或方向键接管，松开自动驾驶。过线后，SPC、过弯线路、油门和受击会改变车距。追近后可借尾流超车，顺位不改变回合。<br><br>快捷模式　点手牌，在牌旁选择召唤、盖放或发动。有多种操作时点选其一。点场上怪兽或盖卡即可操作。召唤为表侧攻击，守备召唤为表侧守备。可将手牌拖到相应动作上松手。玩家可放弃复活。点额外卡组选择同调怪兽，快捷模式下唯一素材自动确认，有多组时自行选。先攻可以再盖放攻击无力化。<br><br>从第二回合起，双方每个准备阶段各 +1 SPC，上限 12。发动非高速魔法卡时，发动者受到2000点伤害。盖放或仅发动已表侧魔法的效果不受此伤害。Ⅰ每次受伤每满千扣 1 点。Ⅱ支付 4 展示全部高速魔法，每张造成 800 伤害，7 抽 1 张，10 破坏 1 张。<br>双方各有 40 张测试预组。每局双方重新洗牌。双方点重开重新比赛。</p>')
 
+import {command,releaseCode,shortcut} from './shortcuts.js'
 import {settingsUI} from './settings-ui.js'
 const settings=$('settings')
 function syncPreferences(){
@@ -1285,10 +1286,22 @@ window.driveKey=(key,down)=>{
 }
 window.clearDrive=()=>{keys.clear();transmit()}
 for(const b of document.querySelectorAll('[data-key]')){
- if(split&&seat)b.textContent=b.textContent.split(' ')[0]
+ b.dataset.caption=b.textContent.split('　')[0]
  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);driveKey(b.dataset.key,true)}
  b.onlostpointercapture=b.onpointercancel=b.onpointerup=()=>driveKey(b.dataset.key,false)
 }
+function refreshKeys(){
+ for(const hint of document.querySelectorAll('kbd[data-command]'))hint.textContent=shortcut(hint.dataset.command)
+ for(const b of document.querySelectorAll('[data-key]')){
+  const id=split&&seat?Object.keys(arrows).find(k=>arrows[k]===b.dataset.key):b.dataset.key
+  b.textContent=b.dataset.caption+'　'+shortcut(id)
+ }
+ if(split)parent.showKeys?.(shortcut)
+ if(keys.size)window.clearDrive()
+}
+if(split){window.duelCommand=command;window.duelRelease=releaseCode}
+window.addEventListener('ridingkeys',refreshKeys)
+refreshKeys()
 window.onkeydown=e=>{
  if(settings.open)return
  if(msg?.stage==='wait'&&kits.key(e))return
@@ -1302,11 +1315,18 @@ window.onkeydown=e=>{
   if(e.code==='Escape')$('panel').lastElementChild.click()
   return
  }
- if(e.code==='Space'){e.preventDefault();if(game)$('auto').click();else if(msg?.stage==='wait')$('go').click()}
- if(e.code==='KeyM'){manual=false;window.clearDrive();render()}
- if(split)parent.route(e.code,true);else driveKey(e.code,true)
+ const code=command(e)
+ if(!code)return
+ if(code!=='KeyF'&&(e.code==='F3'||e.code==='Space'||e.code.startsWith('Arrow')))e.preventDefault()
+ if(code==='Space'){e.preventDefault();if(game)$('auto').click();else if(msg?.stage==='wait')$('go').click()}
+ if(code==='KeyM'){manual=false;window.clearDrive();render()}
+ if(split)parent.route(code,true);else driveKey(code,true)
 }
-window.onkeyup=e=>split?parent.route(e.code,false):driveKey(e.code,false)
+window.onkeyup=e=>{
+ const code=releaseCode(e)
+ if(!code||settings.open)return
+ if(split)parent.route(code,false);else driveKey(code,false)
+}
 window.onblur=()=>{if(!split)window.clearDrive()}
 let last=performance.now()
 function showRecovery(){
