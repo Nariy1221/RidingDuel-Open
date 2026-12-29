@@ -1,11 +1,18 @@
 import assert from 'node:assert/strict'
-import {assignment,command,releaseCode,save,shortcut,changed} from '../client/shortcuts.js'
+import {pedalHint,assignment,command,releaseCode,save,shortcut,changed} from '../client/shortcuts.js'
 
 const data=new Map()
 globalThis.localStorage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)}
 globalThis.window=new EventTarget()
 const press=(code,shiftKey=false)=>command({code,shiftKey})
 assert.equal(press('KeyG',true),'Shift+KeyG')
+assert.equal(pedalHint('KeyA','KeyA'),'←　A')
+assert.equal(pedalHint('KeyD','KeyD'),'D　→')
+assert.equal(pedalHint('KeyA','ArrowLeft'),'向左　←')
+assert.equal(pedalHint('KeyD','ArrowRight'),'向右　→')
+assert.ok(save(assignment('KeyD','KeyL').map))
+assert.equal(pedalHint('KeyD','KeyD'),'L　→')
+assert.ok(save())
 assert.equal(command({ctrlKey:true,code:'KeyZ'}),undefined)
 assert.equal(command({isComposing:true,code:'KeyZ'}),undefined)
 assert.ok(assignment('KeyZ','Escape').error)

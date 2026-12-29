@@ -51,6 +51,13 @@ export function label(code){
  return code.split('+').map(k=>arrows[k]||k.replace(/^(Key|Digit)/,'')).join(' + ')
 }
 export function shortcut(id){return label(current[id])}
+// The driving action and its binding are independent, especially on the second seat.
+export function pedalHint(action,id){
+ const key=shortcut(id)
+ if(action==='KeyA')return current[id].startsWith('Arrow')?'向左　'+key:'←　'+key
+ if(action==='KeyD')return current[id].startsWith('Arrow')?'向右　'+key:key+'　→'
+ return (action==='KeyW'?'加速':'减速')+'　'+key
+}
 export function keyHint(id){
  const el=document.createElement('kbd')
  el.dataset.command=id

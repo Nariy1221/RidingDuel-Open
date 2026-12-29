@@ -1205,7 +1205,7 @@ function panel(title,body){
 $('help').onclick=()=>panel('本地双人 · 骑乘决斗','<p>单人可选场地，双人由左侧玩家选择场地，两人各点准备。倒计时后按住加速，率先通过黑白格先攻线的一方先攻。双屏分别使用 P1 和 P2 的驾驶键，可在设置中的「操作」页查看或修改。随时按住驾驶键接管，松开自动驾驶。过线后，SPC、过弯线路、油门和受击会改变车距。追近后可借尾流超车，顺位不改变回合。<br><br>快捷模式　点手牌，在牌旁选择召唤、盖放或发动。有多种操作时点选其一。点场上怪兽或盖卡即可操作。召唤为表侧攻击，守备召唤为表侧守备。可将手牌拖到相应动作上松手。玩家可放弃复活。点额外卡组选择同调怪兽，快捷模式下唯一素材自动确认，有多组时自行选。先攻可以再盖放攻击无力化。<br><br>从第二回合起，双方每个准备阶段各 +1 SPC，上限 12。发动非高速魔法卡时，发动者受到2000点伤害。盖放或仅发动已表侧魔法的效果不受此伤害。Ⅰ每次受伤每满千扣 1 点。Ⅱ支付 4 展示全部高速魔法，每张造成 800 伤害，7 抽 1 张，10 破坏 1 张。<br>双方各有 40 张测试预组。每局双方重新洗牌。双方点重开重新比赛。</p>')
 
 import {shortcutPage} from './shortcut-page.js'
-import {command,releaseCode,shortcut} from './shortcuts.js'
+import {command,releaseCode,shortcut,pedalHint} from './shortcuts.js'
 import {settingsUI} from './settings-ui.js'
 const settings=$('settings')
 function syncPreferences(){
@@ -1308,7 +1308,6 @@ window.driveKey=(key,down)=>{
 }
 window.clearDrive=()=>{keys.clear();transmit()}
 for(const b of document.querySelectorAll('[data-key]')){
- b.dataset.caption=b.textContent.split('　')[0]
  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);driveKey(b.dataset.key,true)}
  b.onlostpointercapture=b.onpointercancel=b.onpointerup=()=>driveKey(b.dataset.key,false)
 }
@@ -1316,7 +1315,7 @@ function refreshKeys(){
  for(const hint of document.querySelectorAll('kbd[data-command]'))hint.textContent=shortcut(hint.dataset.command)
  for(const b of document.querySelectorAll('[data-key]')){
   const id=split&&seat?Object.keys(arrows).find(k=>arrows[k]===b.dataset.key):b.dataset.key
-  b.textContent=b.dataset.caption+'　'+shortcut(id)
+  b.textContent=pedalHint(b.dataset.key,id)
  }
  if(split)parent.showKeys?.(shortcut)
  if(keys.size)window.clearDrive()
