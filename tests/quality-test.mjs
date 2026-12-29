@@ -122,10 +122,19 @@ const cam=new PerspectiveCamera(56,16/9,.1,640),cards=new Group(),root=new Group
 root.userData={p:0,i:6};root.position.set(2,1,-12);cards.add(root)
 const bodyBox=()=>projectBody(cards,cam,{...root.userData,box:true})
 const ref=bodyBox()
-for(const [w,h,dpr] of [[1600,900,1],[1680,720,1],[1024,768,1],[1280,800,1],[639,736,1],[2494,1308,1],[800,465,1.25],[687,563,1.5],[1600,900,1]]){
+for(const [w,h,dpr] of [[1600,900,1],[1680,720,1],[1024,768,1],[1280,800,1],[639,736,1],[1264,1244,1],[640,688,1.25],[853,829,1.5],[2494,1308,1],[800,465,1.25],[687,563,1.5],[1600,900,1]]){
  Object.assign(globalThis,{innerWidth:w,innerHeight:h,devicePixelRatio:dpr})
  resize()
  const count=changes.length
+ const beforeHide=viewport()
+ for(const [innerWidth,innerHeight] of [[0,h],[w,0],[0,0]]){
+  Object.assign(globalThis,{innerWidth,innerHeight})
+  resize()
+  assert.equal(viewport(),beforeHide)
+  assert.equal(styles.get('--view-top'),beforeHide.top+'px')
+  assert.equal(styles.get('--view-left'),beforeHide.left+'px')
+ }
+ Object.assign(globalThis,{innerWidth:w,innerHeight:h})
  resize()
  assert.equal(changes.length,count)
  const [x,y]=changes.at(-1)

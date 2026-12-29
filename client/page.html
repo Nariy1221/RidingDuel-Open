@@ -1,6 +1,14 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="preload" href="/client.js" as="script"><link rel="icon" href="data:,"><title>逐光环道 · 双车对决</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#030813;color:#effaff;font:21px "Microsoft YaHei",sans-serif;user-select:none;overflow:hidden}
+/* Before the renderer supplies exact px values, include both expanded margins.
+   Keep the stage itself centred so projected targets and pointers still agree. */
+:root{
+ --view-width:calc(100vw / var(--stage-scale,1));
+ --view-height:calc(100vh / var(--stage-scale,1));
+ --view-left:calc(800px - var(--view-width) / 2);
+ --view-top:calc(450px - var(--view-height) / 2)
+}
 #app{width:1600px;height:900px;position:absolute;top:50%;left:50%;transform-origin:0 0;transform:scale(var(--stage-scale,1)) translate(-50%,-50%);overflow:visible;background:linear-gradient(#201646,#914887 22%,#ff9c7e 37%,#ffe6ae 47%,#1c2547 57%)}
 
 /* Themes replace the app background at runtime. Paint the same sky once across the expanded view. */
@@ -86,7 +94,12 @@ article{max-height:825px;overflow:auto}
 // Fit before the stage is parsed, even while the game bundle is downloading.
 {
  document.documentElement.dataset.seat=new URLSearchParams(location.search).get("seat")==="1"?1:0
- const fit=()=>document.documentElement.style.setProperty('--stage-scale',Math.min(innerWidth/1600,innerHeight/900))
+ const fit=()=>{
+  const style=document.documentElement.style
+  // Once the renderer has sized the stage, it owns the full resize transaction.
+  if(style.getPropertyValue('--view-width'))return window.removeEventListener('resize',fit)
+  if(innerWidth>0&&innerHeight>0)style.setProperty('--stage-scale',Math.min(innerWidth/1600,innerHeight/900))
+ }
  fit()
  window.addEventListener('resize',fit)
 }
