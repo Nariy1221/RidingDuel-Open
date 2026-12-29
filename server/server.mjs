@@ -18,6 +18,7 @@ import {fileURLToPath} from 'node:url'
 import {randomInt,randomUUID} from 'node:crypto'
 import {stackTime,hitRecovery,strikeRecovery} from '../racing/beats.mjs'
 import {recordPlay,advance,frame,moveBikes} from '../racing/pace.mjs'
+import {computer} from '../ai/controller.mjs'
 import {decide} from '../ai/bot.mjs'
 import {Duel,rulesVersion} from '../engine/engine.mjs'
 import {read as readCard} from '../engine/card-data.mjs'
@@ -29,7 +30,7 @@ const read=f=>readFileSync(f,'utf8')
 const prints=cardFiles(catalog,pack.files)
 const {lobbyMedia}=pack
 const dev=process.env.RD_DEV==='1'
-const bundle=(await build({plugins:[pack.plugin],absWorkingDir:process.cwd(),define:{HAS_RING_SAMPLE:JSON.stringify(pack.files.has("assets/episode150.wav")),RD_LAB:JSON.stringify(dev),LOBBY_MEDIA:JSON.stringify(lobbyMedia),BUILD_INFO:JSON.stringify({rules:rulesVersion.slice(0,12),version:JSON.parse(read('../package.json')).version,started:Date.now(),packFiles:pack.files.size,missingVoice:pack.voices.missing,skipped:pack.skipped,models:pack.embeddedCount}),PACK_NAMES:JSON.stringify(pack.names),PACK_VOICE:JSON.stringify(pack.voices.client),PACK_SOUNDS:JSON.stringify(pack.sounds),CARD_SOURCES:JSON.stringify(prints.sources)},entryPoints:['../client/client.js'],bundle:true,write:false,minify:true})).outputFiles[0].contents
+const bundle=(await build({plugins:[pack.plugin],absWorkingDir:process.cwd(),define:{CLASSIC_ONLY:JSON.stringify(process.env.RD_CPU==='classic'),HAS_RING_SAMPLE:JSON.stringify(pack.files.has("assets/episode150.wav")),RD_LAB:JSON.stringify(dev),LOBBY_MEDIA:JSON.stringify(lobbyMedia),BUILD_INFO:JSON.stringify({rules:rulesVersion.slice(0,12),version:JSON.parse(read('../package.json')).version,started:Date.now(),packFiles:pack.files.size,missingVoice:pack.voices.missing,skipped:pack.skipped,models:pack.embeddedCount}),PACK_NAMES:JSON.stringify(pack.names),PACK_VOICE:JSON.stringify(pack.voices.client),PACK_SOUNDS:JSON.stringify(pack.sounds),CARD_SOURCES:JSON.stringify(prints.sources)},entryPoints:['../client/client.js'],bundle:true,write:false,minify:true})).outputFiles[0].contents
 const assets=new Set(readdirSync('../assets/media').filter(n=>/^[a-zA-Z0-9]+[.](json|png|wav)$/.test(n)).map(n=>'/assets/'+n))
 for(const name of pack.files.keys())if(name.startsWith('assets/'))assets.add('/'+name)
 const page=()=>read('../client/page.html').replace('<!--lobby-->',()=>read('../client/lobby.html')).replace('<!--curtain-->',()=>read('../client/curtain.html')).replace('</style>',read('../client/local.css')+read('../client/hud.css')+read('../client/v8.css')+read('../client/lobby.css')+'</style>').replace('逐光环道 · 双车对决','骑乘决斗 · 本地双人')
@@ -245,6 +246,7 @@ import {practice} from './practice.mjs'
 function room(cpu=-1){
 let trial=null,movie=null
 const choices=[]
+let bot,turnStart,botTurn,difficulty='normal'
 const players=[null,null],tokens=[null,null],keys=[{},{}]
 
 let stamp=0,startAt=0,nextMove=0,leader=0,ready,world=2,stage,duel,seq=0,race,left,reset,notice
@@ -261,6 +263,7 @@ function invalidateTrack(p){
  if(ready[p]){ready[p]=false;sync()}
 }
 function init(){
+ bot?.close();bot=null;botTurn=0
  movie=null
  cancelTiming(duel)
  choices.length=0;stamp=0;record=journal();history=[];voices=director(Math.random,pack.sounds,pack.voices);quietAt=0
@@ -296,6 +299,13 @@ function sync(replay=false,reply=null){
  }
  if(cpu>=0&&duel&&replay){
   const g=duel.view(cpu)
+  if(bot){
+   if(stage!=='duel')bot.close()
+   else{
+    if(botTurn!==g.turn){botTurn=g.turn;turnStart=seq}
+    if(duel.actor===cpu)bot.prepare(duel,seq,seq-turnStart+1,g)
+   }
+  }
   const recovery=g.events.some(e=>e.kind==='damage'&&e.n>0)?hitRecovery:
    g.events.some(e=>e.kind==='strike'||e.kind==='block')?strikeRecovery:0
   // One material batch is a single beat. The bot's place and position
@@ -327,7 +337,7 @@ function sync(replay=false,reply=null){
  }
 }
 function attempt(fn){
- try{fn()}catch(e){console.error(e);stage='error';notice='内核异常，请双方重开 · '+e.message.slice(0,70);cancelTiming(duel);duel?.destroy();duel=null;sync()}
+ try{fn()}catch(e){console.error(e);stage='error';bot?.close();notice='内核异常，请双方重开 · '+e.message.slice(0,70);cancelTiming(duel);duel?.destroy();duel=null;sync()}
 }
 function startTrial(){
  leader=trial.first
@@ -340,6 +350,7 @@ function start(){
   // Warm the selected decks and world before the countdown clock starts.
   // The actual first seat and shuffle are still decided at the gate.
   new Duel(0,world,false,choices).destroy()
+  if(cpu>=0&&difficulty!=='easy'&&process.env.RD_CPU!=='classic')bot=computer(cpu,choices[cpu]??presets[cpu],{difficulty})
   stage='count'
   const duration=world===2?6870:3400
   movie=archive.begin({world,cpu,controls:()=>keys,countdown:duration,track:wireTrackSpec(trackSpec),names:pack.names,version:JSON.parse(read('../package.json')).version})
@@ -431,7 +442,10 @@ function join(ws){
      trackAck[p]=trackSpec.hash
      try{
       choices[p]=m.choice==null?undefined:resolveChoice(m.choice,p)
-      if(cpu>=0)choices[cpu]=m.opponent==null?undefined:resolveChoice(m.opponent,cpu)
+      if(cpu>=0){
+       choices[cpu]=m.opponent==null?undefined:resolveChoice(m.opponent,cpu)
+       difficulty=['easy','hard'].includes(m.difficulty)?m.difficulty:'normal'
+      }
      }catch(e){send(p,{type:'deckError',error:e.message});return}
     }
     ready[p]=!ready[p];start()
@@ -498,9 +512,10 @@ const clock=setInterval(()=>attempt(()=>{
  tickAt=now
  if(!players.every(Boolean))return
  if(stage==='duel'){
-  if(cpu>=0&&duel.actor===cpu&&Date.now()>=nextMove){
+  if(cpu>=0&&duel.actor===cpu&&Date.now()>=nextMove&&(!bot||bot.ready)){
    const prev=duel.prompt.kind
-   if(!duel.answer(cpu,decide(duel.view(cpu))))throw Error('电脑操作失败')
+   if(bot){if(!bot.play(duel,seq))throw Error("电脑提示已过期")}
+   else if(!duel.answer(cpu,decide(duel.view(cpu))))throw Error('电脑操作失败')
    if(duel.actor!==cpu)prepareReplay(duel)
    seq++;if(duel.winner!=null)stage='end'
    sync(true)
@@ -542,7 +557,7 @@ const clock=setInterval(()=>attempt(()=>{
  }
  if(stage==='count'||stage==='race')sendRaceFrame(true)
 }),50)
-return {join,dispose(){clearInterval(clock);cancelTiming(duel);duel?.destroy()}}
+return {join,dispose(){bot?.close();clearInterval(clock);cancelTiming(duel);duel?.destroy()}}
 }
 const shared=room()
 wss.on('connection',(ws,req)=>{

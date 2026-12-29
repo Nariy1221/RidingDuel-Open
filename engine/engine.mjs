@@ -263,6 +263,13 @@ function menu(m,bare){
  if(!rows.length)throw Error('空提示 '+M[m.type])
  return {title,kind:M[m.type],multi,rows}
 }
+// A reconstructed main phase already includes the draw. Only an isolated
+// planning duel can request this setup. Live and replay inputs have no symbol.
+const projection=Symbol('projection')
+export function projectedDuel(world,setup){
+ return new Duel(0,world,false,[],{setup,[projection]:true})
+}
+
 export class Duel{
  constructor(first,world,fixed,choices=[],options={}){
   this.battles=new AttackHistory()
@@ -271,12 +278,12 @@ export class Duel{
   for(const d of choices)if(d&&[...d.main,...d.extra,...(d.side??[])].some(id=>read(id)?.type&0x80000))
    throw Error('高速世界占用场地区，不能携带场地卡')
   const seed=options.setup?options.setup.seed.map(BigInt):Array.from({length:4},()=>randomBytes(8).readBigUInt64LE())
-  const training=process.env.RD_DEV==='1'?options.setup?.training:null
+  const training=options[projection]||process.env.RD_DEV==='1'?options.setup?.training:null
   const config=p=>training?{...team,startingLP:training[p^first].lp,startingDrawCount:0}:team
   if(options.preview)this.trace={seed:seed.map(String),decks:[],steps:[],...(training?{training}:{})}
   this.bareNames=options.bareNames===true
   if(options.record)this.recording={schema:2,rulesVersion,first,world,cpu:options.cpu??-1,seed:seed.map(String),decks:[],steps:[],winner:null}
-  const h=this.h=lib.createDuel({flags:D.MODE_MR1&~D.ONE_FACEUP_FIELD,seed,team1:config(0),team2:config(1),cardReader:read,scriptReader:lua,errorHandler:(t,s)=>this.errors.push(s)})
+  const h=this.h=lib.createDuel({flags:D.MODE_MR1&~D.ONE_FACEUP_FIELD&~(options[projection]&&training?D.FIRST_TURN_DRAW:0n),seed,team1:config(0),team2:config(1),cardReader:read,scriptReader:lua,errorHandler:(t,s)=>this.errors.push(s)})
   for(const f of ['constant.lua','utility.lua'])if(!lib.loadScript(h,f,lua(f)))throw Error(f)
   for(const p of [0,1]){
    function add(code,location=1,sequence=0,position=8){lib.duelNewCard(h,{team:p,duelist:0,controller:p,code,location,sequence,position})}
