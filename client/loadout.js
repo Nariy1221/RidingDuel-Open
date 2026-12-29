@@ -31,6 +31,22 @@ export function loadout(seat,solo){
   image(box,'rider'+p)
   return box
  })
+ const difficulty=$('cpuLevel')
+ const fixed=typeof CLASSIC_ONLY!=='undefined'&&CLASSIC_ONLY
+ if(solo){
+  $('cpuLevelLabel').hidden=false
+  if(fixed)difficulty.value='easy'
+  else{
+   try{
+    const saved=sessionStorage.getItem('solo-difficulty')
+    if(['easy','normal','hard'].includes(saved))difficulty.value=saved
+   }catch{}
+   difficulty.onchange=()=>{
+    try{sessionStorage.setItem('solo-difficulty',difficulty.value)}catch{}
+    difficulty.blur()
+   }
+  }
+ }
  const trial=solo&&params.get('trial')
  const key='prep-decks-'+(solo?'solo':seat)
  let presets,catalog,locked=true,world=2,room,online=[],editing=null
@@ -190,6 +206,7 @@ export function loadout(seat,solo){
   }
  }
  return {init,capture,ownMain:()=>find(solo?0:seat)?.main??[],ownExtra:()=>find(solo?0:seat)?.extra??[],lock(value,w,t,players){
+  if(solo)difficulty.disabled=fixed||value
   locked=value;world=w;room=t;online=players
   document.querySelector('.prepRule').replaceChildren(...worldRule(catalog,w).map((s,i)=>i%2?el('b',s):s))
   if(locked&&editing!=null)close()
@@ -208,6 +225,6 @@ export function loadout(seat,solo){
   return e.code==='Space'&&e.target.tagName==='BUTTON'
  },options(){
   if(editing!=null)throw Error('请先确认卡组或返回')
-  return {choice:value(solo?0:seat),opponent:solo?value(1):undefined}
+  return {choice:value(solo?0:seat),...(solo?{opponent:value(1),difficulty:difficulty.value}:{})}
  }}
 }

@@ -1338,7 +1338,7 @@ refreshKeys()
 window.onkeydown=e=>{
  if(settings.open)return
  if(msg?.stage==='wait'&&kits.key(e))return
- if(e.repeat||e.target.tagName==='SELECT'||e.target.tagName==='INPUT')return
+ if(e.repeat||e.target.tagName==='SELECT'||e.target.tagName==='OPTION'||e.target.tagName==='INPUT')return
  if(grave.visible()){if(e.code==='Escape')grave.close();return}
  if($('controls').classList.contains('respond')&&!$('controls').hidden){
   if(e.code==='Space'&&e.target.tagName!=='BUTTON')e.preventDefault()
