@@ -11,7 +11,7 @@ const palette=[
  [0xc387ff,0xff77ca,0x432080,0xc585ff,[.65,.52,-.64]]
 ]
 const effectColors={0:0x69eaff,14:0xff5299,5:0xff5423,171:0xff5c19,159:0x7dceff,111:0x5bcaff,139:0x5affaf,124:0xae75ff,8:0xda68ff,170:0x72edff}
-export function lighting(scene){
+export function lighting(scene,renderer){
  const dir=V(),env={clock:{value:0},style:{value:3},night:{value:0},special:{value:1},
   environment:{value:1},travel:{value:0},sunDir:{value:dir},pulseAt:{value:V()}}
  for(const k of ['sky','sun','ground','rail','pulse'])env[k]={value:C(0)}
@@ -68,6 +68,24 @@ export function lighting(scene){
   materials.set(base,pair);materials.set(mat,pair)
   base.addEventListener('dispose',()=>mat.dispose())
   return pair
+ }
+ // Compile the actual race materials before launch. Use detached meshes so
+ // countdown lighting, loaded maps and the riders' visible poses stay intact.
+ let warmed=false
+ renderer?.domElement?.addEventListener?.('webglcontextrestored',()=>{warmed=false})
+ function warmRiders(me,foe){
+  const group=new T.Group(),seen=new Set()
+  for(const bike of [me,foe])bike.traverse(o=>{
+   if(!o.isMesh||!o.material.isMeshBasicMaterial)return
+   const lit=patch(o)[1]
+   if(seen.has(lit))return
+   seen.add(lit)
+   group.add(new T.Mesh(o.geometry,lit))
+  })
+  if(!seen.size)return
+  warmed=true
+  try{renderer.compile(group,new T.PerspectiveCamera(),scene)}
+  catch(error){console.warn('骑手光照预编译失败，改为首次使用时编译',error)}
  }
  function update(cards,s,t,me,foe,road){
   const {look=3,custom=true,environment=3,airflow=true,trail=false}=s.looks??{}
@@ -136,6 +154,7 @@ export function lighting(scene){
     tile(lights,q.x+.32*side,.13,q.z+2.1,.41,3.44,-side*.045,wind,.14)
    }
   }
+  if(!warmed&&renderer?.compile&&!bikeLit&&environment>0&&s.countdown>0)warmRiders(me,foe)
   if(c){
    if(!s.fall&&streaks)for(let j=0;j<36;j++){
     const z=((travel*1.38+j*14.77)%48)-37,x=(j%2?1:-1)*(3+(j*2.3)%7)

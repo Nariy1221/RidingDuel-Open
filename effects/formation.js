@@ -115,7 +115,7 @@ export function formation(scene,renderer){
  let poseFrame=0
  const idlePoses=new WeakMap()
  const theatre=makeStage(scene)
- const lights=lighting(scene)
+ const lights=lighting(scene,renderer)
  const gray=new T.Color(.36,.39,.45)
  const layer=effectLayer(scene)
  const echoes=meteorEchoes(scene)
