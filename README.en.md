@@ -4,7 +4,7 @@
 
 Race for the first turn, then duel while you ride. Play against the computer or share a screen with a friend. Choose from six starter decks or build your own.
 
-This source tree is **0.13.0**. The download table lists published versions.
+This source tree is **0.14.0**. The download table lists published versions.
 
 ## Download
 
@@ -18,7 +18,7 @@ This source tree is **0.13.0**. The download table lists published versions.
 ## Start playing
 
 1. Extract the archive and double-click `Start.cmd`, or use `StartPack.cmd` if you installed an asset pack. When the window says **游戏已就绪** (ready), open the **单人游玩** (solo) or **本机双人** (local multiplayer) link in Chrome or Edge. Keep the launcher window open.
-2. Choose a track, Speed World and graphics quality on the pre-race screen. In solo mode, select your rider and deck separately and choose a deck for the computer. Choose **组卡** to open the deck editor.
+2. Choose a track, Speed World and graphics quality on the pre-race screen. In solo mode, select your rider and deck separately and choose a deck and difficulty for the computer. Choose **组卡** to open the deck editor.
 3. Select **准备起跑** (ready). In split-screen mode, the left player chooses the track. Riders are tied to seats. Each player picks a deck and confirms readiness.
 
 ![A Synchro Summon in the base game](docs/preview.jpg)
@@ -51,6 +51,16 @@ Still seeing one track? Check that `Pack/maps/` contains matching copies of `rou
 - **Build decks** by opening `/decks` on the local multiplayer address. Import or export YDK files there. Export your decks before switching browsers or ports.
 
 ## Major updates
+
+### 0.14.0 · CPU difficulty, cockpit and replays
+
+- **Solo play.** Select Easy, Normal or Hard before the race. Easy retains the original strategy. Normal and Hard compare multiple lines of play before committing to summons, attacks and responses.
+- **Cockpit.** Press **Z** by default to switch between the chase view and the two duel disks. Drag cards to a slot or hover to inspect them. Both disks and the live road view stay visible during animations.
+- **Battle presentation.** Synchro beams, rings and consecutive summons have revised camera timing. Target markers follow cards, and group destruction finishes before the next attack plays. Toggle turn and damage announcements under 设置 → 演出.
+- **Riding and layout.** Smoother pipe tracking, corrected start-line decisions and fixes for spinning or bouncing monsters. The road view adapts to wide and split screens. Menus, hands and the deck editor adjust to smaller windows.
+- **Deck editor.** Filter by model availability or missing artwork, check model coverage, and import images individually or in batches. With an image source configured, the local server can fetch and cache missing artwork.
+- **Settings and replays.** Remap keys, mix audio channels and manage local music. Under 设置 → 录像, automatic recording defaults to on. Changes apply from the next game. Open the library to watch recordings. A retention limit deletes the oldest recordings first. Back up important games and keep the version used to record them.
+- **Diagnostics.** The lobby flags incompatible game and pack versions. Startup messages group issues by cause and explain their impact, with details in local logs. The developer console supports batch playback, annotations and feedback reproduction.
 
 ### 0.13.0 · What changed since 0.9.0?
 
