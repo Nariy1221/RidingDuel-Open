@@ -4,14 +4,13 @@
 
 Race for the first turn, then duel while you ride. Play against the computer or share a screen with a friend. Choose from six starter decks or build your own.
 
-This source tree is **0.14.0**. The download table lists published versions.
+**Version 0.14.0** · [Release notes in Chinese](RELEASE.md) · [Releases](https://github.com/Nariy1221/RidingDuel-Open/releases)
 
-## Download
+## Download and upgrade
 
-| Windows version | Which one should I choose? |
-| --- | --- |
-| [0.9.1 source code](https://github.com/Nariy1221/RidingDuel-Open/archive/refs/tags/v0.9.1.zip) | Includes the final attack and crash timing fix. The first launch needs an internet connection to set up the game automatically. |
-| [0.4.18 player bundle](https://github.com/Nariy1221/RidingDuel-Open/releases/tag/v0.4.18) | Choose this for offline setup. Download the file with `Play` in its name. Pick `x64` for most PCs or `arm64` for Windows on ARM. This version lacks track expansion support. |
+Download the source ZIP for the version you want from the releases page. The first launch on Windows needs internet access to prepare the runtime and rules. The base game works without an asset pack.
+
+For 0.14.0, extract the source into a new folder. To use the full pack, extract the matching **0.14.0** pack there so that `Pack` sits next to `StartPack.cmd`. Check both versions in the lobby. Keep your old installation, export custom decks as YDK and back up recordings before upgrading.
 
 [Alternate download on Lanzou](https://wwarn.lanzouw.com/b0waabwta) · Access code `1234`
 
@@ -50,17 +49,16 @@ Still seeing one track? Check that `Pack/maps/` contains matching copies of `rou
 - **Play cards** by clicking them in your hand or on the field. Press **Space** to hide your hand.
 - **Build decks** by opening `/decks` on the local multiplayer address. Import or export YDK files there. Export your decks before switching browsers or ports.
 
-## Major updates
+## What's new in 0.14.0
 
-### 0.14.0 · CPU difficulty, cockpit and replays
+- **Solo play** — Pick Easy, Normal or Hard before the race. Normal and Hard compare alternative plays before summoning, attacking or responding.
+- **Cockpit** — Press **Z** to switch between the chase camera and two duel disks. Drag a card to choose a slot. The road preview stays visible during effects.
+- **Combat** — Distant attackers get a close-up when needed. The view returns to you for impact. Back rows separate as riders pass, and set cards flip in place.
+- **Deck editor** — Filter by model or artwork availability. Import images individually or in batches, or configure a source for the local server to fetch and cache missing artwork.
+- **Settings** — Remap controls, adjust four audio channels and manage local music. Automatic recording is on by default under 设置 → 录像. A recording limit removes the oldest games first. Keep the original game version for playback.
 
-- **Solo play.** Select Easy, Normal or Hard before the race. Easy retains the original strategy. Normal and Hard compare multiple lines of play before committing to summons, attacks and responses.
-- **Cockpit.** Press **Z** by default to switch between the chase view and the two duel disks. Drag cards to a slot or hover to inspect them. Both disks and the live road view stay visible during animations.
-- **Battle presentation.** Synchro beams, rings and consecutive summons have revised camera timing. Target markers follow cards, and group destruction finishes before the next attack plays. Toggle turn and damage announcements under 设置 → 演出.
-- **Riding and layout.** Smoother pipe tracking, corrected start-line decisions and fixes for spinning or bouncing monsters. The road view adapts to wide and split screens. Menus, hands and the deck editor adjust to smaller windows.
-- **Deck editor.** Filter by model availability or missing artwork, check model coverage, and import images individually or in batches. With an image source configured, the local server can fetch and cache missing artwork.
-- **Settings and replays.** Remap keys, mix audio channels and manage local music. Under 设置 → 录像, automatic recording defaults to on. Changes apply from the next game. Open the library to watch recordings. A retention limit deletes the oldest recordings first. Back up important games and keep the version used to record them.
-- **Diagnostics.** The lobby flags incompatible game and pack versions. Startup messages group issues by cause and explain their impact, with details in local logs. The developer console supports batch playback, annotations and feedback reproduction.
+<details>
+<summary>Earlier versions through 0.13.0</summary>
 
 ### 0.13.0 · What changed since 0.9.0?
 
@@ -150,6 +148,8 @@ These highlights cover 0.9.1 through 0.13.0. The base game supports full duels. 
 - **Audio** — Drawing through an effect no longer interrupts the voice line explaining it. Background music transitions more smoothly through the countdown.
 
 **0.5.0** adds track selection, custom routes and a distance indicator for the first-turn line. The game now tries to reconnect automatically. Rider transitions are smoother and draw animations better match voice cues.
+
+</details>
 
 Further reading in Chinese · [Advanced setup](docs/setup.md) · [Contributing](CONTRIBUTING.md) · [Third-party notices](THIRD_PARTY.md)
 
