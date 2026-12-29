@@ -1400,6 +1400,10 @@ function tick(now){
   mix.ride(enabled,r,throttle||!!(s.countdown!=null&&s.rev>.3),watching?!!r?.brake:keys.has('KeyS'),!!game,watching?!!r?.manual:manual,s.fall,tracks.room,moving?(m?.meters??r?.meters):undefined,
    s.tierHeight>8||(s.action>=0&&s.strike?.flightGoal)||Object.values(s.stars??{}).some(g=>g.count>1&&(g.spent??0)<g.count))
  }
+ // Frame actionable opposing targets only. Declares, casts and phase
+ // changes have their own presentation and are not selection requests.
+ s.remoteTargeting=!!(game&&!busy&&!fold&&!table?.visible&&!connection.pending&&
+  (aim.active||picks.live?.entries.some(t=>t.p===1)))
  s.handOpen=!!game&&!fold; s.focusDuel=!!(game&&(game.prompt?.kind==='SELECT_BATTLECMD'||game.events.some(e=>e.kind==='declare')||aim.active||picks.live||game.prompt?.rows.some(r=>r.zone===8&&r.slot<5)||s.action>=0||s.flip?.p===1||s.cast?.p===1||game.prompt?.rows.some(r=>r.enemy&&[4,8].includes(r.zone))))
  s.theme=tracks.room?.theme
  if(msg?.stage==='wait')kits.capture(p=>{

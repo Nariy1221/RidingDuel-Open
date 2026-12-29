@@ -26,6 +26,8 @@ export function speedBuild(src,variant='builtin'){
  if(enhanced)sites.push(src.indexOf(placement))
  sites.push(src.indexOf('state.mid*.92'),src.lastIndexOf('state.mid*.92'),anchor(src,lens),start,end)
  if(sites.some((at,i)=>i&&at<=sites[i-1]))throw Error('Unexpected road order')
+ // The approved art-only generation has the three-argument call.
+ const chase='riderView(cam,me,state,'+(enhanced?'wii':'null')+',curve,foe,cards,dt)'
  const body=src.slice(0,start)+src.slice(end)
  const districtRead=enhanced?
   'if(wii.enabled)return {...v,model:wii.model70};if(district){const root=district.stageRoot??scene.children.find(o=>o.isGroup&&o.children.some(c=>c.material?.uniforms?.travel&&c.geometry?.attributes.tint));return {...v,root}}':''
@@ -40,5 +42,5 @@ export function speedBuild(src,variant='builtin'){
  .replace(placement,'b.chaseX=b.chaseYaw=undefined;if(wii.enabled){wii.place(b,x,z,visualLane)}')
  .replace(init,'scene.add(me,foe);const wa=wakeMotion(),wb=wakeMotion();const inkA=inkRush(scene,me,seat,wa),inkB=inkRush(scene,foe,1-seat,wb);const ownLines=speedInk(scene,me,seat,wa),otherLines=speedInk(scene,foe,1-seat,wb);')
  .replace('const f=state.fall','const f=state.fall;if(f){wa.reset();wb.reset();inkA(0,dt);inkB(0,dt);ownLines(0,dt,cam);otherLines(0,dt,cam)}')
- .replace(lens,lens+';wa.update(motion?.x??offset,stand?0:speed,dt,motion?.own?.brake,sampleCurvature(route,dist));wb.update(motion?.otherX??foeLane,stand?0:(motion?.otherV??(race?r.enemySpeed:speed)),dt,motion?.other?.brake,sampleCurvature(route,dist-delta));inkA(stand?0:speed,dt,motion?.own?.inkGas,motion?.own?.brake,motion?.own?.inkTop);inkB(stand?0:(motion?.otherV??(race?r.enemySpeed:speed)),dt,motion?.other?.inkGas,motion?.other?.brake,motion?.other?.inkTop);ownLines(stand?0:speed,dt,cam);otherLines(stand?0:(motion?.otherV??(race?r.enemySpeed:speed)),dt,cam)')
+ .replace(lens,chase+';wa.update(motion?.x??offset,stand?0:speed,dt,motion?.own?.brake,sampleCurvature(route,dist));wb.update(motion?.otherX??foeLane,stand?0:(motion?.otherV??(race?r.enemySpeed:speed)),dt,motion?.other?.brake,sampleCurvature(route,dist-delta));inkA(stand?0:speed,dt,motion?.own?.inkGas,motion?.own?.brake,motion?.own?.inkTop);inkB(stand?0:(motion?.otherV??(race?r.enemySpeed:speed)),dt,motion?.other?.inkGas,motion?.other?.brake,motion?.other?.inkTop);ownLines(stand?0:speed,dt,cam);otherLines(stand?0:(motion?.otherV??(race?r.enemySpeed:speed)),dt,cam)')
 }

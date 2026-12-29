@@ -36,6 +36,7 @@ for(const [kind,input] of [
  for(const site of ['const wa=wakeMotion()','wb=wakeMotion()','speedInk(scene,me','speedInk(scene,foe','inkRush(scene,me','inkRush(scene,foe','wa.reset()','wb.reset()','wa.update(','wb.update(','ownLines(stand?','otherLines(stand?','theme.draw(']){
   assert.equal(s.split(site).length,2,kind+' '+site)
  }
+ assert(s.includes('riderView(cam,me,state,'+(kind==='builtin'?'null':'wii')+',curve,foe,cards,dt)'))
  assert(!s.includes('windCount'))
  assert.equal(s.split('chaseMid(state,me,foe)').length-1,kind==='builtin'?0:2)
  assert.equal(s.includes('wii.place(b,x,z,visualLane)'),kind!=='builtin')
