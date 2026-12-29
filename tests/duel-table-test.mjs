@@ -7,13 +7,11 @@ const element=()=>({
  append(...children){this.children.push(...children)},
  replaceChildren(...children){this.children=children},setAttribute:noop
 })
-let swap=null,opened,swaps=0,frames=0,selection=null
+let swap=null,opened,swaps=0,selection=null
 nodes.world={width:1600,height:900}
-const canvas={getContext:()=>({drawImage(source,x,y,w,h){
- assert.equal(source,nodes.world)
- assert.deepEqual([x,y,w,h],[0,0,320,180])
- frames++
-}})}
+// Record calls outside the renderer's context-loss catch.
+const frames=[]
+const canvas={getContext:()=>({drawImage(...args){frames.push(args)}})}
 globalThis.document={getElementById:id=>nodes[id]??=element(),createElement:tag=>tag==='canvas'?canvas:element(),querySelector:s=>s==='.swapPick'?swap:null}
 globalThis.window={clearDrive:noop,addEventListener:(k,fn)=>listeners[k]=fn}
 const grave={visible:()=>!!opened,open:(z,_,p)=>{opened=[z,p]},close:()=>{opened=null},isOpen:(z,p)=>opened?.[0]===z&&opened[1]===p}
@@ -32,8 +30,11 @@ const lp=()=>panels[1].children[0].children.at(-1).textContent
 assert.equal(panels.length,2)
 table.frame(0)
 table.frame(70)
+nodes.world.height=1500
 table.frame(100)
-assert.equal(frames,2)
+assert.equal(frames.length,2)
+assert.deepEqual(frames[0],[nodes.world,0,0,1600,900,0,0,320,180])
+assert.deepEqual(frames[1],[nodes.world,0,300,1600,900,0,0,320,180])
 press('KeyZ',{repeat:true})
 assert(table.visible)
 press('KeyG',{shiftKey:true})
@@ -51,8 +52,11 @@ table.paint()
 press('KeyZ')
 assert(table.active&&table.visible&&board.inert)
 assert.match(lp(),/^8000 LP/)
+nodes.world.width=2000
+nodes.world.height=900
 table.frame(210)
-assert.equal(frames,3)
+assert.equal(frames.length,3)
+assert.deepEqual(frames[2],[nodes.world,200,0,1600,900,0,0,320,180])
 table.commit({...game,sides:[side,{...side,lp:6700}]})
 table.paint()
 assert.match(lp(),/^6700 LP/)
