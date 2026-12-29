@@ -629,6 +629,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
   s.arrivals=null
   const closed=final&&!source.links?.length&&source.closedChain?.length
   if(closed&&targetUntil)duration=Math.max(duration,targetUntil-now())
+  if(closed&&duration>0)view.chain?.('fade',duration)
   if(duration)await wait(duration)
   if(!valid())return
   // Single-target links may have no frame to pop, and selecting an equip
