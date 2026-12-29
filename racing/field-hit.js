@@ -1,3 +1,4 @@
+import {viewport} from '../client/viewport.js'
 export function fieldHit(pointerRay,cam,cards,_projVec,x,y){
  pointerRay.setFromCamera({x,y},cam)
  let best=null
@@ -8,7 +9,8 @@ export function fieldHit(pointerRay,cam,cards,_projVec,x,y){
   const tag=root.tag
   if(i<5&&tag?.visible&&pointerRay.intersectObject(tag,false).length){
    const v=tag.getWorldPosition(_projVec).project(cam)
-   const d=Math.hypot((v.x-x)*800,(v.y-y)*450)
+   const {width,height}=viewport()
+   const d=Math.hypot((v.x-x)*width/2,(v.y-y)*height/2)
    if(!best?.tag||d<best.d)best={p,i,d,tag:true}
    continue
   }

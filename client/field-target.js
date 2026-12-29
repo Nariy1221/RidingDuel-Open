@@ -1,7 +1,7 @@
 const same=(a,b)=>a.p===b.p&&a.i===b.i
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 
-// Coordinates use the game's 1600 x 900 viewport. Keep the pointer free:
+// Coordinates use the logical HUD stage. Keep the pointer free:
 // the grace period follows only camera motion, never an intentional move.
 export function fieldTarget(list,mouse,hit,allowed,marker,prior,now){
  const direct=hit&&list.find(t=>same(t,hit))

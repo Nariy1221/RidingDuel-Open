@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict'
 import {adapt} from '../racing/quality.js'
+import {viewport,stagePoint,pointerNDC} from '../client/viewport.js'
+import {PerspectiveCamera,Group} from 'three'
+import {projectBody} from '../effects/body-anchor.js'
+assert.deepEqual(viewport(),{width:1600,height:900,left:0,top:0,scale:1,aspect:16/9})
 const storage=new Map()
 const options=['auto','low','medium','high','fullhd','ultra','max'].map(value=>({value}))
 const select={options,blur(){}}
@@ -105,3 +109,42 @@ assert.equal(timing.firstMs,250)
 window.__rdStats=()=>({trackId:'test-b',loadedThemes:['sample'],formation:{},timing})
 assert.match(measure(true),/首帧 250 ms.*切图 65 ms/)
 console.log('PASS first frame and latest switch through submission')
+
+// Resize without a tier change, including the same pixel area at a new aspect.
+const styles=new Map(),changes=[]
+document.documentElement={style:{setProperty:(k,v)=>styles.set(k,String(v))}}
+let resize
+window.addEventListener=(kind,fn)=>{if(kind==='resize')resize=fn}
+adapt({...renderer,setSize:(w,h,css)=>{assert.equal(css,false);changes.push([w,h])}},false)
+select.value='low';select.onchange()
+const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+' != '+b)
+const cam=new PerspectiveCamera(56,16/9,.1,640),cards=new Group(),root=new Group()
+root.userData={p:0,i:6};root.position.set(2,1,-12);cards.add(root)
+const bodyBox=()=>projectBody(cards,cam,{...root.userData,box:true})
+const ref=bodyBox()
+for(const [w,h,dpr] of [[1600,900,1],[1680,720,1],[1024,768,1],[1280,800,1],[639,736,1],[2494,1308,1],[800,465,1.25],[687,563,1.5],[1600,900,1]]){
+ Object.assign(globalThis,{innerWidth:w,innerHeight:h,devicePixelRatio:dpr})
+ resize()
+ const count=changes.length
+ resize()
+ assert.equal(changes.length,count)
+ const [x,y]=changes.at(-1)
+ assert.ok(Math.abs(x/y/(w/h)-1)<.003)
+ assert.ok(Math.abs(x*y/(960*540)-1)<.003)
+ const {width,height,scale,left,top}=viewport()
+ close(width*scale,w);close(height*scale,h)
+ close(+styles.get('--stage-scale'),scale)
+ for(const [k,v] of Object.entries({width,height,left,top}))assert.equal(styles.get('--view-'+k),v+'px')
+ cam.setViewOffset(1600,900,left,top,width,height)
+ const box=bodyBox()
+ for(const k of ['x','y','w','h'])close(box[k],ref[k])
+ const rect={left:73,top:64,width:w,height:h}
+ for(const u of [0,.11,.5,.91,1])for(const v of [0,.33,.5,.87,1]){
+  const e={clientX:rect.left+u*w,clientY:rect.top+v*h}
+  const point=stagePoint(pointerNDC(e,rect))
+  close(point.x*scale+w/2-800*scale,u*w)
+  close(point.y*scale+h/2-450*scale,v*h)
+ }
+}
+assert.deepEqual(changes.at(-1),[960,540])
+console.log('PASS resize, split view, pixel budget, pointer round trip and body bounds')

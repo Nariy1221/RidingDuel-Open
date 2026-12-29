@@ -1,3 +1,4 @@
+import {stagePoint} from './viewport.js'
 import {drawCue,drawRate} from '../racing/beats.mjs'
 import {Vector3} from 'three'
 export function toolbox({root,$,simulate,note,options,db,snapshot,restore,place,play,state,dirty,now,select,run,redraw,getSlots,getSlot,setSlots,jump,diag}){
@@ -90,7 +91,12 @@ export function toolbox({root,$,simulate,note,options,db,snapshot,restore,place,
    const obj=target()
    if(!camera||!obj){$('rigInfo').textContent='请先在场景页选中怪兽';return}
    if(!$('rig').checked&&!$('socket').checked){$('rigInfo').textContent='显示真实骨骼与模型公开的发射点。';return}
-   const xy=w=>{const q=w.clone().project(camera);return Math.abs(q.z)<=1?[(q.x+1)*800,(1-q.y)*450]:null}
+   const xy=w=>{
+    const q=w.clone().project(camera)
+    if(Math.abs(q.z)>1)return null
+    const {x,y}=stagePoint(q)
+    return [x,y]
+   }
    let n=0,count=0
    ctx.strokeStyle='#42fada';ctx.fillStyle='#c7fff4';ctx.lineWidth=2
    if($('rig').checked)obj.traverse(b=>{

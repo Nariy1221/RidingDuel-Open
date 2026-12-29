@@ -1,8 +1,11 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="preload" href="/client.js" as="script"><link rel="icon" href="data:,"><title>逐光环道 · 双车对决</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#030813;color:#effaff;font:21px "Microsoft YaHei",sans-serif;user-select:none;overflow:hidden}
-#app{width:1600px;height:900px;position:absolute;top:50%;left:50%;transform-origin:0 0;transform:scale(var(--stage-scale,1)) translate(-50%,-50%);overflow:hidden;background:linear-gradient(#201646,#914887 22%,#ff9c7e 37%,#ffe6ae 47%,#1c2547 57%)}
-#world,#wind,#shade{position:absolute;inset:0;pointer-events:none}#shade{background:linear-gradient(#060b23cb,transparent 20%,transparent 63%,#020b1aff 100%);box-shadow:inset 0 0 110px #0809246b}
+#app{width:1600px;height:900px;position:absolute;top:50%;left:50%;transform-origin:0 0;transform:scale(var(--stage-scale,1)) translate(-50%,-50%);overflow:visible;background:linear-gradient(#201646,#914887 22%,#ff9c7e 37%,#ffe6ae 47%,#1c2547 57%)}
+#wind{position:absolute;inset:0;width:1600px;height:900px;pointer-events:none}
+/* Themes replace the app background at runtime. Paint the same sky once across the expanded view. */
+#app::before{content:"";z-index:-1;background:inherit}
+#app::before,#world,#shade,#impact,#flash20{position:absolute;inset:var(--view-top,0px) auto auto var(--view-left,0px);width:var(--view-width,1600px);height:var(--view-height,900px);pointer-events:none}#shade{background:linear-gradient(#060b23cb,transparent 20%,transparent 63%,#020b1aff 100%);box-shadow:inset 0 0 110px #0809246b}
 button{cursor:pointer;border:1px solid #8aa3c355;background:#0b192ff0;color:#eefaff;border-radius:6px;font:inherit;padding:10px 18px;touch-action:manipulation}
 button:hover,button.on{border-color:#7df6ff;color:#74fbff;background:#124460}button:disabled{cursor:default;opacity:.5}
 button.main{color:#021d2c;background:#73f5ff;font-weight:800;border:0}button.main:hover{background:#c7ffff}
@@ -37,7 +40,7 @@ header{position:absolute;top:24px;left:34px;right:34px;display:flex;justify-cont
 #modal{position:absolute;inset:0;background:#030819ad;display:grid;place-items:center;z-index:9}
 article{width:690px;background:#0b1730;border:1px solid #83d5ef;padding:32px 42px;line-height:1.7;border-radius:12px}
 article h2{margin:0;color:#74faff}article p{font-size:20px}article button{width:100%}
-#impact{position:absolute;inset:0;pointer-events:none}/* Paint the edge once and fade its layer, without animating a viewport-sized blur. */
+/* Paint the edge once and fade its layer, without animating a viewport-sized blur. */
 #impact.hit::before{content:"";position:absolute;inset:0;box-shadow:inset 0 0 230px var(--hit);animation:flash .45s ease-out both}
 @keyframes flash{from{opacity:1}to{opacity:0}}
 [hidden]{display:none!important}
@@ -82,7 +85,7 @@ article{max-height:825px;overflow:auto}
 <style>.equation{position:absolute;left:50%;transform:translateX(-50%);color:white;font:1000 38px/1 'Arial Black','Arial',sans-serif;white-space:nowrap;pointer-events:none;z-index:2;-webkit-text-stroke:.095em #130e11;paint-order:stroke fill;filter:drop-shadow(0 2px 2px #0009)}.equation span{display:inline-flex;align-items:center;gap:.09em;padding:0 .04em}.equation svg{height:.81em;width:.81em}
 #app .equation{z-index:21;pointer-events:none}
 #app[data-studio] > :is(header,#msg,#tools,#speedbox,#controls,#wind,#shade,#impact,#contact,#actionNote,.mutedMonster,.worldRail,#logTab,#timing,#foe,#field),#app[data-studio] .summon-readout{visibility:hidden}
-#flash20{position:absolute;inset:0;background:white;opacity:0;pointer-events:none;z-index:22}
+#flash20{background:white;opacity:0;z-index:22}
 #skip20{position:absolute;right:36px;bottom:175px;z-index:26;font-size:16px}
 #settings{max-height:90%;overflow-y:auto}
 </style><div id="app" inert><div id="flash20"></div><button id="skip20" hidden>跳过特写</button>

@@ -4,7 +4,7 @@ const dest=(p,z,i,seat)=>(p^seat)+':'+(i+(z===8?5:0))
 export function effectAim(seat,name){
  const layer=document.createElement('div')
  layer.id='effectAim'
- layer.innerHTML='<svg viewBox="0 0 1600 900"><path/><circle r="8"/></svg><div></div><small></small>'
+ layer.innerHTML='<svg overflow="visible" viewBox="0 0 1600 900"><path/><circle r="8"/></svg><div></div><small></small>'
  $('app').append(layer)
  const line=layer.querySelector('svg'),path=line.querySelector('path'),dot=line.querySelector('circle'),pins=layer.querySelector('div'),caption=layer.querySelector('small')
  let prev=null,options=[],buttons=[]
@@ -56,7 +56,7 @@ export function effectAim(seat,name){
   const link=live.link
   let src=by(dest(link.sourceP,link.zone,link.slot,seat))
   if(link.code===511600374){
-   const r=document.querySelector('.worldEffect[data-cost="10"]').getBoundingClientRect(),a=$('world').getBoundingClientRect()
+   const r=document.querySelector('.worldEffect[data-cost="10"]').getBoundingClientRect(),a=$('app').getBoundingClientRect()
    src={x:(r.right-a.left)*1600/a.width,y:(r.y+r.height/2-a.top)*900/a.height}
   }
   if(hovered){
@@ -75,7 +75,7 @@ export function effectAim(seat,name){
  function marker(x,m){
   const n=options.findIndex(a=>id(a)===id(x))
   if(n<0||buttons[n].hidden||Math.abs(x.y-(x.i<5?55:49)-m.y)>=19)return false
-  const r=buttons[n].getBoundingClientRect(),a=$('world').getBoundingClientRect()
+  const r=buttons[n].getBoundingClientRect(),a=$('app').getBoundingClientRect()
   return Math.abs(x.x-m.x)<r.width*800/a.width+3
  }
  return {update,marker}

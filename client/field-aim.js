@@ -1,3 +1,4 @@
+import {pointerNDC,stagePoint} from './viewport.js'
 import {availableBacks} from '../effects/backlight70.js'
 import {effectAim} from './effect-aim.js'
 import {fieldTarget} from './field-target.js'
@@ -6,7 +7,7 @@ const key=t=>t?t.p+':'+t.i:''
 export function fieldAim({get,send,answer,points,pick,highlight,inspect,close,name,seat,info,leave}){
  const world=$('world'),box=document.createElement('div')
  box.id='fieldAim'
- box.innerHTML='<svg viewBox="0 0 1600 900"><path/><circle r="8"/></svg><div></div><strong></strong>'
+ box.innerHTML='<svg overflow="visible" viewBox="0 0 1600 900"><path/><circle r="8"/></svg><div></div><strong></strong>'
  $('app').append(box)
  const path=box.querySelector('path'),end=box.querySelector('circle'),hint=box.querySelector('strong'),pins=box.querySelector('div')
  const effects=effectAim(seat,name)
@@ -19,8 +20,8 @@ export function fieldAim({get,send,answer,points,pick,highlight,inspect,close,na
  }
  cancel()
  function point(e){
-  const r=world.getBoundingClientRect()
-  return {x:(e.clientX-r.left)*1600/r.width,y:(e.clientY-r.top)*900/r.height}
+  const ndc=pointerNDC(e,world.getBoundingClientRect())
+  return {...stagePoint(ndc),ndc}
  }
  function legal(t){return t?.p===1&&aim?.slots?.includes(t.i)}
  const attack=(q,t)=>t?.p===0&&t.i<5&&q?.kind==='SELECT_BATTLECMD'?q.rows.findIndex(r=>r.slot===t.i&&r.label.startsWith('攻击 ')):-1
@@ -31,7 +32,7 @@ export function fieldAim({get,send,answer,points,pick,highlight,inspect,close,na
   const marker=t=>aim?Math.abs(t.x-m.x)<(t.i<0?38:16)&&Math.abs(t.y-52-m.y)<15:effects.marker(t,m)
   const now=performance.now()
   const prior=lock&&lock.q===q&&lock.seq===seq&&lock.live===live&&lock.aim===aim?lock:null
-  const result=fieldTarget(list,m,pick(m.x/800-1,1-m.y/450),allowed,marker,prior,now)
+  const result=fieldTarget(list,m,pick(m.ndc.x,m.ndc.y),allowed,marker,prior,now)
   lock=result?.held?prior:result?{q,seq,live,aim,at:now,mouse:m,target:result.target}:null
   return result?.target??null
  }
@@ -46,6 +47,7 @@ export function fieldAim({get,send,answer,points,pick,highlight,inspect,close,na
   mouse=hover=lock=null;pressed=null
  })
  world.addEventListener('pointercancel',()=>{pressed=null})
+ window.addEventListener('resize',()=>{mouse=pressed=lock=null})
  window.addEventListener('blur',()=>{mouse=null;cancel()})
  document.addEventListener('keydown',e=>{if(e.key==='Escape')cancel()})
  document.addEventListener('pointerdown',e=>{

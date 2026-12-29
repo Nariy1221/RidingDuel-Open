@@ -1,3 +1,4 @@
+import {viewport} from './viewport.js'
 import {monsterTraits} from './monster-traits.js'
 const $=id=>document.getElementById(id)
 export function interaction({seat,names,card,lookup,clear,pick,fieldAnchor,inspect,detail}){
@@ -90,8 +91,9 @@ export function interaction({seat,names,card,lookup,clear,pick,fieldAnchor,inspe
    point={x:(b.left+b.width/2-rect.left)/scale,y:(b.top-rect.top)/scale}
   }else point=anchor.point||fieldAnchor(anchor)
   if(!point){popup.hidden=true;return}
-  popup.style.left=Math.max(8,Math.min(1592-popup.offsetWidth,point.x-popup.offsetWidth/2))+'px'
-  popup.style.top=Math.max(8,Math.min(892-popup.offsetHeight,point.y-popup.offsetHeight-12))+'px'
+  const {left,top,width,height}=viewport()
+  popup.style.left=Math.max(left+8,Math.min(left+width-8-popup.offsetWidth,point.x-popup.offsetWidth/2))+'px'
+  popup.style.top=Math.max(top+8,Math.min(top+height-8-popup.offsetHeight,point.y-popup.offsetHeight-12))+'px'
  }
  function menu(target,label,choices){
   anchor=target

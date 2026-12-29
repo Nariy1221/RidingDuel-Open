@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
+import {fileURLToPath} from 'node:url'
 import {loadCourses} from '../server/courses.mjs'
 import {readAnime} from '../server/anime.mjs'
 import {startupMessages} from '../server/startup-messages.mjs'
@@ -56,12 +57,25 @@ if(process.env.RD_TEST_PACK){
  const courses=loadCourses(file,skipped)
  assert.equal(courses?.data.packed.length,13)
  assert.deepEqual(skipped,[])
+ // Even though the legacy adapter is no longer used, it must still be
+ // present and verified as part of the approved generation.
+ let resolveCourse,loadCourse
+ courses.install({onResolve(_,fn){resolveCourse=fn},onLoad(_,fn){loadCourse=fn}})
+ const resolveDir=fileURLToPath(new URL('../racing/',import.meta.url))
+ const lookup=path=>resolveCourse({resolveDir,path})
+ assert.equal(lookup('./quality.js'),undefined)
+ assert.equal(lookup('./scene-pipeline.js').namespace,'verified-course')
+ const road=loadCourse(lookup('./road.js')).contents
+ assert.equal(road.split('stagePoint(v)').length-1,3)
  const cover='maps/wrgp-anime/cover.jpg'
  // This deliberately missing cover must be diagnosed, not reported as a
  // defect in the real pack being checked.
  const warn=console.warn,messages=[]
  try{
   console.warn=(...args)=>messages.push(args.join(' '))
+  const rejected=[]
+  assert.equal(loadCourses(k=>k==='maps/enhanced/racing/quality.js'?undefined:file(k),rejected),undefined)
+  assert.deepEqual(rejected,['enhanced'])
   assert.equal(readAnime(k=>k===cover?undefined:file(k),skipped),undefined)
  }finally{console.warn=warn}
  assert.ok(messages.some(m=>m.includes(cover)))
