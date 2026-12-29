@@ -7,7 +7,7 @@ const root=new URL('../',import.meta.url)
 // Keep suites isolated: renderer fixtures can install their own DOM and clocks.
 const suites=[
  'material-stability','dial-stability','terrain-stability','flight-stability',
- 'escort','choreography','dial-layout','stability-route'
+ 'escort','choreography','dial-layout','shot-cue','remote-combat','remote-lens','stability-route'
 ].map(name=>'tests/'+name+'-test.mjs')
 const missing=suites.filter(file=>!statSync(new URL(file,root),{throwIfNoEntry:false})?.isFile())
 assert.equal(missing.length,0,'缺少必需的稳定性回归文件 '+missing.join(', '))
