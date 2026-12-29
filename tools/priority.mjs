@@ -14,7 +14,7 @@ import {readFileSync as read} from 'node:fs'
 import {resolve} from 'node:path'
 import {gunzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
-import {animatedActor} from '../effects/actor.js'
+import {calibrationActor} from '../effects/actor.js'
 import {bodySize,layout} from '../effects/procession.js'
 import assert from 'node:assert/strict'
 const sha=b=>createHash('sha256').update(b).digest('hex')
@@ -52,7 +52,7 @@ export async function inspect(dir,k,r,target,save){
   const a=await priority(+k)
   if(!a)return null
   assert.equal(a.code,+k)
-  const o=animatedActor(a),l=layout(o)
+  const o=calibrationActor(a),l=layout(o)
   assert.equal(l.target,target)
   const v=new Float32Array(o.children[0].children.slice(0,a.parts.length).flatMap(x=>Array.from(x.geometry.attributes.position.array)))
   const mask=Buffer.from(l.mask,'base64')

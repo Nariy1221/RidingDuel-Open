@@ -36,7 +36,7 @@ function flightWait(r,spec){
  const mean=heights.reduce((s,h)=>s+h,0)/n
  return {wait,n,y,mean}
 }
-export function rig983(o,track){
+export function rig983(o,track,calibration=false){
  const data=o.actor,k=data.code,r=data.rig983,spec=spec983[k],melee=k!==20932152&&!spec.range
  const motion=pose32[k]??pose26[k]??pose20[k]??pose13[k]??pose07[k]??motion996[k===63184228?63184227:0]??pose98[k]??cast84[k]??perform76[k]??fighters67[k]??dragons[k]??motion996[k]??(k===74892653?warrior:k===9753964?abyss:quick)
  const {pos}=track,f=data.clips.idle[0],rest=new Float32Array(pos.array.length)
@@ -48,7 +48,7 @@ export function rig983(o,track){
  if(spec.unit32)o.localLight=light32(o,point)
  else if(spec.unit26)o.localLight=light26(o,point)
  else if(spec.majestic)o.localLight=effect60(o,point)??accents(o,r,point)??localLight(o,track,r,rest)
- const flight=flightWait(r,spec),cruiseManaged=!!flight
+ const flight=calibration?null:flightWait(r,spec),cruiseManaged=!!flight
  const claw60=k===87451661?r.names.map(()=>new T.Matrix4()):null
  const base60=r.wii60?new T.Matrix4():null,pivot60=V(),combined60=new T.Matrix4()
  // Share transition weights with the pose sampler, including interrupted actions.

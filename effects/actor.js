@@ -219,6 +219,14 @@ export function updateActorNormals(geometry){
 
 
 export function animatedActor(data,env={}){
+ return buildActor(data,env,false)
+}
+// The size ledger measures the authored frame zero, before road-following
+// offsets. Build a separate instance so measuring cannot reset a live pose.
+export function calibrationActor(data){
+ return buildActor(data,{},true)
+}
+function buildActor(data,env,calibration){
  const root=new T.Group(),body=new T.Group(),halo=new T.Group()
  const shield=new T.Mesh(new T.IcosahedronGeometry(.64,1),new T.MeshBasicMaterial({
   color:0x82dafa,wireframe:true,transparent:true,opacity:0,depthWrite:false
@@ -275,7 +283,7 @@ export function animatedActor(data,env={}){
   mesh.frustumCulled=false;body.add(mesh)
   return {geometry,pos,material}
  })
- if(data.rig983)root.perform983=rig983(root,tracks[0])
+ if(data.rig983)root.perform983=rig983(root,tracks[0],calibration)
  if(data.flow)updateActorNormals(tracks[0].geometry)
  if(root.perform983?.melee)root.punch=root.perform983
  if(data.rise932)root.rise=root.punch=rising932(root,tracks)

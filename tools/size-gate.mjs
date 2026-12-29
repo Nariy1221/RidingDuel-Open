@@ -2,7 +2,7 @@ import {inspect} from './priority.mjs'
 import {catalog} from '../engine/decks.mjs'
 import {actorFiles,readProfiles} from '../server/actor-files.mjs'
 import {installProfiles,profile,validateProfile} from '../effects/profiles.js'
-import {loadActor,animatedActor} from '../effects/actor.js'
+import {loadActor,calibrationActor} from '../effects/actor.js'
 import {bodySize,layout,order58} from '../effects/procession.js'
 import {align70} from '../effects/escort70.js'
 import {readFileSync as read} from 'node:fs'
@@ -51,7 +51,7 @@ export async function verify(dirs,folder,neg=false){
   const code=Number(k)
   assert.ok(ids.has(code),k+' 未注册')
   assert.equal(profile(code)?.baseModel??code,r.source,k+' 路由')
-  const data=await loadActor(code),o=animatedActor(data)
+  const data=await loadActor(code),o=calibrationActor(data)
   seen=data.baseModel??data.code;raw=sources.get(seen)
   const v=new Float32Array(o.children[0].children.slice(0,data.parts.length).flatMap(x=>Array.from(x.geometry.attributes.position.array)))
   const topology=hash(raw.parts),pose=hash([raw.clips.idle[0],raw.rig983??null])
@@ -86,17 +86,24 @@ export async function verify(dirs,folder,neg=false){
    const first=v2.slice(0,3),last=v2.slice(-3);v2.set(last);v2.set(first,v2.length-3)
    assert.throws(()=>check(44508094),/错误变体/)
    assert.throws(()=>check(seen,v2),/有序点/)
+   const dent=v.slice();dent[1]+=.001
+   assert.throws(()=>check(seen,dent),/有序点/)
    assert.throws(()=>check(seen,v,'x'),/拓扑/)
    assert.throws(()=>check(seen,v,topology,'x'),/姿态/)
    for(const [val,why] of [[null,/缺标/],[{...mask,count:0},/回退/],[{...mask,mask:Buffer.alloc(Math.ceil(mask.count/8)).toString('base64')},/选区/],[{...mask,length:mask.target/27},/复测/],[{...mask,target:3.86},/目标/]]){
     data.bodyLayouts[k]=val;assert.throws(()=>check(),why)
    }
    data.bodyLayouts[k]=mask
-   console.log('9 rejection cases OK')
+   console.log('10 rejection cases OK')
   }
   o.dispose()
   const special=await inspect(dirs[0],k,r,targets[k])
-  assert.deepEqual(special,r.priority??null,k+' 精修优先路径')
+  const checkPriority=value=>assert.deepEqual(value,r.priority??null,k+' 精修优先路径')
+  checkPriority(special)
+  if(neg&&special){
+   const other=Object.values(db).find(row=>row.priority&&row.priority.file!==special.file)
+   assert.throws(()=>checkPriority(other.priority),/精修优先路径/)
+  }
   if(special)results.at(-1)[1]=special.scale
  }
  }finally{global.fetch=fetch0;TextureLoader.prototype.loadAsync=tex}
