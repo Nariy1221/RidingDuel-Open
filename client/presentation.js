@@ -148,7 +148,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
   s.phase='plan';view.lock(true)
   const mode=s.tempo,pace=tempo(mode)
   const fast=source.events.some(e=>e.kind==='solving'&&e.depth>=6)
-  let duration=0
+  let duration=0,targetUntil=0
   const wave=g.events.map(member).find(Boolean)
   const waveDone=wave?.group!=null?g.events.some(e=>member(e)?.last):wave&&g.events.some(e=>e.kind==='resolve'&&e.link===wave.link&&e.code===77075360)
   const battleStats=new Map()
@@ -373,7 +373,11 @@ export function createPresentation({seat,names,assets,view,sound,current,
     await wait(640)
     if(!valid())return
    }
-   if(e.kind==='target'&&!source.frames?.length)view.chain?.('target',e,g)
+   if(e.kind==='target'&&!source.frames?.length){
+    // Some actions target and finish in one update. Share the effect's time
+    // instead of adding another pause after it, never wait on a live prompt.
+    if(view.chain?.('target',e,g))targetUntil=now()+530*pace.chain
+   }
    if(e.kind==='solving'&&e.stack.at(-1)?.negated==='发动无效'){
     view.chain?.('skip',e,g)
     await wait(250)
@@ -623,8 +627,13 @@ export function createPresentation({seat,names,assets,view,sound,current,
    for(const key of lines?.finale??[])voice(key)
   }
   s.arrivals=null
+  const closed=final&&!source.links?.length&&source.closedChain?.length
+  if(closed&&targetUntil)duration=Math.max(duration,targetUntil-now())
   if(duration)await wait(duration)
   if(!valid())return
+  // Single-target links may have no frame to pop, and selecting an equip
+  // slot can separate solving from resolution. Close only at the real end.
+  if(closed)view.chain?.('finish')
   const triggered=g.events.find(e=>e.onSummon)
   if(triggered){
    view.trigger(triggered.code,old,g)

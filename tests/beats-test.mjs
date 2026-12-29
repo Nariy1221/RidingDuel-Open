@@ -190,3 +190,22 @@ console.log('PASS monster silence, chain denial, SPC payments, lethal call and o
  assert.deepEqual(calls,[['first',false],['YOU33',false]])
 }
 console.log('PASS simultaneous summons and sets each use one protected call')
+
+// A single target can resolve immediately or wait for an equip slot.
+// Closing an old chain must never clear a new response in the same update.
+for(const state of ['instant','select','equip','next']){
+ const events=state==='equip'?[]:[{kind:'target',link:1,p:0}]
+ if(state!=='select')events.push({kind:'resolve',link:1,p:0,depth:1})
+ const links=['select','next'].includes(state)?[{link:1}]:[]
+ const g={events,links,closedChain:state==='select'?[]:[{link:1}],sides:[{hand:[],field:[]},{hand:[],field:[]}]}
+ const log=[]
+ let time=0
+ const show=createPresentation({seat:0,names:['a','b'],current:()=>true,now:()=>time,wait:async ms=>{time+=ms},
+  assets:{codes:[],ensureModel:noop},sound:{voice:noop,tone:noop},
+  view:{lock:v=>log.push(v),commit:noop,say:noop,failed:e=>{throw e},chain:mode=>{log.push(mode);return mode==='target'}}})
+ await show.present({fields:[[],[]]},g,g,1)
+ assert.equal(log.at(-1),false)
+ assert.equal(log.at(-2)==='finish',!links.length,state)
+ assert.equal(time,state==='instant'?530:0,state)
+}
+console.log('PASS single-target completion, equip placement and next response')

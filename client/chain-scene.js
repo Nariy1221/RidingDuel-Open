@@ -350,6 +350,7 @@ export function chainScene({card,name,fieldAnchor,seat}){
   else if(!broken)title.textContent=(multi?(numbers[e.link]||e.link)+' ':'')+f.who+name(f.code)+' · '+e.reason
  }
  function play(mode,e,g){
+  if(mode==='finish')return clear()
   if(mode==='pending'){
    resetAim();holding=false;flow.hidden=true;active=0;top=e.link-1
    stack=e.stack.slice(0,-1)
@@ -407,7 +408,7 @@ export function chainScene({card,name,fieldAnchor,seat}){
   if(mode==='target'){
    stack=g.links||[]
    const f=faces.get(e.link)
-   if(f){board=g;f.targets=g.links?.find(l=>l.link===e.link)?.targets||[e.dest];aim(e.link)}
+   if(f){board=g;f.targets=g.links?.find(l=>l.link===e.link)?.targets||[e.dest];aim(e.link);return !caption.hidden}
    return
   }
   if(mode==='build'){
