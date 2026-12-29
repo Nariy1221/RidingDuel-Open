@@ -37,8 +37,13 @@ export function localLight(o,{geometry:g,pos},r,rest){
   uniforms.phase.value=t*(red?3:4)+x*12
  },dispose(){sparkle?.dispose();mesh.removeFromParent();geo.dispose();mat.dispose()}}
 }
-import dust from './dust1042.json' with {type:'json'}
+// The particle track is optional and uses the same model space as the rig.
+// Older packs still render the wing shader and the full entrance clip.
 function stars(o){
+ const {starts,frames}=o.actor.entryParticles??{}
+ if(!Array.isArray(starts)||starts.length!==18||!starts.every(v=>Number.isInteger(v)&&v>=0&&v<180)||
+    !Array.isArray(frames)||frames.length!==81||!frames.every(row=>Array.isArray(row)&&row.length===216&&
+     row.every(v=>Number.isFinite(v)&&Math.abs(v)<=20)))return null
  const g=new T.BufferGeometry(),pos=new T.BufferAttribute(new Float32Array(216),3)
  const uv=[],idx=[]
  for(let i=0;i<72;i+=4){uv.push(.316,.381,.447,.381,.447,.25,.316,.25);idx.push(i,i+1,i+2,i,i+2,i+3)}
@@ -50,8 +55,8 @@ function stars(o){
  return {fade(a){opacity=a;mat.opacity=opacity*alpha},tick(u){
   const f=u*30-99
   if(!(mesh.visible=!o.clean983&&f>=0&&f<81))return
-  const i=Math.floor(f),a=dust.frames[i],b=dust.frames[Math.min(80,i+1)]
-  for(let j=0;j<216;j++)pos.array[j]=dust.starts[Math.floor(j/12)]>f+99?0:a[j]+(b[j]-a[j])*(f-i)
+  const i=Math.floor(f),a=frames[i],b=frames[Math.min(80,i+1)]
+  for(let j=0;j<216;j++)pos.array[j]=starts[Math.floor(j/12)]>f+99?0:a[j]+(b[j]-a[j])*(f-i)
   pos.needsUpdate=true;alpha=.93*(1-T.MathUtils.smoothstep(f,71,81));mat.opacity=opacity*alpha
  },dispose(){mesh.removeFromParent();g.dispose();mat.dispose()}}
 }

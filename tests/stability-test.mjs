@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url'
 const root=new URL('../',import.meta.url)
 // Keep suites isolated: renderer fixtures can install their own DOM and clocks.
 const suites=[
+ 'entry-particles',
  'material-stability','dial-stability','terrain-stability','flight-stability',
  'escort','choreography','dial-layout','shot-cue','remote-combat','remote-lens','stability-route'
 ].map(name=>'tests/'+name+'-test.mjs')
