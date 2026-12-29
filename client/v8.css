@@ -701,3 +701,28 @@ use.attackEdge,use.attackGlow{--attack-tip:none}
 
 /* Keep the fan's geometry and the cockpit feed live throughout a Synchro cut. */
 #app[data-sync-hand] #hand{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+
+/* Keep the active board and prompt coordinates centred. Only move the
+   peripheral HUD into extra space outside the original 1600 x 900 area. */
+#app:not(:has(.duelTable:not([hidden]))):has(#start[hidden]){
+ --hud-side:max(-260px,var(--view-left,0px));
+ --hud-top:max(-120px,var(--view-top,0px))
+}
+#app{
+ --hud-side:0px;--hud-top:0px
+}
+#app>header{margin-inline:var(--hud-side);margin-top:var(--hud-top)}
+#app #tools:not(.lobby),#app #foe{margin-right:var(--hud-side);margin-top:var(--hud-top)}
+#app .worldRail,#app #large:not(.worldCard),#app #speedbox{margin-left:var(--hud-side)}
+#app .worldRail,#app #large:not(.worldCard){margin-top:var(--hud-top)}
+#app #logTab{right:var(--view-left,0px)}
+#app #controls:not(.asking,.respond,.handOnly,[data-pick]){
+ margin-inline:var(--hud-side);margin-bottom:var(--hud-top)
+}
+@media(max-width:1100px),(max-height:600px){
+ #app #controls:not(.asking,.respond) #ops button,#app #tools:not(.lobby) button,#app #info,#app .worldRail .worldEffect{font-size:20px}
+ #app #ops.commands button{min-height:48px}
+ #app #large .cardText{font-size:18px}
+ #app #hand .zoneDock:not(:has(.zoneReady)){flex-basis:84px}
+ #app #hand .handPage{flex-basis:42px}
+}
