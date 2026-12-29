@@ -266,12 +266,8 @@ header .player.r{flex-direction:row}
 #settings .styleCards em{font:12px/1.5 "Microsoft YaHei",sans-serif;color:#adc5d7;margin-left:7px}
 #screenPage .styleCards em{display:block;margin:2px 0 0}
 #effectPage .styleCards em{display:none}
-#settings .styleCards label>div{height:124px;position:relative;overflow:hidden;margin-bottom:6px}
-#settings .styleCards img{display:block;width:100%;height:100%;object-fit:cover}
-#screenPage .styleCards img,#modelPage .styleCards img{position:absolute;left:50%;top:50%;width:132%;height:auto;transform:translate(-56%,-56%)}
-#modelPage .styleCards img{width:166%;transform:translate(-41%,-48%)}
-#modelPage .styleCards label>div{height:101px}
-#effectPage .styleCards label>div{height:120px}
+#settings .styleCards label>div{aspect-ratio:16/9;max-height:106px;width:100%;position:relative;overflow:hidden;margin-bottom:5px}
+#settings .styleCards img{display:block;width:100%;height:100%;object-fit:contain;background:#061222}
 #settings #effectPage{padding-block:12px}
 #effectPage .pref{min-height:46px}
 #settings .textOnly .styleCards label>div{display:none}
@@ -310,9 +306,6 @@ header .player.r{flex-direction:row}
  #app #settings .settingsHead{height:48px}
  #settings .settingsPane{padding-block:12px}
  #settings .pref{min-height:47px}
- #screenPage .styleCards label>div{height:107px}
- #modelPage .styleCards label>div{height:91px}
- #effectPage .styleCards label>div{height:88px}
 }
 @media(max-width:840px){
  #app #settings{width:min(690px,96vw)}
@@ -320,14 +313,14 @@ header .player.r{flex-direction:row}
  #app #settings [role=tab]{padding-inline:12px}
  #settings .settingsPane{padding:14px 16px}
  #settings .pref{min-height:48px}
- #screenPage .styleCards{grid-template-columns:1fr 1fr}
+ #settings .styleCards{gap:8px}
  #settings .stylePicker h2 small,#modelPage .styleCards em{display:none}
- #modelPage .styleCards label>div,#effectPage .styleCards label>div{height:auto;aspect-ratio:2}
  #settings .settingOptions label{padding-inline:6px}
  #settings .switchRow{gap:12px}
  #settings .switchRow small{display:none}
 }
 @media(max-width:580px){
+ #screenPage .styleCards{grid-template-columns:repeat(2,minmax(0,1fr))}
  #app #settings .settingsHead{gap:6px;padding-inline:8px}
  #settingsTitle{display:none}
  #app #settings [role=tab]{font-size:14px;letter-spacing:0;padding-inline:7px}
@@ -335,22 +328,18 @@ header .player.r{flex-direction:row}
  #settings .pref{flex-wrap:wrap;padding-block:8px}
  #settings .switchRow{display:block}
  #settings .settingOptions label{font-size:12px;min-width:0;padding-inline:4px}
- #settings .styleCards{gap:8px}
  #modelPage .styleCards{grid-template-columns:1fr 1fr}
  #settings .styleCards span{font-size:12px}
  #settings .styleCards span:before{display:none}
- #screenPage .styleCards label>div{height:auto;aspect-ratio:1.6}
  #keyPage .keyRow small{display:block;margin:0}
 }
 
-#settings #screenPage{padding-block:12px}
-#screenPage .stylePicker h2{margin-bottom:7px}
+#settings #screenPage{padding-block:10px}
+#screenPage .stylePicker h2{margin-bottom:5px}
 #screenPage .lighting{margin-top:11px}
 #screenPage .lighting .styleCards{grid-template-columns:repeat(3,minmax(0,1fr))}
 #screenPage .stylePicker:not(.textOnly) p,#screenPage .stylePicker:not(.textOnly) em{display:none}
-#screenPage .styleCards label>div{height:96px;margin-bottom:4px}
 #screenPage .lighting:not(.textOnly) .styleCards em{display:inline;margin-left:8px}
-#screenPage .lighting .styleCards img{width:149%;transform:translate(-47%,-60%)}
 #screenPage .styleCards label{padding-bottom:4px}
 #screenPage .pref{min-height:47px}
 #screenPage #lightNote{margin-top:9px;font-size:12px;color:#b0ccd8}
@@ -371,10 +360,12 @@ header .player.r{flex-direction:row}
 #transport{margin-bottom:10px}
 #app #transport .settingChoice{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-height:590px){
- #screenPage .styleCards label>div{height:78px}
  #settings #screenPage{padding-block:8px}
  #screenPage .stylePicker h2{margin-bottom:4px}
  #screenPage .lighting{margin-top:6px}
+ #screenPage .styleCards label>div{max-height:clamp(58px,18vh,96px)}
+ #settings .settingsPane{scroll-padding-block:10px}
+ #settings .styleCards label{scroll-margin-block:8px}
  #screenPage #lightNote{margin-top:5px}
  #screenPage .pref{min-height:44px}
  #screenPage .textOnly .styleCards label{padding-block:11px}
@@ -384,8 +375,6 @@ header .player.r{flex-direction:row}
 @media(max-width:680px){
  #soundPage .level{grid-template-columns:85px minmax(0,1fr) 40px 30px;gap:6px;font-size:12px}
  #settings #soundPage{padding-inline:12px}
- #screenPage .lighting .styleCards label>div{height:60px}
- #screenPage .lighting .styleCards img{height:100%;object-fit:cover}
 }
 
 #soundPage .level input[type=range]{appearance:none;height:5px;border:0;border-radius:4px;background:linear-gradient(to right,#72e3d5 var(--level),#2c4658 var(--level))}

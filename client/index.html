@@ -1,9 +1,17 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><link rel="icon" href="data:,"><title>逐光环道 · 本地双人</title>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>逐光环道 · 本地双人</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#cde5fb;background:#040916;font:15px "Microsoft YaHei",sans-serif}
 nav,main{display:flex;align-items:center;justify-content:center;gap:12px}nav{height:64px;background:linear-gradient(120deg,#0e2237,#0a1226);border-bottom:1px solid #314865}main{height:calc(100vh - 64px);gap:2px}iframe{width:50%;height:100%;border:none}button,a{cursor:pointer;background:#0c1b30;color:white;border:1px solid #355370;padding:7px 13px;border-radius:6px;text-decoration:none}button:hover,button.on{background:#8ef3ff;color:#082239}strong{color:#84faff}b{color:#ffb584}main.single iframe{width:100%}iframe[hidden]{display:none}small{color:#8ba4bf}@media(max-width:1050px){small{display:none}nav{font-size:12px;gap:4px}}
+@media(max-width:900px){
+ nav{height:48px;white-space:nowrap;overflow-x:auto;justify-content:flex-start;padding-inline:8px;scrollbar-width:thin}
+ nav>:first-child{margin-left:auto}
+ nav>:last-child{margin-right:auto}
+ nav button,nav a{padding:6px 8px}
+ main{height:calc(100vh - 48px)}
+}
+@media(max-width:760px){nav .roomTitle{display:none}nav button:first-of-type{margin-left:auto}}
 </style>
-<nav>逐光环道　/　双人训练　<button onclick="view(0)"><strong>左侧</strong>　<span id="p1">WASD</span></button><button class="on" onclick="view(2)">双屏</button><button onclick="view(1)"><b>右侧</b>　<span id="p2">方向键</span></button><small id="views">1 / 2 放大　0 双屏</small><a href="/play?seat=0&solo">左侧 vs 电脑</a><a href="/play?seat=1&solo">右侧 vs 电脑</a><a href="/decks" target="_blank" rel="noopener">组卡</a><a href="/replays" target="_blank" rel="noopener">录像</a></nav>
+<nav><span class="roomTitle">逐光环道　/　双人训练</span><button onclick="view(0)"><strong>左侧</strong>　<span id="p1">WASD</span></button><button class="on" onclick="view(2)">双屏</button><button onclick="view(1)"><b>右侧</b>　<span id="p2">方向键</span></button><small id="views">1 / 2 放大　0 双屏</small><a href="/play?seat=0&solo">左侧 vs 电脑</a><a href="/play?seat=1&solo">右侧 vs 电脑</a><a href="/decks" target="_blank" rel="noopener">组卡</a><a href="/replays" target="_blank" rel="noopener">录像</a></nav>
 <main><iframe title="左侧" src="/play?seat=0"></iframe><iframe title="右侧" src="/play?seat=1"></iframe></main>
 <script>
 const frames2=[...document.querySelectorAll('iframe')]
