@@ -3,14 +3,18 @@ import * as mix from './duel-audio.js'
 
 // Use the actual selected clips and start/stop offsets. Never record audio data.
 export function movieSound(ctx,voices,clock,record){
- const bank=new Map(),pending=new Set(),live=new Map()
+ const decoded=new WeakMap(),live=new Map()
  let muted=true,paused=true,rate=1,at=0
  const clips=voices.filter(v=>PACK_SOUNDS.includes(v[1])&&v[2]>0).sort((a,b)=>a[0]-b[0])
  const warm=key=>{
-  if(!pending.has(key)){
-   pending.add(key)
-   preload(ctx,key).then(buffer=>bank.set(key,buffer)).catch(()=>{})
+  // The shared loader owns retries. A new promise after cooldown must
+  // not inherit the previous fallback or replace a cue already playing.
+  const job=preload(ctx,key)
+  if(!decoded.has(job)){
+   decoded.set(job,null)
+   job.then(buffer=>decoded.set(job,buffer),()=>{})
   }
+  return decoded.get(job)
  }
  function set(stop,speed,sound){
   muted=!sound;paused=stop;rate=speed
@@ -30,9 +34,9 @@ export function movieSound(ctx,voices,clock,record){
   }
   for(let j=at;j<clips.length&&clips[j][0]<=t+4000;j++){
    const cue=clips[j],[start,key,,bump]=cue
-   warm(key)
-   const buffer=bank.get(key)
-   if(muted||paused||!buffer||t<start||live.has(cue)||t>=start+cue[2]||t>=start+buffer.duration*1000)continue
+   if(live.has(cue))continue
+   const buffer=warm(key)
+   if(muted||paused||!buffer||t<start||t>=start+cue[2]||t>=start+buffer.duration*1000)continue
    const src=ctx.createBufferSource(),gain=ctx.createGain()
    src.buffer=buffer;src.playbackRate.value=rate;gain.gain.value=bump?.55:.76
    src.connect(gain);gain.connect(mix.output(ctx))
