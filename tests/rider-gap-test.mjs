@@ -9,6 +9,15 @@ import {roadSpan,kickLane} from '../racing/road-span.js'
 import {focusMix} from '../effects/escort.js'
 import {MathUtils} from 'three'
 
+for(const gap of [4,70.4,-70.4]){
+ const state={motion:{gap},duelMix:0}
+ for(const focusDuel of [true,false,true]){
+  state.focusDuel=focusDuel
+  for(let i=0;i<120;i++)state.duelMix=focusMix(state,1/60)
+  if(gap===4&&focusDuel)assert.ok(state.duelMix>.99)
+  if(Math.abs(gap)>18)assert.equal(state.duelMix,0)
+ }
+}
 const file=fileURLToPath(new URL('../racing/road.js',import.meta.url))
 function check(src,label){
  transformSync(src,{loader:'js'})

@@ -3,7 +3,10 @@ import {MathUtils as M,Vector3} from 'three'
 export function focusMix(s,dt){
  // Integrate the 0.68 s smoothstep against the exponential response.
  // Start at the current ramp on a reversal, including another attack.
- const dir=s.focusDuel?1:-1,w=.68,k=6*w*dir
+ // Close-range framing cannot include a distant rider. Leave distant
+ // selections and attacks to remoteLens, even during repeated casts.
+ const closeFocus=s.focusDuel&&Math.abs(s.motion?.gap??0)<=18
+ const dir=closeFocus?1:-1,w=.68,k=6*w*dir
  const u=s.focusRamp??0,v=M.clamp(u+dir*dt/w,0,1)
  const a=3+6/k,b=-2*a/k,c=-b/k
  const curve=x=>-2*x**3+a*x*x+b*x+c
