@@ -73,6 +73,11 @@ try{
  assert.equal(phase,'alone')
  assert.equal(tasks.size,0)
 
+ await startClient(()=>{phase='isolated'},()=>{throw new DOMException('parent','SecurityError')})
+ assert.equal(phase,'isolated')
+ assert.equal(events.at(-1)[0],'startup-split-unavailable')
+ assert.equal(tasks.size,0)
+
  const cache=new Map([['actor',1],['model',2]])
  retryLater(cache,'actor',1);retryLater(cache,'model',2)
  cache.set('actor',3)

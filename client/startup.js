@@ -15,8 +15,12 @@ export function startClient(open,join){
   .then(()=>record('startup-prints',Math.round(performance.now()-start)))
  // A missing print must not serialize the full lobby timeout with scene loading.
  // The client still joins the original batch before opening the room.
+ // A cross-origin or closing parent may not expose the optional handshake.
+ const priority=join?prints.then(async()=>{
+  try{await join()}catch{record('startup-split-unavailable')}
+ }):prints
  let timer
- return Promise.race([join?prints.then(join):prints,new Promise(resolve=>{timer=setTimeout(resolve,350)})])
+ return Promise.race([priority,new Promise(resolve=>{timer=setTimeout(resolve,350)})])
   .finally(()=>clearTimeout(timer))
   .then(()=>open(prints))
 }
