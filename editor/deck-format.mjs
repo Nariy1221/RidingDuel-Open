@@ -27,6 +27,21 @@ export function category(d){
  if(d.type&1)return d.type&(64|8192)?d.type&8192?'同调':'融合':d.type&4096?'调整':'怪兽'
  return ''
 }
+// Duel loading tries an actor and a legacy model independently. The generic
+// level-based shape and finish-only textures do not count as geometry.
+export function deckModels({catalog,actors=[],models={}}){
+ const ids=new Set([...actors,...Object.keys(models).filter(id=>models[id]!=null)].map(Number))
+ return new Set([...ids].filter(id=>(catalog[id]?.type&1)&&category(catalog[id])))
+}
+export function coverage(cards,db,modeled){
+ let total=0,covered=0
+ for(const id of cards){
+  if(!(db[id]?.type&1)||!category(db[id]))continue
+  total++
+  if(modeled.has(id))covered++
+ }
+ return {total,covered}
+}
 export const section=d=>d?.type&(64|8192)?'extra':'main'
 export function problems(d,db){
  if(!d||!zones.every(k=>Array.isArray(d[k])&&d[k].every(Number.isSafeInteger)))return ['牌表数据不完整']
