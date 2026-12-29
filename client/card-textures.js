@@ -5,16 +5,30 @@ const ready=new Map()
 const pending=new Map()
 const failures=new Map()
 let report=()=>{}
-export async function loadCards(ids=[],record=report){
- report=record
+function printJobs(ids){
  const keys=new Set(['back','76103675','60800381','63977008',...ids.map(String)])
- const jobs=[...keys].filter(key=>!pending.has(key)&&(sources??CARD_SOURCES)[key]).map(fetchPrint)
- // Limit the lobby wait, not the lifetime of an image needed in play.
- let timer
+ return [...keys].filter(key=>(sources??CARD_SOURCES)[key]&&!ready.has(key)).map(fetchPrint)
+}
+// Fire-and-forget consumers never spend a viewer's wait budget.
+export function prefetchCards(ids){
+ return Promise.all(printJobs(ids))
+}
+const waits=new WeakMap()
+export async function loadCards(ids=[],record=report,budget=4000){
+ report=record
+ // Join the exact pending image, not every other card in its original batch.
+ // A soft timeout releases waiters only; fillLater still uses the real decode.
+ let timer,timeout
  try{
-  await Promise.race([Promise.all(jobs),new Promise(resolve=>{
-   timer=setTimeout(()=>{report('print-preload-slow',pending.size);resolve()},4000)
-  })])
+  await Promise.all(printJobs(ids).map(job=>{
+   if(!waits.has(job)){
+    timeout??=new Promise(resolve=>{
+     timer=setTimeout(()=>{record('print-preload-slow',pending.size);resolve()},budget)
+    })
+    waits.set(job,Promise.race([job,timeout]))
+   }
+   return waits.get(job)
+  }))
  }finally{clearTimeout(timer)}
 }
 function fetchPrint(key){

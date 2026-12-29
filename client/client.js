@@ -19,7 +19,7 @@ import {liveDelivery,hasMovement} from './live-delivery.js'
 import {roomConnection} from './room-connection.js'
 import {createPresentation} from './presentation.js'
 import {loadout} from './loadout.js'
-import {setCardSources,loadCards,fillLater,decodedPrint,printedCard,frameFallback} from './card-textures.js'
+import {setCardSources,loadCards,prefetchCards,fillLater,decodedPrint,printedCard,frameFallback} from './card-textures.js'
 import {graveUI} from './grave.js'
 import {timeline,closingLabel,collisionVoice} from '../racing/motion.mjs'
 import {prepareReadout,preload,announce,paySP,display,callout,playDraw,playBump,silence,stopWave} from './hud.js'
@@ -526,7 +526,7 @@ const turnPanel=createTurnBoard(names,()=>!showPrefs.board||manual||document.hid
 const presentation=createPresentation({
  ...(clock?{now:clock.now,wait:clock.wait,later:clock.later}:{}),
  seat,names,current:(g,version)=>seq===version&&game===g,
- assets:{loadCards,ensureModel,warmModels,name,codes,draw,synchro:code=>!!(db[code]?.type&8192),tuner:code=>!!(db[code]?.type&4096),level:code=>db[code]?.level,
+ assets:{loadCards:prefetchCards,ensureModel,warmModels,name,codes,draw,synchro:code=>!!(db[code]?.type&8192),tuner:code=>!!(db[code]?.type&4096),level:code=>db[code]?.level,
   strike:(id,blocked)=>strike(models[id],blocked)},
  sound:{
   voice,tone,stopWave,cue:mix.supported?(...args)=>enabled&&mix.cue(...args):null,
@@ -1462,7 +1462,7 @@ function tick(now){
 }
 $('controls').hidden=$('race').hidden=true
 prepareReadout()
-export function launch(prints){
+export function launch(prints,openingCards){
  attachStartup(diag.record)
  say('连接本机房间…')
  const start=performance.now()
@@ -1494,7 +1494,7 @@ export function launch(prints){
    else if(audio)audio.suspend().catch(()=>{})
   }}).catch(e=>{console.error(e);parent.movieError?.(window,e.message)})
  }
- return loadCards(data.presets.flatMap(d=>[...d.main,...d.extra])).then(connect)}).catch(e=>{window.stageCurtain.hide();say('卡池载入失败 · '+e.message);if(watching)parent.movieError?.(window,'卡池加载失败')})
+ return openingCards(data.presets.flatMap(d=>[...d.main,...d.extra])).then(connect)}).catch(e=>{window.stageCurtain.hide();say('卡池载入失败 · '+e.message);if(watching)parent.movieError?.(window,'卡池加载失败')})
 }
 function startFrames(){guardedFrames(clock?real=>clock.frame(real,tick):tick,(error,count)=>{
  diag.failure?.(error);diag.record('render-error',count,seq)

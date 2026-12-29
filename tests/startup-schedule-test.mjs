@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {startClient,attachStartup} from '../client/startup.js'
-import {decodedPrint} from '../client/card-textures.js'
+import {decodedPrint,loadCards,prefetchCards} from '../client/card-textures.js'
 import {retryLater} from '../client/retry-cache.js'
 import {movieSound} from '../client/movie-sound.js'
 import {preload} from '../client/hud.js'
@@ -49,15 +49,69 @@ try{
  })
  await tick()
  assert.equal(phase,'waiting')
+ let joined=false
+ const duplicate=loadCards([511600373]).then(()=>{joined=true})
+ await tick()
+ assert.equal(joined,false,'pending decode treated as complete')
  fire(350);await tick()
  assert.equal(phase,'scene')
- fire(4000);await slow
+ fire(4000);await slow;await duplicate
+ assert.equal(joined,true)
+ await loadCards([511600373])
+ assert.ok(![...tasks.values()].includes(4000),'expired preload restarted the lobby wait')
  assert.equal(phase,'joined')
  assert.ok(events.some(([k])=>k==='print-preload-slow'))
  assert.equal(decodedPrint(511600373),undefined)
  finish();await tick()
  assert.equal(decodedPrint(511600373).src,'late')
  assert.equal(tasks.size,0)
+
+ // A chain may prefetch before a viewer actually needs this card.
+ let calls=0
+ const decodes={}
+ globalThis.Image=class{
+  naturalWidth=160
+  naturalHeight=232
+  decode(){calls++;return new Promise(resolve=>{decodes[this.src]=resolve})}
+ }
+ CARD_SOURCES[11]=['one'];CARD_SOURCES[12]=['two']
+ const background=prefetchCards([11])
+ assert.ok(![...tasks.values()].includes(4000))
+ const pair=loadCards([11,12])
+ let oneDone=false
+ const one=loadCards([11]).then(()=>{oneDone=true})
+ await tick()
+ assert.equal(oneDone,false)
+ assert.equal(calls,2)
+ assert.equal([...tasks.values()].filter(n=>n===4000).length,1)
+ decodes.one()
+ await background;await one
+ assert.equal(decodedPrint(11).src,'one')
+ assert.equal(decodedPrint(12),undefined)
+ decodes.two();await pair
+ assert.equal(tasks.size,0)
+
+ // Two opening batches share an absolute deadline even for disjoint IDs.
+ const now=Object.getOwnPropertyDescriptor(performance,'now')
+ let elapsed=0
+ Object.defineProperty(performance,'now',{configurable:true,value:()=>elapsed})
+ try{
+  CARD_SOURCES[13]=['preset']
+  const opening=startClient(async (prints,openingCards)=>{
+   await prints
+   elapsed=3100
+   await openingCards([13])
+  })
+  await tick()
+  fire(900);await opening
+  assert.equal(decodedPrint(13),undefined)
+  decodes.preset();await tick()
+  assert.equal(decodedPrint(13).src,'preset')
+  assert.equal(tasks.size,0)
+ }finally{
+  if(now)Object.defineProperty(performance,'now',now)
+  else delete performance.now
+ }
 
  // A sibling still booting shares the same head start, never the full timeout.
  let proceed

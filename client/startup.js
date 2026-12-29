@@ -22,5 +22,6 @@ export function startClient(open,join){
  let timer
  return Promise.race([priority,new Promise(resolve=>{timer=setTimeout(resolve,350)})])
   .finally(()=>clearTimeout(timer))
-  .then(()=>open(prints))
+  // The preset batch joins the same four-second opening window.
+  .then(()=>open(prints,ids=>loadCards(ids,undefined,Math.max(0,4000-(performance.now()-start)))))
 }
