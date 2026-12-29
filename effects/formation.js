@@ -70,7 +70,11 @@ import {stock864} from '../racing/card-light.js'
 import {active858} from '../racing/art-style.js'
 const border858=new T.PlaneGeometry(1.044,1.474),shade858=new T.PlaneGeometry(1.08,1.52)
 const top=new T.PlaneGeometry(1,1.43)
-const rackScale70=.86,sideBack70=1.08+top.parameters.height*rackScale70/2
+const rackScale70=.86
+// Reserve the longer tail on both bikes, plus space for the hinged edge
+// to swing past vertical. Stagger the centre behind the tyre in chase view.
+const sideBack70=2.14+.60+top.parameters.height*rackScale70/2
+const centerBack70=sideBack70+.82
 function card(draw,texture){
  const b=new T.Group()
  for(const [id,r] of [[-1,0],[8,Math.PI]]){
@@ -413,7 +417,7 @@ export function formation(scene,renderer){
   const j=i-5
   if(s.escort70){
    // Slot 5 stays behind the wheel. Fill the inner pair before the outer pair.
-   return _rackOut.set(b.position.x+[0,-1,1,-2,2][j]*.97,b.position.y+.44,b.position.z+(j===0?2.52:sideBack70))
+   return _rackOut.set(b.position.x+[0,-1,1,-2,2][j]*.97,b.position.y+.44,b.position.z+(j===0?centerBack70:sideBack70))
   }
   if(s.seat!=null){
    const gap=Math.abs(b.position.z-other.position.z)
@@ -778,8 +782,10 @@ export function formation(scene,renderer){
      mat.opacity=faded?.8:1
      mat.depthWrite=!faded
     }
-    backlight(o,playable,hovered)
-    if(s.cast?.spell&&s.cast.p===p&&s.cast.i===i){
+    const casting=s.cast?.spell&&s.cast.p===p&&s.cast.i===i
+    const cue=!covered&&s.cues?.findLast(c=>c.edgeStart!=null&&c.key===p*10+i)
+    backlight(o,playable,hovered,cue)
+    if(casting){
      const air=T.MathUtils.clamp((s.cast.age-castRelease)/.37,0,1)
      o.visible=air>0
      if(air===1&&s.cast.onLight){s.cast.onLight();s.cast.onLight=null}

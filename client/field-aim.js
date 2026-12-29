@@ -8,7 +8,7 @@ export function fieldAim({get,send,answer,points,pick,highlight,inspect,close,na
  const world=$('world'),box=document.createElement('div')
  box.id='fieldAim'
  box.innerHTML='<svg overflow="visible" viewBox="0 0 1600 900"><path/><circle r="8"/></svg><div></div><strong></strong>'
- $('app').append(box)
+ $('fieldMarkers').append(box)
  const path=box.querySelector('path'),end=box.querySelector('circle'),hint=box.querySelector('strong'),pins=box.querySelector('div')
  const effects=effectAim(seat,name)
  let request=0,retry

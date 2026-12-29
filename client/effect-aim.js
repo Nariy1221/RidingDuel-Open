@@ -5,7 +5,7 @@ export function effectAim(seat,name){
  const layer=document.createElement('div')
  layer.id='effectAim'
  layer.innerHTML='<svg overflow="visible" viewBox="0 0 1600 900"><path/><circle r="8"/></svg><div></div><small></small>'
- $('app').append(layer)
+ $('fieldMarkers').append(layer)
  const line=layer.querySelector('svg'),path=line.querySelector('path'),dot=line.querySelector('circle'),pins=layer.querySelector('div'),caption=layer.querySelector('small')
  let prev=null,options=[],buttons=[]
  function update(g,q,live,list,t,mouse,marks){

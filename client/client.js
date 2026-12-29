@@ -488,7 +488,7 @@ function board(g){
     const icon=document.createElement('span')
     icon.className='mutedMonster'
     icon.setAttribute('aria-label','效果无效')
-    $('app').append(icon);mutedCards.set(key,icon)
+    $('fieldMarkers').append(icon);mutedCards.set(key,icon)
    }else if(!c?.disabled&&mutedCards.has(key)){
     mutedCards.get(key).remove();mutedCards.delete(key)
    }
@@ -711,7 +711,7 @@ const presentation=createPresentation({
      icon.className='missClock'
      icon.textContent='◷'
      icon.setAttribute('aria-label',slot+' '+name(x.code)+' 错过发动时点')
-     $('app').append(icon)
+     $('fieldMarkers').append(icon)
      missedSlots.set(icon,{p:x.p^seat,i:x.i})
      setTimeout(()=>{missedSlots.delete(icon);icon.remove()},2100)
     }

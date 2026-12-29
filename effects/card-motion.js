@@ -27,10 +27,6 @@ function dispose(parent){
  parent.removeFromParent()
 }
 export function equipTrap(o){
- const flare=new T.Group();o.add(flare)
- const rim=mesh(flare,quad,rgb(0xff5cec))
- rim.scale.setScalar(1.07);rim.position.z=.012
- const glow=light(flare,0xff75ed);flare.scale.setScalar(.72)
  o.turn=(age,x,y,z,tilt,scale,rest=-1.14)=>{
   const u=ease((age-.04)/.55)
   // Keep the near short edge on the rack while the face rotates toward the rider.
@@ -38,9 +34,6 @@ export function equipTrap(o){
   o.position.set(x,y+half*(Math.cos(rest)-Math.cos(theta)),z+half*(Math.sin(rest)-Math.sin(theta)))
   o.rotation.set(theta,0,tilt*(1-u))
   o.scale.setScalar(scale)
-  flare.visible=age>0&&age<1.42
-  rim.material.opacity=.82*Math.sin(Math.PI*ease(age/.98))
-  glow(ease((age-.35)/1.07))
   for(const face of o.children.slice(0,2)){
    face.material.transparent=true;face.material.opacity=1
    face.material.depthWrite=true

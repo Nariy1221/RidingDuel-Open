@@ -3,6 +3,7 @@ import {styles} from './attack-paths.js'
 import * as T from 'three'
 import {cancelPaint} from './cancel.js'
 import {brush} from './brush34.js'
+import {castRelease} from '../racing/beats.mjs'
 import {tempo} from '../racing/tempo.mjs'
 const S=(a,b,x)=>T.MathUtils.smoothstep(x,a,b)
 const vector=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
@@ -73,7 +74,14 @@ export function cueEvent(s,e,seat,previous,current){
    ;(s.riseCues??=new Map()).set(source,layer.rise)
   }
   const stance67=e.zone===4&&[7391448,9365703,52687916,50321796,70780151,74860293,14943837,36643046,56838842,74644400,83445539,36857073,67809530,19299793,3294539,3429238,26593852,97792247,8487449,42810973,37993923,59771339,80321197].includes(e.code)?layer:null
-  enqueue(s,type,source,e.code,stance67?{link:e.link,stance67}:{link:e.link})
+  const extra=stance67?{link:e.link,stance67}:{link:e.link}
+  if(!e.monster&&e.zone===8&&e.i>=5&&e.i<10){
+   // Card motion runs on its own clock. Even fast chains must reach hand release.
+   const before=previous?.sides?.[e.sourceP??e.p]?.field?.[e.i]
+   extra.edgeStart=!before?castRelease:(before.position&5)?0:.24
+   extra.len=Math.max(1.05*tempo(s.tempo).chain,extra.edgeStart+.53)
+  }
+  enqueue(s,type,source,e.code,extra)
  }
  for(const mark of e.visual?.speedWave??[]){
   const l=s.layers?.[mark.link],key=10*(mark.p^seat)+mark.i
@@ -288,6 +296,8 @@ export function effectLayer(scene){
    const cues=s.cues??[]
    // The HUD owns the persistent disabled badge. Only animate transitions here.
    for(const e of cues){
+    // Generic activation is drawn on the card mesh, never at the fallback rider point.
+    if(e.kind==='spell'||e.kind==='trap')continue
     const phase=e.age/e.len
     // A material can be replaced by the new synchro in the same slot.
     const obj=e.kind==='redirect936'?null:cards.children.find(o=>10*o.userData.p+o.userData.i===e.key)
@@ -296,7 +306,7 @@ export function effectLayer(scene){
     if(obj)e.last=p
     const size=obj?.currentSpan||3,height=obj?.height*obj?.scale.y||2.8
     const R=Math.max(1.7,height*.61,size*.37)
-    const type=({spell:'magic',return:'back',banish:'out',control:'take',destroy:'break'})[e.kind]??e.kind
+    const type=({return:'back',banish:'out',control:'take',destroy:'break'})[e.kind]??e.kind
     const actor={point:p,d:{x:size,y:height},end:point(e.target??e.key)}
     const accent=({44508094:0x75eaff,73580471:0xff397c,52687916:0x82dfff,24696097:0x88ffc9})[e.code]
     const c=accent||colors[e.kind]||0x64f3da,h=0xfff5cb
@@ -308,8 +318,7 @@ export function effectLayer(scene){
     const target=e.key>=10?me:foe
     const zones=(e.zones??[]).map(z=>target.position.clone().add(vector(z===2?-2:z===4?0:2,z===4?2.6:4.7,-2)))
     const stop=type==='rayStop'?2.12*phase-1.22:type==='brake'?2.89*phase-.94:type==='lock'||type==='unlock'?age:age-.21
-    if(type==='magic'||type==='trap')cancelPaint(tools,actor,type,age)
-    else cancelPaint(tools,actor,type,stop)
+    cancelPaint(tools,actor,type,stop)
     if(type==='copies'){
      for(let j=0;j<e.count;j++)star(offset(p,(j-(e.count-1)*.5)*1.22,3.7,.5),.54,[0xff5258,0xffbc32,0x4bffb8,0x9988ff][j]||c,a)
      burst(p,5,c,41,true)

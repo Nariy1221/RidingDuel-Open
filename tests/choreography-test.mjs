@@ -357,3 +357,30 @@ for(const actor of [null,{}])for(const sync of [false,true]){
  assert.equal(gateLift(o,sync,1),0)
  assert.equal(o.position.y,.15)
 }
+
+// Back-row activation follows the mesh. A grave effect must not light slot 9.
+{
+ const {cueEvent}=await import('../effects/event-layer.js')
+ const {backlight}=await import('../effects/backlight70.js')
+ const {Group}=await import('three')
+ const s={tempo:'fast'},old={sides:[{field:{5:{position:8},6:{position:8}}}]}
+ const send=(i,link,trap,zone=8)=>cueEvent(s,{kind:'chain',zone,i,link,p:0,trap},0,old)
+ send(5,1,false);send(6,2,true);send(7,3,false);send(0,4,true,16)
+ const [spell,trap,hand,grave]=s.cues
+ assert.equal(grave.edgeStart,undefined)
+ for(const cue of [spell,trap,hand]){
+  const o=new Group()
+  assert(cue.len>=cue.edgeStart+.53)
+  cue.age=cue.edgeStart+.15
+  backlight(o,false,false,cue)
+  assert.equal(o.edge70.material.uniforms.activation.value,cue===trap?-1:1)
+  cue.age=cue.len
+  backlight(o,false,false,cue)
+  assert.equal(o.edge70.visible,false)
+  backlight(o,true,true)
+  assert.equal(o.edge70.material.uniforms.activation.value,0)
+  assert.equal(o.edge70.material.uniforms.power.value,1.12)
+ }
+ cueEvent(s,{kind:'negate',link:2},0)
+ assert.equal(s.cues.at(-1).kind,'trapOff')
+}

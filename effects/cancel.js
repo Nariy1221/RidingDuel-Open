@@ -43,11 +43,8 @@ export function cancelPaint({offset,ray,draw,curve,ring,tri,star,hash,tau},actor
    draw(offset(o,-.18,0),offset(o,.18,0),.037,white,strength)
   }
  }
- if(['magic','trap','spellOff','trapOff'].includes(type)){
-  const spell=type==='magic'||type==='spellOff',d=type.endsWith('Off')?age:-1
-  const off=0
-  const o=offset(p,off,0,.86)
-  sigil(o,(1.32)*(.44+.56*S(0,.56,time)),spell?0x37ffac:0xff489e,d,d===-1?S(0,.3,age)*(1-S(.8,1.05,age)):S(0,.3,time),'glyph')
+ if(type==='spellOff'||type==='trapOff'){
+  sigil(offset(p,0,0,.86),1.32*(.44+.56*S(0,.56,time)),type==='spellOff'?0x37ffac:0xff489e,age,S(0,.3,time),'glyph')
  }
  if(type==='rayStart'||type==='rayStop'){
   const start=offset(p,1.1,.28,1),end=actor.end.clone().lerp(start,.36),u=S(.42,1.22,time),d=time-1.22
