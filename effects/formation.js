@@ -1,3 +1,4 @@
+import {rackOffsets,rackColumn} from './rack-space.js'
 import {escortHeight,escortLane} from './visual-rail.js'
 import {roadSpace,groundAnchor} from './road-space.js'
 import {projectBody} from './body-anchor.js'
@@ -131,7 +132,7 @@ export function formation(scene,renderer){
  const cache=new Map()
  const faces=new Map()
  let disposedObjects=0
- const _rackOut=new T.Vector3()
+ const _rackOut=new T.Vector3(),rackShift=[0,0]
  const _fxOrigin=new T.Vector3()
  const releasePoint=(b,p,s)=>b.localToWorld(_fxOrigin.set(...((p^(s.seat||0))?[.92,2.33,.43]:[1.04,1.57,.11])))
  function texture(id,draw){
@@ -417,7 +418,7 @@ export function formation(scene,renderer){
   const j=i-5
   if(s.escort70){
    // Slot 5 stays behind the wheel. Fill the inner pair before the outer pair.
-   return _rackOut.set(b.position.x+[0,-1,1,-2,2][j]*.97,b.position.y+.44,b.position.z+(j===0?centerBack70:sideBack70))
+   return _rackOut.set(b.position.x+rackShift[p]+rackColumn(i),b.position.y+.44,b.position.z+(j===0?centerBack70:sideBack70))
   }
   if(s.seat!=null){
    const gap=Math.abs(b.position.z-other.position.z)
@@ -512,6 +513,7 @@ export function formation(scene,renderer){
   const mid=s.seat==null?(me.position.x+foe.position.x)*.5:T.MathUtils.lerp((me.position.x+foe.position.x)*.5,me.position.x,T.MathUtils.smoothstep(Math.abs(foe.position.z),4,12))
   s.wide=T.MathUtils.damp(s.wide??0,flight||spread||loaded?1:0,4,dt)
   s.mid=mid
+  if(s.escort70)rackOffsets(rackShift,me.position,foe.position)
 
 
   for(const o of cards.children){
