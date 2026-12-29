@@ -725,7 +725,7 @@ use.attackEdge,use.attackGlow{--attack-tip:none}
 #app #controls:not(.respond){
  margin-inline:var(--hud-side);margin-bottom:var(--hud-top)
 }
-#app #speedbox{margin-bottom:var(--hud-top)}
+#app #speedbox,#app #race{margin-bottom:var(--hud-top)}
 #app:has(#start[hidden]):not(:has(.duelTable:not([hidden]))){
  & #timing:not([hidden]),& #msg,& #actionNote{margin-top:var(--hud-top)}
  /* The map occupies x=992..1130, y=14..144 beside the phase title. */
