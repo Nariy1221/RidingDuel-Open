@@ -313,7 +313,7 @@ function receive(a){
  if(a.type==='tune'){extra.receive(a);return}
  if(a.type==='fieldAim'){aim.receive(a);return}
  if(readyAttempt&&(a.type==='deckError'||a.type==='trackMismatch'||a.stage&&(
-    a.stage!=='wait'||a.world!==readyAttempt.world||a.ready?.[seat]!==readyAttempt.ready||
+    a.stage!=='wait'||a.seq!==readyAttempt.seq||a.world!==readyAttempt.world||a.ready?.[seat]!==readyAttempt.ready||
     a.track?.hash&&a.track.hash!==readyAttempt.hash))){
   readyAttempt=null
   $('go').disabled=!msg?.online[seat]||!tracks.hash
@@ -1307,7 +1307,7 @@ $('go').onclick=async()=>{
  mix.reset()
  if(!ready)startMusic(true)
  // One request through the server acknowledgement, including a muted seat.
- const request=readyAttempt={world,hash,ready}
+ const request=readyAttempt={world,hash,ready,seq:msg.seq}
  $('go').disabled=true
  if(enabled&&!ready){
   try{
@@ -1321,7 +1321,7 @@ $('go').onclick=async()=>{
   }catch{if(readyAttempt===request)say('开场音频不可用，继续起跑')}
  }
  if(readyAttempt!==request)return
- if(online[seat]&&msg.online[seat]&&msg.stage==='wait'&&msg.world===world&&tracks.hash===hash&&msg.ready[seat]===ready){
+ if(online[seat]&&msg.online[seat]&&msg.stage==='wait'&&msg.seq===request.seq&&msg.world===world&&tracks.hash===hash&&msg.ready[seat]===ready){
   try{if(send('ready',ready?{}:{...kits.options(),trackHash:hash}))return}
   catch(e){say(e.message)}
  }

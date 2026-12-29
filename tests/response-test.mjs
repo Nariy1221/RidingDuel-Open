@@ -180,6 +180,23 @@ for(const rejoined of [false,true]){
  assert.equal(go.disabled,true)
  assert.deepEqual(sent,[])
 }
+// A rematch can return to the same connected lobby, seat, world and track.
+{
+ const go={},sent=[]
+ let finish
+ const ctx={readyAttempt:null,seat:0,enabled:true,$:()=>go,startMusic:noop,say:noop,
+  msg:{stage:'wait',seq:8,world:1,online:[true,true],ready:[false,true]},
+  audio:{resume:async()=>{}},mix:{reset:noop,prepare:noop},
+  preload:()=>new Promise(resolve=>{finish=resolve}),kits:{options:()=>({})},
+  send:type=>sent.push(type),tracks:{hash:'classic'}}
+ vm.runInNewContext(section("$('go').onclick=async", '\nsyncPreferences()'),ctx)
+ const loading=go.onclick()
+ ctx.msg={...ctx.msg,seq:9}
+ finish()
+ await loading
+ assert.deepEqual(sent,[])
+ assert.equal(go.disabled,false)
+}
 // Optional effects and a suspended device cannot hold either seat hostage.
 // A second click before the acknowledgement must not toggle readiness back.
 for(const seat of [0,1])for(const enabled of [true,false]){
