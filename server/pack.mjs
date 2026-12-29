@@ -87,7 +87,7 @@ export function openPack(path){
   json.set('monsters.json','[]')
   modules.add('monster.js')
  }
- scan('lobby',/^(?:Stage0[1-7](?:rev)?|GrandPrix|Condor|classic|earthbound-[a-z]+|rider[01])\.(?:jpg|webp|png)$/)
+ scan('lobby',/^(?:settings-(?:artStyle[0-3]|look[0-5]|sync20[0-2]|environment[0-2])|Stage0[1-7](?:rev)?|GrandPrix|Condor|classic|earthbound-[a-z]+|rider[01])\.(?:jpg|webp|png)$/)
  const lobbyMedia=Object.fromEntries([...files.keys()]
  .filter(key=>key.startsWith('lobby/')||/^speed-art\/51160037[34]\.webp$/.test(key))
  .map(key=>[key.split('/')[1].split('.')[0],'/'+key]))

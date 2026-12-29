@@ -1,4 +1,5 @@
 import {Box3,Vector3,MathUtils} from 'three'
+import {command,shortcut} from '../client/shortcuts.js'
 let overview,wide=false,active=false
 function panorama(on){
  wide=on
@@ -18,11 +19,14 @@ function select(value){
  index=value
  near=index===3
  if(!button)return
+ updateLabel()
+}
+function updateLabel(){
  const next=titles[(index+1)%titles.length]
- button.textContent=titles[index]+' · F'
- button.title='当前为'+titles[index]+'，点击或按 F 切换到'+next
+ button.textContent=titles[index]+' · '+shortcut('KeyF')
+ button.title='当前为'+titles[index]+'，点击或按 '+shortcut('KeyF')+' 切换到'+next
  button.setAttribute('aria-label',button.title)
- button.setAttribute('aria-keyshortcuts','F')
+ button.setAttribute('aria-keyshortcuts',shortcut('KeyF').replaceAll(' ',''))
  button.dataset.view=String(index)
  button.style.background=near?'#145455eb':'#0b1d31de'
 }
@@ -44,9 +48,11 @@ function init(){
  overview.onclick=()=>{panorama(!wide);overview.blur()}
  select(index)
  document.getElementById('tools').prepend(overview,button)
+ window.addEventListener('ridingkeys',updateLabel)
  window.addEventListener('keydown',e=>{
-  if(e.code!=='KeyF'||e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.defaultPrevented)return
+  if(command(e)!=='KeyF'||document.getElementById('settings')?.open||e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.defaultPrevented)return
   if(e.target.closest?.('input,textarea,select,[contenteditable]')||!button.getClientRects().length)return
+  e.preventDefault()
   button.click()
  })
 }
