@@ -117,12 +117,24 @@ export function bodyAnchor(root,out=new Vector3(),extent=null){
 }
 
 
-export function projectBody(cards,cam,{p,i}){
+export function projectBody(cards,cam,{p,i,box=false}){
  if(!cam)return null
  const root=cards.children.find(o=>o.visible&&o.userData.p===p&&o.userData.i===i)
  if(!root)return null
- const v=bodyAnchor(root)
+ const v=i<5?bodyAnchor(root):root.getWorldPosition(new Vector3())
  if(!v)return null
+ if(box){
+  // Use the same live torso as attack declarations on every track. Frame
+  // the torso rather than the whole wingspan and cap the far-distance glow.
+  v.applyMatrix4(cam.matrixWorldInverse)
+  if(v.z>=-cam.near)return null
+  const px=450*cam.projectionMatrix.elements[5]/-v.z
+  const size=i<5?Math.max((root.height??1)*root.scale.y,(root.span??1)*root.scale.x*.45):root.scale.x
+  v.applyMatrix4(cam.projectionMatrix)
+  if(Math.abs(v.z)>1||Math.abs(v.x)>1||Math.abs(v.y)>1)return null
+  return {x:(1+v.x)*800,y:(1-v.y)*450,
+   w:Math.min(158,Math.max(34,size*px+12)),h:Math.min(166,Math.max(38,size*px*(i<5?1:1.43)+12))}
+ }
  v.project(cam)
  return v.z>=-1&&v.z<=1?{x:(1+v.x)*800,y:(1-v.y)*450}:null
 }

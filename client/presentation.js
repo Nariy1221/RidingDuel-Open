@@ -14,7 +14,7 @@ export function createPresentation({seat,names,assets,view,sound,current,
  const {voice,tone}=sound
  const chainTone=hz=>{if(!globalThis.document?.hidden)tone(hz)}
  const {say,info,announce}=view
- let materials=null,depth=0
+ let materials=null,depth=0,placement=null
  const dialogue=summonLines()
  const denied=new Set(),genericAt=new Map()
 
@@ -173,7 +173,13 @@ export function createPresentation({seat,names,assets,view,sound,current,
   s.phase='plan';view.lock(true)
   const mode=s.tempo,pace=tempo(mode)
   const fast=source.events.some(e=>e.kind==='solving'&&e.depth>=6)
-  let duration=0,recoverUntil=0
+  // Auto-placement can settle in the very next packet. Carry only the
+  // unspent part of the highlight across that exact board transition.
+  const prev=placement
+  placement=null
+  let duration=0,recoverUntil=0,targetUntil=0
+  if(prev&&prev.board===old&&source.closedChain?.length===1&&!source.links?.length&&
+     source.closedChain[0].code===prev.code&&!source.events.some(e=>e.kind==='chain'))targetUntil=prev.until
   const wave=g.events.map(member).find(Boolean)
   const waveDone=wave?.group!=null?g.events.some(e=>member(e)?.last):wave&&g.events.some(e=>e.kind==='resolve'&&e.link===wave.link&&e.code===77075360)
   const battleStats=new Map()
@@ -468,7 +474,15 @@ export function createPresentation({seat,names,assets,view,sound,current,
     await wait(640)
     if(!valid())return
    }
-   if(e.kind==='target'&&!source.frames?.length)view.chain?.('target',e,g)
+   if(e.kind==='target'&&!source.frames?.length){
+    // Some actions target and finish in one update. Share the effect's time
+    // instead of adding another pause after it, never wait on a live prompt.
+    if(view.chain?.('target',e,g)){
+     targetUntil=now()+530*pace.chain
+     if(source.prompt?.kind==='SELECT_PLACE'&&source.links?.length===1)
+      placement={board:source,code:source.links[0].code,until:targetUntil}
+    }
+   }
    if(e.kind==='solving')view.detail?.(e.stack.at(-1),e.depth)
    if(e.kind==='solving'&&e.stack.at(-1)?.negated==='发动无效'){
     view.chain?.('skip',e,g)
@@ -758,11 +772,17 @@ export function createPresentation({seat,names,assets,view,sound,current,
   }
   s.arrivals=null
   if(recoverUntil&&!s.fall)duration=Math.max(duration,recoverUntil-now())
+  const closed=final&&!source.links?.length&&source.closedChain?.length
+  if(closed&&targetUntil)duration=Math.max(duration,targetUntil-now())
+  if(closed&&duration>0)view.chain?.('fade',duration)
   if(duration)await wait(duration)
   if(retiring&&valid())await retiring
   if(returning&&valid())await returning
   if(flights.length&&valid())await Promise.all(flights)
   if(!valid())return
+  // Single-target links may have no frame to pop, and selecting an equip
+  // slot can separate solving from resolution. Close only at the real end.
+  if(closed)view.chain?.('finish')
   // Publish just this slice, after its concurrent actors and flights have landed.
   // A reset or seek while waiting must never publish a superseded board.
   view.settle?.(snapshot,old)
@@ -787,5 +807,5 @@ export function createPresentation({seat,names,assets,view,sound,current,
   if(final&&(g.phase===256||g.phase===512||g.winner!=null))s.stars=null
   s.cast=null;s.action=-1;s.drawTime=-1;if(final)view.lock(false)
  }
- return {present,cancelWave,reset(){generation++;dialGroup=null;cancelWave();dialogue.reset();materials=null;depth=0;denied.clear();genericAt.clear()}}
+ return {present,cancelWave,reset(){generation++;placement=null;dialGroup=null;cancelWave();dialogue.reset();materials=null;depth=0;denied.clear();genericAt.clear()}}
 }

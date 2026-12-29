@@ -62,13 +62,14 @@ export function chainScene({card,name,fieldAnchor,seat}){
   document.querySelectorAll('.aimChoice').forEach(x=>x.classList.remove('aimChoice'))
   for(const [spot,id] of tracks){cancelAnimationFrame(id);spot.remove()}
   tracks.clear();clearTimeout(delayed)
+  if(!caption.hidden)for(const anim of caption.getAnimations())anim.cancel()
   panel.hidden=caption.hidden=true
   root.classList.remove('aiming','following')
   for(const f of faces.values())f.el.classList.remove('viewing','aimed')
  }
  function mark(c,broken=false){
   if(!c||c.gone||![4,8].includes(c.zone))return
-  const field={p:c.p^seat,i:c.slot+(c.zone===8?5:0)}
+  const field={p:c.p^seat,i:c.slot+(c.zone===8?5:0),box:true}
   let highlighted=null
   const pointer=document.createElement('div');root.append(pointer)
   pointer.className='aimSpot'+(broken?' broken':'')
@@ -81,7 +82,11 @@ export function chainScene({card,name,fieldAnchor,seat}){
     highlighted?.classList.remove('aimChoice');highlighted=button;button?.classList.add('aimChoice')
    }
    pointer.hidden=!pt||!!covered&&!broken
-   if(!pointer.hidden)pointer.style.transform='translate('+pt.x+'px,'+(pt.y+(field.i<5?56:28))+'px)'
+   if(!pointer.hidden){
+    pointer.style.transform='translate('+pt.x+'px,'+pt.y+'px)'
+    pointer.style.setProperty('--aim-w',(pt.w??98)+'px')
+    pointer.style.setProperty('--aim-h',(pt.h??119)+'px')
+   }
    tracks.set(pointer,requestAnimationFrame(track))
   }
   track()
@@ -196,7 +201,10 @@ export function chainScene({card,name,fieldAnchor,seat}){
    const f=faces.get(l.link)
    if(f&&f.code===l.code)f.targets=l.targets
   }
-  if(!g.frames?.length&&!g.events.some(e=>e.kind==='chain'))aim()
+  // A placement answer can close the same link without another target
+  // event. Keep its live tracker and opacity through that handoff.
+  if(g.closedChain?.length&&!stack.length&&tracks.size&&root.dataset.mode==='rest')return
+  if(!g.events.some(e=>e.kind==='chain'||e.kind==='target'))aim()
  }
  function inspect(i){
   if(active||root.dataset.mode!=='dock')return
@@ -351,6 +359,17 @@ export function chainScene({card,name,fieldAnchor,seat}){
   else if(!broken)title.textContent=(multi?(numbers[e.link]||e.link)+' ':'')+f.who+name(f.code)+' · '+e.reason
  }
  function play(mode,e,g){
+  if(mode==='fade'){
+   // Fade inside the existing effect, keeping the frame attached to the
+   // moving body. Never delay input or leave a detached marker behind.
+   if(root.dataset.mode!=='rest'||caption.hidden)return
+   const duration=Math.min(150,e/2)
+   for(const el of [caption,...tracks.keys()]){
+    el.animate([{opacity:1},{opacity:0}],{duration,delay:e-duration,easing:'ease-out',fill:'forwards'})
+   }
+   return
+  }
+  if(mode==='finish')return clear()
   if(mode==='pending'){
    resetAim();holding=false;flow.hidden=true;active=0;top=e.link-1
    stack=e.stack.slice(0,-1)
@@ -408,7 +427,13 @@ export function chainScene({card,name,fieldAnchor,seat}){
   if(mode==='target'){
    stack=g.links||[]
    const f=faces.get(e.link)
-   if(f){board=g;f.targets=g.links?.find(l=>l.link===e.link)?.targets||[e.dest];aim(e.link)}
+   if(f){
+    board=g;f.targets=g.links?.find(l=>l.link===e.link)?.targets||[e.dest]
+    // The next packet can supersede a single activation before its dock cue.
+    if(root.dataset.mode==='single'&&e.link===top)layout('rest')
+    else aim(e.link)
+    return !caption.hidden
+   }
    return
   }
   if(mode==='build'){

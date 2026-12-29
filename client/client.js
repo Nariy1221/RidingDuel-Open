@@ -1,5 +1,6 @@
 import {bindHandHover} from './hand-hover.js'
 import {syncHandLayout} from './sync-hand.js'
+import {opponentAction} from './opponent-action.js'
 import {lane,actionLabel} from './card-location.js'
 import * as mix from './duel-audio.js'
 import {category} from '../editor/deck-format.mjs'
@@ -412,21 +413,9 @@ function showContact(r,jack){
 }
 function updateAction(old,g){
  const note=$('actionNote')
- const fresh=g.history.slice(old?.history.length??0)
- const ask=g.prompt&&['SELECT_CHAIN','SELECT_EFFECTYN','SELECT_YESNO'].includes(g.prompt.kind)
- const event=g.events.findLast(e=>e.kind==='declare'||e.kind==='chain')
- const row=fresh.findLast(r=>r.p===other&&!/^(LP|SPC)|作为素材|离场/.test(r.text))
- if(!old||old.turn!==g.turn)s.lastAction=null
- if(row)s.lastAction={text:names[other]+' · '+row.text,detail:row.detail}
- if(event?.p===other&&event.kind==='declare'){
-  const attacker=(old||g).sides[other].field[event.i]
-  const target=event.j<0?'直接攻击':'攻击 '+name((old||g).sides[seat].field[event.j]?.code)
-  s.lastAction={text:names[other]+' · '+name(attacker?.code)+' '+target}
- }
- if(event?.p===other&&event.kind==='chain')s.lastAction={text:names[other]+' · 发动 '+name(event.code),detail:event.effect||db[event.code]?.desc}
- const action=s.lastAction
- note.hidden=(!old&&g.prompt?.kind==='SELECT_BATTLECMD')||!action||g.winner!=null||(!ask&&g.actor!==other&&!row)
- if(note.hidden)return
+ const action=opponentAction(old,g,other,names,name,db)
+ note.hidden=!action
+ if(note.hidden){note.replaceChildren();return}
  const title=document.createElement('b')
  title.textContent=action.text
  const desc=document.createElement('span')
@@ -1289,7 +1278,7 @@ const grave=graveUI({seat,card,choose,menu:ui.menu,hover:code=>code?info(code):l
 table=duelTable({seat,names,media:LOBBY_MEDIA,selection:picks.cockpit,ui,grave,extra,card:preview,name,info,leave:leaveCard,clear:clearCardFocus,
  get:()=>({game,world:msg?.world,online:!watching&&msg?.stage==='duel'&&msg.online.every(Boolean),busy:busy||connection.pending,fold})})
 import {musicControl} from './music.js'
-const timing=cockpit({seat,fieldAnchor,grave,choose,send:answer,name,show:info,card:preview,get:()=>({g:game,db,multi,valid:()=>validSum(game.prompt.multi,[...multi]),ready:!busy&&!connection.pending&&msg?.stage==='duel'&&msg.online.every(Boolean),rejected:connection.rejected})})
+const timing=cockpit({seat,fieldAnchor:slot=>slot.box?s.declarationAnchor?.(slot):fieldAnchor(slot),grave,choose,send:answer,name,show:info,card:preview,get:()=>({g:game,db,multi,valid:()=>validSum(game.prompt.multi,[...multi]),ready:!busy&&!connection.pending&&msg?.stage==='duel'&&msg.online.every(Boolean),rejected:connection.rejected})})
 const startMusic=musicControl($('music'),mix.setVolume,soundKey)
 $('go').onclick=async()=>{
  if(!msg?.online[seat]||msg.stage!=='wait')return

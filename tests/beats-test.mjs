@@ -371,3 +371,39 @@ console.log('PASS destruction timing, grouped exits, layers, stale completion an
  }
 }
 console.log('PASS entry dependencies, link feedback, mirrored slots, frames and cancellation')
+// A single target can resolve immediately or wait for an equip slot.
+// Closing an old chain must never clear a new response in the same update.
+for(const state of ['instant','select','equip','next']){
+ const events=state==='equip'?[]:[{kind:'target',link:1,p:0}]
+ if(state!=='select')events.push({kind:'resolve',link:1,p:0,depth:1})
+ const links=['select','next'].includes(state)?[{link:1}]:[]
+ const g={events,links,closedChain:state==='select'?[]:[{link:1}],sides:[{hand:[],field:[]},{hand:[],field:[]}]}
+ const log=[]
+ let time=0
+ const show=createPresentation({seat:0,names:['a','b'],current:()=>true,now:()=>time,wait:async ms=>{time+=ms},
+  assets:{codes:[],ensureModel:noop},sound:{voice:noop,tone:noop},
+  view:{lock:v=>log.push(v),commit:noop,say:noop,failed:e=>{throw e},chain:mode=>{log.push(mode);return mode==='target'}}})
+ await show.present({fields:[[],[]]},g,g,1)
+ assert.equal(log.at(-1),false)
+ assert.equal(log.at(-2)==='finish',!links.length,state)
+ assert.equal(time,state==='instant'?530:0,state)
+}
+console.log('PASS single-target completion, equip placement and next response')
+
+// Automatic equipment placement can return before the original fade begins.
+for(const [delay,reset,code,expected] of [[20,false,1,510],[650,false,1,0],[20,true,1,0],[20,false,2,0]]){
+ const a={events:[{kind:'target',link:1,p:0}],links:[{code:1,link:1}],prompt:{kind:'SELECT_PLACE'},sides:[{hand:[],field:[]},{hand:[],field:[]}]}
+ const b={...a,prompt:null,events:[{kind:'resolve',link:1,p:0,depth:1}],links:[],closedChain:[{link:1,code}]}
+ let time=0
+ const show=createPresentation({seat:0,names:['a','b'],current:()=>true,now:()=>time,wait:async ms=>{time+=ms},
+  assets:{codes:[],ensureModel:noop},sound:{voice:noop,tone:noop},
+  view:{lock:noop,commit:noop,say:noop,failed:e=>{throw e},chain:mode=>mode==='target'}})
+ const s={fields:[[],[]]}
+ await show.present(s,a,a,1)
+ assert.equal(time,0)
+ if(reset)show.reset()
+ time+=delay
+ await show.present(s,a,b,2)
+ assert.equal(time-delay,expected)
+}
+console.log('PASS auto-placement carries remaining target time only on the matching action')
