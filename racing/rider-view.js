@@ -66,6 +66,7 @@ export function riderView(cam,me,state,wii,curve,foe,cards,dt){
  if(wide&&(lobby||!field))panorama(false)
  if(overview.hidden!==(lobby||!field))overview.hidden=lobby||!field
  active=wide&&!lobby&&!state.fall&&!state.closeup
+ cam.userData.incomingShot=false
  cam.userData.monsterOverview=false
  overviewCamera=active?cam:null
  if(active||lobby||state.fall||state.closeup||near)remote.reset()

@@ -1,20 +1,29 @@
+import {incomingLens} from './incoming-lens.js'
 import {Vector3,Quaternion,Matrix4,MathUtils as M} from 'three'
 import {bodyAnchor} from '../effects/body-anchor.js'
 
 // Move a local chase rig along the road. Interpolating world positions
 // between two distant bikes would cut through bends and tunnel walls.
 export function remoteLens(){
+ const incoming=incomingLens()
  const origin=new Vector3(),end=new Vector3(),point=new Vector3(),eye=new Vector3(),aim=new Vector3()
  const base=new Vector3(),defaultEye=new Vector3()
  const rot=new Quaternion(),basis=new Matrix4(),low=new Vector3(),high=new Vector3()
  let weight=0,station=0,owner,reach=13
- function reset(){weight=station=0;owner=null;reach=13;aim.set(0,2.6,0)}
+ function reset(){incoming.clear();weight=station=0;owner=null;reach=13;aim.set(0,2.6,0)}
  function update(cam,s,me,foe,cards,dt,course,curve){
+  cam.userData.incomingShot=false
   if(!foe||!cards||!Number.isFinite(dt)){reset();return}
   if(owner!==s){reset();owner=s}
   const gap=s.motion?.gap??foe.position.z-me.position.z
-  const attacking=s.action>=0&&s.strike
-  const select=!attacking&&s.remoteTargeting
+  if(s.action>=10&&s.strike){
+   weight=station=0;reach=13;aim.set(0,2.6,0)
+   incoming.update(cam,s,cards,gap,course,curve)
+   return
+  }
+  incoming.clear()
+  const attacking=s.action>=0&&s.action<10&&s.strike
+  const select=!(s.action>=0)&&s.remoteTargeting
   const distance=M.smoothstep(Math.abs(gap),gap>0?5:10,gap>0?11:23)
   const input=(select||attacking)?distance:0
   if(!weight&&!input)return
@@ -23,8 +32,7 @@ export function remoteLens(){
   const impact=Math.max(.1,s.strike?.impact??1)
   const time=s.attackTime??0
   const travel=M.smoothstep(time/impact,.19,.81)
-  const incoming=s.action>=10
-  const remote=select?1:attacking?(incoming?1-travel:travel):0
+  const remote=select?1:attacking?travel:0
   // Let the impact breathe, then yield to the current chase pose.
   const hold=attacking?1-M.smoothstep(time-impact,.32,1.05):1
   const strength=input*hold
@@ -52,8 +60,7 @@ export function remoteLens(){
     size=Math.max(size,Math.min(14,(o.span??o.height??1)*o.scale.x))
    }
   }
-  const dest=incoming?me:foe
-  end.copy(dest.position);end.y+=1.3
+  end.copy(foe.position);end.y+=1.3
   if(size)end.addVectors(low,high).multiplyScalar(.5)
   const arrival=select?1:attacking?M.smoothstep(travel,.55,1):0
   const extent=size?Math.max(high.x-low.x,high.y-low.y,high.z-low.z):0
@@ -62,7 +69,7 @@ export function remoteLens(){
   const roof=native?course.heightAt?.(z+reach):s.wiiHeight
   const height=roof>0?Math.min(4.8,Math.max(1.6,roof-1.1)):4.8
   road(eye,z+reach,0,height)
-  road(base,incoming?0:gap,0,0)
+  road(base,gap,0,0)
   point.set(0,2.6,0).lerp(end.sub(base),arrival)
   // Filter only local aiming offsets, never the changing road station.
   aim.lerp(point,k)

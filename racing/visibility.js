@@ -102,7 +102,7 @@ export function mapPass(renderer,world,root,course){
   if(prepared===c)prepared=null
   else before?.call(this,r,s,c,...args)
   if(drawing&&c.userData.pathCamera)rear(root(),c)
-  const depth=drawing&&world.userData.passDepth?.(c)
+  const depth=drawing&&(c.userData?.incomingShot?c.userData.incomingDepth:world.userData.passDepth?.(c))
   if(depth&&course){
    const {model,root:district}=course()
    aperture.open(model??district,c,depth,r)

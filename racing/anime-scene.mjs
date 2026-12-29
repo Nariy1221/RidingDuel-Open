@@ -945,7 +945,7 @@ function draw(c,game,me,cheap){
   // The overview can rise above the stadium roof. Cut foreground structures
   // only in the map pass. The separate actor pass keeps its own depth.
   const overhead=c.userData.monsterOverview&&c.position.y>12
-  const passDepth=game.userData.passDepth?.(c)
+  const passDepth=(c.userData?.incomingShot?c.userData.incomingDepth:game.userData.passDepth?.(c))
   if(overhead||passDepth){
    cam.near=Math.max(cam.near,passDepth?passDepth*.80:c.position.y*.76)
    cam.updateProjectionMatrix()

@@ -11,6 +11,7 @@ export function entryCamera(scene){
  scene.onBeforeRender=function(renderer,world,camera,...args){
   before?.call(this,renderer,world,camera,...args)
   camera.userData.pathCamera=false
+  if(camera.userData.incomingShot)return
   if(focus910&&camera.isPerspectiveCamera&&performance.now()-clock<250){
    const w=focus910
    const dist=Math.max(4,spread910*1.52)
