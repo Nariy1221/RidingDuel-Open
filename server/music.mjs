@@ -9,7 +9,7 @@ import {pipeline} from 'node:stream'
 
 const order=new Intl.Collator('zh-CN',{numeric:true})
 const maxSize=64*1024*1024
-function openFolder(dir){
+export function openFolder(dir){
  const [exe,args]=process.platform==='win32'?['explorer.exe',[dir]]:[process.platform==='darwin'?'open':'xdg-open',[dir]]
  return new Promise((resolve,reject)=>execFile(exe,args,{windowsHide:true},err=>{
   // Explorer can hand off to the running shell and return 1.

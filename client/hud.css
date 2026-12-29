@@ -382,3 +382,21 @@ header .player.r{flex-direction:row}
 #soundPage .level input:focus-visible{outline:2px solid #fff;outline-offset:6px}
 
 @media(max-width:840px){#screenPage .lighting:not(.textOnly) .styleCards em{display:none}}
+
+#recordPrefs :is(.recHead,.recLine,#recKeep,.recActions,#recAsk){display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#recordPrefs .recHead{gap:12px;font-size:13px;color:#91adc3;padding-block:6px 14px}
+#recordPrefs .recHead h3{margin:0}
+#recordPrefs a{margin-left:auto;color:#80eddf;text-decoration:none}
+#recordPrefs .recLine{justify-content:space-between;padding:17px 0;border-top:1px solid #aacfe322}
+#recordPrefs small{display:block;margin-top:4px}
+#app #settings #recordPrefs button:not([role]){padding:6px 12px;font-size:13px}
+#app #settings #recKeep button[aria-pressed=true]{color:#83ffed;background:#14404a;border-color:#58d9cb}
+#app #settings #recordPrefs :is(#recDelete,#recClear):enabled{color:#ffb69e;border-color:#a57162}
+#recordPrefs:has(#recAsk:not([hidden])) small#recNote{color:#ffc598}
+@media(max-width:580px){
+ #settings [role=tablist]{flex:1;min-width:0}
+ #app #settings [role=tab]{flex:1;padding-inline:0;white-space:nowrap}
+ #recordPrefs .recLine{padding:12px 0}
+ #recordPrefs .recLine:nth-child(2)>div{flex:1}
+}
+@media(max-height:520px){#recordPrefs .recLine{padding:8px 0}}

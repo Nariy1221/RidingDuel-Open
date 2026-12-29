@@ -106,7 +106,7 @@ article{max-height:825px;overflow:auto}
 <dialog id="settings" aria-labelledby="settingsTitle">
 <div class="settingsHead"><strong id="settingsTitle">设置</strong>
 <div role="tablist" aria-label="设置分类">
-<button role="tab" aria-controls="screenPage">画面</button><button role="tab" aria-controls="modelPage">怪兽</button><button role="tab" aria-controls="effectPage">演出</button><button role="tab" aria-controls="soundPage">声音</button><button role="tab" aria-controls="keyPage">操作</button>
+<button role="tab" aria-controls="screenPage">画面</button><button role="tab" aria-controls="modelPage">怪兽</button><button role="tab" aria-controls="effectPage">演出</button><button role="tab" aria-controls="soundPage">声音</button><button role="tab" aria-controls="keyPage">操作</button><button role="tab" aria-controls="recordPrefs">录像</button>
 </div>
 <button id="settingsClose" aria-label="关闭设置" autofocus>×</button></div>
 <div class="settingsPane" id="screenPage">
@@ -158,6 +158,16 @@ article{max-height:825px;overflow:auto}
 <div class="keyRow">放弃当前可选响应<kbd>鼠标右键</kbd></div>
 <div class="keyRow">录像播放 / 暂停<kbd>空格</kbd></div>
 </div></div></div></div>
+<div id="recordPrefs" class="settingsPane" hidden>
+<div class="recHead"><h3>赛局录像</h3><span id="recCount"></span><a href="/replays" target="_blank" rel="noopener">打开录像库 ↗</a></div>
+<div class="recLine"><div>自动录制<small>从下一局起生效，关闭后仍可回看已有录像。</small></div><button id="recAuto" aria-label="自动录制" role="switch" disabled>读取中</button></div>
+<div class="recLine"><div>保留场数<small>超过上限时，自动删除最早的录像。</small></div>
+<div id="recKeep" role="group" aria-label="保留场数">
+<button data-keep="10" disabled>10 场</button><button data-keep="30" disabled>30 场</button><button data-keep="50" disabled>50 场</button><button data-keep="0" disabled>不限</button></div></div>
+<div class="recLine"><div>本机存储<small>录像仅保存在运行游戏服务的电脑上。</small></div>
+<div class="recActions"><button id="recFolder" disabled>打开目录</button><button id="recClear" disabled>清空录像</button></div></div>
+<div class="recLine"><small id="recNote" role="status"></small><div id="recAsk" hidden><button id="recCancel">取消</button><button id="recDelete">确认删除</button></div></div>
+</div>
 <footer id="keysFooter" hidden><span id="keyStatus" role="status"></span><button id="keyConfirm" hidden></button><button id="keyCancel" hidden>取消</button><button id="keyReset">恢复默认</button></footer>
 <dialog id="styleZoom"><div class="settingsHead"><strong></strong><button aria-label="关闭对比">×</button></div><img alt=""><div class="zoomChoices"></div><p></p></dialog>
 </dialog>

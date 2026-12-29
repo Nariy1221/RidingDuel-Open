@@ -10,7 +10,8 @@ import {createServer} from 'node:http'
 import {once} from 'node:events'
 import assert from 'node:assert/strict'
 const dir=await mkdtemp(join(tmpdir(),'rd-movie-'))
-const m=movies(dir)
+let opened
+const m=movies(dir,async p=>{opened=p})
 const s=createServer((req,res)=>m.api(req,res,req.url,s.address().port))
 s.listen(0,'127.0.0.1')
 await once(s,'listening')
@@ -109,5 +110,43 @@ try{
   assert.equal(gate[2][0],206)
   assert.ok(gate[1][0]<206)
  }
+ const prefs=async()=> (await api('/settings')).json()
+ const change=async(action,state,confirm=false)=>fetch(origin+'/api/replays/settings/'+action,{method:'POST',
+  headers:{Origin:origin,'X-Local-Replay':'1','If-Match':state.revision,'X-Confirm-Delete':confirm?'yes':'no'}})
+ let st=await prefs()
+ assert.equal(st.enabled,true);assert.equal(st.keep,0)
+ assert.equal((await api('/settings/clear','POST','https://example.invalid')).status,403)
+ assert.equal((await change('folder',st)).status,200);assert.equal(opened,dir)
+ assert.equal((await change('2',st)).status,400)
+ assert.equal((await change('off',st)).status,200)
+ assert.equal(m.begin(options),null)
+ assert.equal(movies(dir).begin(options),null)
+ assert.equal((await api('/'+start.id+'/0')).status,200)
+ assert.equal((await change('clear',st,true)).status,409)
+ for(const choice of ['on','50','30','0'])assert.equal((await change(choice,await prefs())).status,200)
+ const spare=join(dir,'keep.txt')
+ await writeFile(spare,'unchanged')
+ for(let i=0;i<12;i++){
+  const id='10000000-0000-0000-0000-'+String(i).padStart(12,'0')
+  await writeFile(join(dir,id+'.rdmovie'),JSON.stringify({id,schema:2,ended:i+1})+'\n')
+ }
+ st=await prefs()
+ assert.equal((await change('10',st)).status,400)
+ assert.equal((await change('10',st,true)).status,200)
+ assert.equal((await list()).length,10)
+ const fresh=m.begin(options)
+ fresh.append(d,10,'end',race,[],{})
+ for(let i=0;i<100&&!(await list()).some(v=>v.id===fresh.id);i++)await new Promise(r=>setTimeout(r,20))
+ const retained=await list()
+ assert.equal(retained.length,10)
+ assert(retained.some(v=>v.id===fresh.id)&&retained.some(v=>v.id===start.id))
+ assert(!retained.some(v=>v.ended<=4))
+ st=await prefs()
+ assert.equal((await change('clear',st)).status,400)
+ assert.equal((await change('clear',st,true)).status,200)
+ assert.deepEqual(await list(),[])
+ assert.deepEqual((await readdir(dir)).sort(),['keep.txt','recording.json'])
+ assert.equal((await prefs()).keep,10)
+ console.log('PASS persistent recording switch, read while off, folder, retention and confirmed deletion')
  console.log('PASS recording lifecycle, privacy, same-origin deletion, seek board and corrupt archive')
 }finally{s.close();await rm(dir,{recursive:true,force:true})}

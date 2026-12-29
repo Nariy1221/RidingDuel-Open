@@ -1,23 +1,92 @@
 import {report} from './diagnostics.mjs'
 import {handView} from '../engine/hand-moves.mjs'
 import {journal} from './journal.mjs'
-import {mkdir,open,readdir,rename,unlink} from 'node:fs/promises'
+import {mkdir,open,readdir,rename,unlink,writeFile} from 'node:fs/promises'
 import {join,isAbsolute} from 'node:path'
 import {homedir} from 'node:os'
-import {randomUUID} from 'node:crypto'
+import {readFileSync} from 'node:fs'
+import {openFolder} from './music.mjs'
+import {createHash,randomUUID} from 'node:crypto'
 import {gzip,gunzip} from 'node:zlib'
 import {promisify} from 'node:util'
 const compress=promisify(gzip),expand=promisify(gunzip)
 const limit=32*1024*1024
 const valid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/
 const suffix='.rdmovie'
-export function movies(dir=join(homedir(),'.ridingduel','movies')){
+export function movies(dir=join(homedir(),'.ridingduel','movies'),showFolder=openFolder){
  if(dir&&!isAbsolute(dir))throw Error('录像目录须为绝对路径')
  const path=id=>join(dir,id+suffix)
  let warning='',saving=0
  const fail=(message,error)=>{
   warning=message
   report('无法完整保存本局录像。','可以继续对战，本局录像可能无法回看。请检查磁盘空间和目录权限。',{raw:[message,error]})
+ }
+ const config=dir&&join(dir,'recording.json')
+ const limits=[0,10,30,50]
+ let prefs={enabled:true,keep:0}
+ if(config)try{
+  const {enabled,keep}=JSON.parse(readFileSync(config,'utf8'))
+  if(typeof enabled!=='boolean'||!limits.includes(keep))throw Error('invalid recording settings')
+  prefs={enabled,keep}
+ }catch(e){
+  if(e.code!=='ENOENT'){
+   prefs.enabled=false
+   warning='录像设置无法读取，已暂停自动录制。请在设置中重新开启。'
+   report(warning,'不影响对局或已有录像。',{raw:[e]})
+  }
+ }
+ // Serialize publication, retention and manual changes, including both seats.
+ let pending=Promise.resolve()
+ function serialize(fn){
+  const result=pending.then(()=>fn())
+  pending=result.catch(()=>{})
+  return result
+ }
+ async function entries(){
+  const files=await readdir(dir,{withFileTypes:true}).catch(e=>{if(e.code==='ENOENT')return [];throw e})
+  return files.filter(f=>f.isFile()&&f.name.endsWith(suffix)).map(f=>f.name.slice(0,-suffix.length)).filter(id=>valid.test(id))
+ }
+ async function library(){
+  const list=[]
+  for(const id of await entries())list.push(await read(id).catch(()=>({id,broken:true})))
+  return list.sort((a,b)=>(b.ended||0)-(a.ended||0))
+ }
+ async function snapshot(ids){
+  ids=(ids??await entries()).sort()
+  const revision=createHash('sha256').update(JSON.stringify([prefs,ids])).digest('hex')
+  return {...prefs,count:ids.length,revision}
+ }
+ async function remove(ids){
+  for(const id of ids)await unlink(path(id)).catch(e=>{if(e.code!=='ENOENT')throw e})
+ }
+ async function trim(){
+  if(prefs.keep)await remove((await library()).slice(prefs.keep).map(m=>m.id))
+ }
+ async function change(req,reply,action){
+  const ids=await entries()
+  const state=await snapshot(ids)
+  if(req.headers['if-match']!==state.revision)return reply(409,{error:'录像或设置已变化，请刷新后重新确认。'})
+  if(action==='clear'){
+   if(req.headers['x-confirm-delete']!=='yes')return reply(400,{error:'请确认清空录像。'})
+   await remove(ids)
+  }else{
+   const next={...prefs}
+   if(action==='on'||action==='off')next.enabled=action==='on'
+   else if(limits.some(v=>action===String(v)))next.keep=Number(action)
+   else return reply(400,{error:'保留场数无效。'})
+   const reduced=next.keep!==prefs.keep&&next.keep>0
+   if(reduced&&state.count>next.keep&&req.headers['x-confirm-delete']!=='yes')return reply(400,{error:'请确认清理旧录像。'})
+   await mkdir(dir,{recursive:true,mode:0o700})
+   const tmp=config+'.'+randomUUID()+'.part'
+   try{
+    await writeFile(tmp,JSON.stringify(next),{flag:'wx',mode:0o600})
+    await rename(tmp,config)
+   }catch(e){await unlink(tmp).catch(()=>{});throw e}
+   prefs=next
+   if(warning.startsWith('录像设置无法读取'))warning=''
+   if(reduced)await trim()
+  }
+  return reply(200,await snapshot())
  }
  async function save(meta,content){
   const temp=path(meta.id)+'.part'
@@ -29,12 +98,18 @@ export function movies(dir=join(homedir(),'.ridingduel','movies')){
    if(header.length>2048)throw Error()
    const h=await open(temp,'wx',0o600)
    try{await h.writeFile(Buffer.concat([header,body]))}finally{await h.close()}
-   await rename(temp,path(meta.id))
+   await serialize(async()=>{
+    await rename(temp,path(meta.id))
+    try{await trim()}catch(e){
+     warning='本局已保存，部分旧录像未能清理。'
+     report(warning,'不影响对局，请检查录像目录权限。',{raw:[e]})
+    }
+   })
   }catch(error){await unlink(temp).catch(()=>{});fail('录像保存失败，请检查本机目录和磁盘空间',error)}
   finally{saving--}
  }
  function begin({world,cpu,first,track,names,version,countdown,controls=()=>[],now=()=>performance.now()}){
-  if(!dir)return null
+  if(!dir||!prefs.enabled)return null
   const id=randomUUID(),started=Date.now(),frames=[]
   let bytes=0,last=-1,closed=false
   const zero=now(),path=[],passes=[],voices=[[],[]],active=[new Map(),new Map()]
@@ -140,17 +215,33 @@ export function movies(dir=join(homedir(),'.ridingduel','movies')){
   const host=req.headers.host
   if(!['127.0.0.1','localhost'].some(h=>host===h+':'+port)||req.headers['x-local-replay']!=='1'||(req.headers.origin&&req.headers.origin!=='http://'+host))return reply(403,{error:'仅限本机访问'})
   if(!dir)return reply(503,{error:'本服务已关闭自动录播'})
+  if(url.startsWith('/api/replays/settings')){
+   const action=url.split('/')[4]
+   try{
+    if(url==='/api/replays/settings'&&req.method==='GET')return reply(200,await serialize(snapshot))
+    if(req.method!=='POST'||req.headers.origin!=='http://'+host||
+       !['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress))return reply(403,{error:'仅限本机操作'})
+    if(!action||url!=='/api/replays/settings/'+action)return reply(400,{error:'操作无效'})
+    if(action==='folder'){
+     await mkdir(dir,{recursive:true,mode:0o700})
+     await showFolder(dir)
+     return reply(200,{ok:true})
+    }
+    return await serialize(()=>change(req,reply,action))
+   }catch(e){
+    const error=action==='folder'?'无法打开录像目录。':'操作未完整执行，请检查目录权限并刷新。'
+    report(error,'不影响对局。',{raw:[e]})
+    return reply(500,{error})
+   }
+  }
   try{
    if(url==='/api/replays'&&req.method==='GET'){
-    const ids=(await readdir(dir,{withFileTypes:true}).catch(e=>{if(e.code==='ENOENT')return [];throw e})).filter(f=>f.isFile()&&f.name.endsWith(suffix)).map(f=>f.name.slice(0,-suffix.length)).filter(id=>valid.test(id))
-    const list=[]
-    for(const id of ids)list.push(await read(id).catch(()=>({id,broken:true})))
-    return reply(200,{list:list.sort((a,b)=>(b.ended||0)-(a.ended||0)),warning,saving})
+    return reply(200,{list:await serialize(library),warning,saving,...prefs})
    }
    const m=/^\/api\/replays\/([^/]+)(?:\/([01]))?$/.exec(url)
    if(!m||!valid.test(m[1]))return reply(400,{error:'录像编号无效'})
    if(req.method==='DELETE'&&!m[2]&&req.headers.origin==='http://'+host){
-    await unlink(path(m[1]));return reply(200,{ok:true})
+    await serialize(()=>unlink(path(m[1])));return reply(200,{ok:true})
    }
    if(req.method==='GET'&&m[2])return reply(200,await read(m[1],+m[2]))
    return reply(405,{error:'操作不可用'})

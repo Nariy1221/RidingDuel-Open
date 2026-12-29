@@ -9,7 +9,7 @@ article{background:linear-gradient(116deg,#142841,#0b182a);border:1px solid var(
 @media(max-width:930px){nav,.row{flex-wrap:wrap;gap:5px}button,select,a{padding:7px;font-size:13px}nav .muted{display:none}#event{font-size:12px}article{padding:14px}}
 </style>
 <main id="library"><header><div><small>骑乘决斗　/　本机存档</small><h1>赛局录像</h1></div><div class="row"><button id="refresh">刷新</button><a href="/play?seat=0&solo">单人游玩</a><a href="/">双人对战</a></div></header>
-<p id="summary"></p><section id="list"></section><p class="muted">正式决斗结束后自动保存。完整录像从倒计时开始，早期录像从决斗开始。练习局、中途退出且未完赛的对局不保存。<br>录像保存在本机，包含双方当时可见的手牌。请勿直接分享录像文件。</p></main>
+<p id="summary"></p><section id="list"></section><p class="muted">可在「设置 → 录像」管理自动录制和保留场数。完整录像从倒计时开始，早期录像从决斗开始。练习局、中途退出且未完赛的对局不保存。<br>录像保存在本机，包含双方当时可见的手牌。请勿直接分享录像文件。</p></main>
 <dialog id="confirm"><h2>删除这场录像？</h2><p id="confirmText"></p><p class="muted">删除后无法恢复。</p><form method="dialog" class="row"><button value="cancel" autofocus>取消</button><button value="delete" class="danger">确认删除</button></form></dialog>
 <section id="viewer" hidden>
 <nav><a href="/replays">‹ 录像库</a><b id="title" class="grow"></b><span class="muted" id="track"></span><b id="timer" hidden></b><select id="seat" aria-label="视角"></select><!--dev-link--><button id="copy">复制定位链接</button><button id="dump">诊断包</button></nav>
@@ -34,8 +34,8 @@ function tag(el,k,text,cl=''){
 async function library(){
  $('list').replaceChildren()
  try{
-  const {list,warning,saving}=await api()
-  $('summary').textContent='共 '+list.length+' 场　'+(saving?'正在保存…':warning||'')
+  const {list,warning,saving,enabled,keep}=await api()
+  $('summary').textContent='共 '+list.length+' 场　自动录制'+(enabled?'已开启':'已关闭')+' · '+(keep?'保留最近 '+keep+' 场':'不限场数')+'　'+(saving?'正在保存…':warning||'')
   if(saving)setTimeout(library,900)
   if(!list.length)tag($('list'),'div','还没有录像。完成一场决斗后，就能在这里回看。').id='empty'
   for(const m of list){
