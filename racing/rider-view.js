@@ -56,7 +56,9 @@ function init(){
   button.click()
  })
 }
-export function riderView(cam,me,state,wii,curve){
+import {remoteLens} from './remote-lens.js'
+const remote=remoteLens()
+export function riderView(cam,me,state,wii,curve,foe,cards,dt){
  if(!button)init()
  const lobby=state.phase==='ready'
  if(button.hidden!==lobby)button.hidden=lobby
@@ -66,6 +68,7 @@ export function riderView(cam,me,state,wii,curve){
  active=wide&&!lobby&&!state.fall&&!state.closeup
  cam.userData.monsterOverview=false
  overviewCamera=active?cam:null
+ if(active||lobby||state.fall||state.closeup||near)remote.reset()
  if(active)return
  if(lobby&&!state.closeup){
   if(index)select(0)
@@ -74,6 +77,7 @@ export function riderView(cam,me,state,wii,curve){
  if(lobby||state.fall||state.closeup)return
  if(!near){
   if(track!=='wrgp-anime'&&curve)protectLens(cam,me,state,wii,curve)
+  remote.update(cam,state,me,foe,cards,dt,wii,curve)
   return
  }
  const {x,y,z}=me.position
