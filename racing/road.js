@@ -1,3 +1,4 @@
+import {roadSpan,kickLane} from './road-span.js'
 import {stagePoint,beginOverlay} from '../client/viewport.js'
 import {riderView,followChase,setChaseTrack} from './rider-view.js'
 import {startArt,lightArt} from './art-style.js'
@@ -208,7 +209,7 @@ export function road(dt,state){
  if(!f)crash.clear()
  if(f){
   if(f.base==null){
-   f.base=dist
+   f.base=dist-(f.p?state.motion?.gap??0:0)
    crash.enter(f,state.motion)
    f.x=f.p?foeLane:offset
    if(sun.visible){
@@ -235,7 +236,8 @@ export function road(dt,state){
  const boost=T.MathUtils.smoothstep(speed,175,220)
  const route=scenery?.route||activeTrack.route
  const visScale=scenery?1.85:1
- const la=integrateLookahead(route,dist,firstBend,6,6,94,visScale)
+ const view=roadSpan(state)
+ const la=integrateLookahead(route,dist,firstBend,6,view.back,Math.max(94,view.ahead),visScale)
  if(stand)ebBend=0
  const bend=ebBend=T.MathUtils.damp(ebBend,la.leanBend,3.5,dt)
  const curve=la.xAt
@@ -246,7 +248,7 @@ export function road(dt,state){
  }else{
   classic.follow(route,dist)
   sections.forEach((s,i)=>{
-   const z=32-((i*6+360-dist%360)%360)
+   const z=view.section(i,dist)
    alignSection(s,z,curve)
   })
   for(const s of sections)s.updateMatrix()
@@ -280,17 +282,13 @@ export function road(dt,state){
  const delta=motion?.gap??(r.meters-r.enemyMeters)
  state.duelMix=focusMix(state,dt)
  const tracking=state.seat!=null
- const freeGap=T.MathUtils.clamp(delta,-150,45)
- // Keep normal riding and every overtake at full scale. Only frame distant
- // combatants together during a card action.
- const shotGap=Math.sign(delta)*(6+1.8*Math.tanh((Math.abs(delta)-6)/1.8))
- const separation=!tracking?T.MathUtils.clamp(delta,-27,3.5):Math.abs(delta)<6?delta:T.MathUtils.lerp(freeGap,shotGap,state.duelMix)
+ const separation=tracking?delta:T.MathUtils.clamp(delta,-27,3.5)
  const cruiseGap=-6.8+(state.sp[0]-state.sp[1])*.15
  foe.position.z=motion?separation:T.MathUtils.lerp(separation,cruiseGap,formationMix)
  const rearGap=foe.position.z
  foeLane=motion?.otherX??T.MathUtils.lerp(state.foeX??2.45,2.7+Math.cos(t*.65)*.46,formationMix)
  foe.position.x=foeLane+curve(foe.position.z)
- // Camera easing and compressed attack shots must also respect the bike bodies.
+ // Keep the bike bodies apart during close passes.
  if(tracking&&Math.abs(rearGap)<4.05&&Math.abs(foe.position.x-me.position.x)<1.85){
   const dir=Math.sign(foeLane-goal)||(state.seat?-1:1)
   const center=T.MathUtils.clamp((me.position.x+foe.position.x)/2,-5.77,5.77)
@@ -306,7 +304,7 @@ export function road(dt,state){
   foe.position.x=T.MathUtils.lerp(foe.position.x,rowCenter-sign*width,state.wide)
  }
  foe.rotation.z=-bend*50
- // Follow the other rider's actual steering, even in a compressed battle shot.
+ // Follow the other rider's actual steering.
  foe.bank=T.MathUtils.damp(foe.bank??0,(motion?.other?.steer||0)*-.16,8,dt)
  foe.rotation.z+=foe.bank
  if(sun.visible){
@@ -328,8 +326,7 @@ export function road(dt,state){
    b.rotation.x+=b.pose.pitch
   }
   if(hit){
-   b.position.x=T.MathUtils.clamp(b.position.x+hit.dx,-7.1,7.1)
-   b.position.z+=hit.dz
+   kickLane(b.position,hit,curve)
    b.rotation.z=T.MathUtils.clamp(b.rotation.z+hit.roll,p?-.436:-.698,p?.436:.698)
   }
   if(state.bounce){
@@ -383,11 +380,6 @@ export function road(dt,state){
   _camTarget.set(offset*(.70-.24*focus)+.33*bias,1.48,-3.9+rear*.64)
   _camLook.set(state.mid*.92,2.12-state.rackMix*.62+state.flight*.39,depth-2.25)
   cam.lookAt(_camTarget.lerp(_camLook,mix))
- }
- if(tracking){
-  const farBehind=rearGap>8
-  foe.visible=!farBehind
-  if(farBehind)for(const o of cards.children)if(o.userData.p===1&&(!state.staged58||rearGap>25||o.position.z>10+(o.dimensions?.z||0)*o.scale.z))o.visible=false
  }
  if(state.closeup){
   const jack=state.closeup==='jack'

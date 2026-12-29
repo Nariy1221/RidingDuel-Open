@@ -115,14 +115,11 @@ export function loadCourses(get,skipped,art=new Map()){
   // Adapt the existing digest-verified course in memory. No new pack required.
   if(anime)modules.set(roadKey,anime.road.toString()
    .replace('riderView(cam,me,state)','riderView(cam,me,state,wii,curve)')
-   // Preserve manual framing when the opponent falls behind.
-   .replace('const follow=tracking&&!anime?T.MathUtils.smoothstep(Math.abs(freeGap),4,13)*(1-state.duelMix):0','const follow=0')
    .replace('*(anime?state.duelMix:1)','*state.duelMix')
    .replace('*(anime?Math.max(panelMix,state.duelMix):1)','*Math.max(panelMix,state.duelMix)'))
-  else if(modules.has(roadKey))modules.set(roadKey,modules.get(roadKey).toString().replace('if(farBehind)for(const o of cards.children)if(o.userData.p===1)o.visible=false','if(farBehind)for(const o of cards.children)if(o.userData.p===1&&(!state.staged58||rearGap>25||o.position.z>10+(o.dimensions?.z||0)*o.scale.z))o.visible=false'))
   // Only transform the two digest-verified road variants, before bundling.
   if(modules.has(roadKey)){
-   const road=modules.get(roadKey).toString()
+   const road=adaptRide(modules.get(roadKey).toString())
    const start=road.indexOf('const arch=group(scene)')
    const end=road.indexOf('const step=',start)
    const update=road.indexOf('const z=(dist-gateMeters)*visScale',end)
@@ -222,4 +219,23 @@ export function shareChaseRail(src){
   }
   function ensureRail(){`)
   .replace(pos,'if(stable&&visualLane)ensureRail()\n  const road=mat().multiplyMatrices(frame,local),lane=stable&&visualLane?visualLane(b,max,road,chaseFrame(dist-z,road)):{x:b.roadX,z:0}\n  const pos=V(lane.x,b.position.y+.012,lane.z)')
+}
+
+// Applied only after the pack generation has passed digest checks. Old roads
+// coupled the rider, its cards and the chase camera in one tracking block.
+function adaptRide(source){
+ const start=source.indexOf(' const freeGap=')
+ const end=source.indexOf(' const cruiseGap=',start)
+ const hide=source.lastIndexOf(' if(tracking){',source.indexOf('const farBehind='))
+ const close=source.indexOf(' if(state.closeup){',hide)
+ if(start<0||end<=start||hide<=end||close<=hide||!source.slice(hide,close).includes('foe.visible=!farBehind'))
+  throw Error('Unknown rider layout')
+ const road=source.slice(0,start)+' const separation=tracking?delta:T.MathUtils.clamp(delta,-27,3.5)\n'
+  +source.slice(end,hide)+source.slice(close)
+ return "import {roadSpan,kickLane} from './road-span.js'\n"+road
+  .replace('f.base=wii.enabled?(rider.roadMeter??dist):dist','f.base=wii.enabled?(rider.roadMeter??dist):dist-(f.p?state.motion?.gap??0:0)')
+  .replace(/b\.position\.x=T\.MathUtils\.clamp\(b\.position\.x\+hit\.dx,-7\.1,7\.1\)\s+b\.position\.z\+=hit\.dz/,'kickLane(b.position,hit,wii.enabled?null:curve)')
+  .replace(' const la=integrateLookahead',' const view=roadSpan(state)\n const la=integrateLookahead')
+  .replace(/firstBend,6,6,([^,]+),visScale\)/,'firstBend,6,view.back,Math.max($1,view.ahead),visScale)')
+  .replace('const z=32-((i*6+360-dist%360)%360)','const z=view.section(i,dist)')
 }
