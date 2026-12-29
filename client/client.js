@@ -127,7 +127,8 @@ function tone(f=550){
 function card(code){
  const printed=printedCard(code)
  if(printed)return printed
- if(!code||!db[code])return art(-1)
+ if(!code)return fillLater(0,art(-1))
+ if(!db[code])return art(-1)
  const d=db[code],id=codes.indexOf(code),monster=d.type&1
  const color=d.type&4?'#ffa6da':d.type&2?'#7affcd':d.type&8192?'#fff4d4':'#ffcf85'
  const el=art(monster?[1,0,5,0,1][id]??(models[id]===6?1:2):d.type&4?4:3),g=el.getContext('2d')
@@ -1433,7 +1434,7 @@ function tick(now){
 }
 $('controls').hidden=$('race').hidden=true
 prepareReadout()
-say('连接本机房间…');Promise.all([loadCards([511600373,511600374]),fetch('/pool.json').then(r=>r.json()),prepared]).then(([,data])=>{setCardSources(data.images);star909=data.star909;star905=data.star905;nova902=data.nova902;if(nova902)enableNova();if(data.actors?.includes(53855409)){
+say('连接本机房间…');Promise.all([loadCards([511600373,511600374],diag.record),fetch('/pool.json').then(r=>r.json()),prepared]).then(([,data])=>{setCardSources(data.images);star909=data.star909;star905=data.star905;nova902=data.nova902;if(nova902)enableNova();if(data.actors?.includes(53855409)){
  const profiles=data.profiles??={}
  for(const id of [53855410,53855411]){
   if(!data.actors.includes(id))data.actors.push(id)

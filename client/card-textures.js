@@ -3,32 +3,54 @@ let sources
 export function setCardSources(index){sources=index}
 const ready=new Map()
 const pending=new Map()
-export async function loadCards(ids=[]){
+const failures=new Map()
+let report=()=>{}
+export async function loadCards(ids=[],record=report){
+ report=record
  const keys=new Set(['back','76103675','60800381','63977008',...ids.map(String)])
-
- await Promise.all(Object.entries(sources??CARD_SOURCES).map(async ([key,urls])=>{
-  if(!keys.has(key))return
-  await fetchPrint(key)
- }))
+ const jobs=[...keys].filter(key=>!pending.has(key)&&(sources??CARD_SOURCES)[key]).map(fetchPrint)
+ // Limit the lobby wait, not the lifetime of an image needed in play.
+ let timer
+ try{
+  await Promise.race([Promise.all(jobs),new Promise(resolve=>{
+   timer=setTimeout(()=>{report('print-preload-slow',pending.size);resolve()},4000)
+  })])
+ }finally{clearTimeout(timer)}
 }
 function fetchPrint(key){
- if(!pending.has(key))pending.set(key,(async()=>{
-  const urls=(sources??CARD_SOURCES)[key]
+ if(pending.has(key))return pending.get(key)
+ if(ready.has(key)||Date.now()<failures.get(key))return Promise.resolve()
+ const job=readPrint(key).finally(()=>pending.delete(key))
+ pending.set(key,job)
+ return job
+}
+async function readPrint(key){
+ const urls=(sources??CARD_SOURCES)[key]
+ for(let attempt=0;attempt<2;attempt++){
   for(const url of urls){
    const im=new Image()
-   im.src=url
+   let timer,expired=false
+   const start=Date.now()
    try{
-    let timer
-    try{
-     await Promise.race([im.decode(),new Promise((_,reject)=>{timer=setTimeout(()=>{im.removeAttribute('src');reject(Error('图片超时'))},4000)})])
-    }finally{clearTimeout(timer)}
-    if(im.naturalWidth<32||im.naturalHeight<=im.naturalWidth)continue
+    im.src=url
+    await Promise.race([im.decode(),new Promise((_,reject)=>{
+     timer=setTimeout(()=>{expired=true;im.removeAttribute('src');reject(Error('图片超时'))},15000)
+    })])
+    if(im.naturalWidth<32||im.naturalHeight<=im.naturalWidth){
+     report('print-invalid-size',Number(key==='back'),im.naturalWidth,im.naturalHeight)
+     continue
+    }
     ready.set(key,im)
-    break
-   }catch{ /* A missing or damaged image must not block the room. */ }
+    failures.delete(key)
+    return
+   }catch{
+    report(expired?'print-timeout':'print-load-error',Number(key==='back'),attempt,Date.now()-start)
+   }finally{clearTimeout(timer)}
   }
- })())
- return pending.get(key)
+  if(!attempt)await new Promise(resolve=>setTimeout(resolve,250))
+ }
+ // A corrupt local file must not generate a new request on every redraw.
+ failures.set(key,Date.now()+30000)
 }
 function paintPrint(canvas,im,key){
  const g=canvas.getContext('2d')
@@ -99,7 +121,7 @@ export function frameFallback(icon,d){
 }
 
 export function fillLater(code,canvas){
- const key=String(code)
+ const key=code?String(code):'back'
  if((sources??CARD_SOURCES)[key])fetchPrint(key).then(()=>{
   const im=ready.get(key)
   if(im)paintPrint(canvas,im,key)

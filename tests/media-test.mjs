@@ -3,12 +3,14 @@ import {loadCards,decodedPrint} from '../client/card-textures.js'
 import {preload} from '../client/hud.js'
 import {musicControl} from '../client/music.js'
 
-globalThis.CARD_SOURCES={1:['broken','valid'],2:['stalled']}
+let release,tries=0
+globalThis.CARD_SOURCES={back:['transient'],1:['broken','valid'],2:['stalled']}
 globalThis.Image=class{
  naturalWidth=160
  naturalHeight=232
  decode(){
-  if(this.src==='stalled')return new Promise(()=>{})
+  if(this.src==='stalled')return new Promise(resolve=>{release=resolve})
+  if(this.src==='transient'&&!tries++)return Promise.reject(Error('temporary'))
   if(this.src==='broken')return Promise.reject(Error('image'))
   return Promise.resolve()
  }
@@ -24,6 +26,11 @@ globalThis.fetch=async(url,{signal})=>{
 const [bad,slow]=await Promise.all([preload(ctx,'broken'),preload(ctx,'stalled'),loadCards([1,2])])
 assert.equal(decodedPrint(1).src,'valid')
 assert.equal(decodedPrint(2),undefined)
+assert.equal(decodedPrint(0).src,'transient')
+assert.equal(tries,2)
+release()
+await new Promise(resolve=>setImmediate(resolve))
+assert.equal(decodedPrint(2).src,'stalled')
 for(const buf of [bad,slow])assert.equal(buf.getChannelData().length,1520)
 
 const owner=new EventTarget(),played=[]
