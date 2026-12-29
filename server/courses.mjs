@@ -149,6 +149,7 @@ export function loadCourses(get,skipped,art=new Map()){
      // Verified course bundles carry their own older copy of the field raycast.
      .replace(/export function pickField\(x,y\)\{[\s\S]*?\n\}/,
       "import {fieldHit} from './field-hit.js'\nexport function pickField(x,y){return fieldHit(pointerRay,cam,cards,_projVec,x,y)}")
+     .replace("export function road(dt,state){","import {expandCamera} from './expand-camera.js'\nexport function road(dt,state){\n expandCamera(cam)")
      .replace('cards,stats:formationStats','cards,theatre,stats:formationStats')
      .replace('=formation(scene)','=formation(scene,renderer)')
      .replace(/finishPass\(cam,me,foe,cards,dist,curve,wii,state\)\r?\n/,'finishPass(cam,me,foe,cards,dist,curve,wii,state)\n theatre.tick(state,curve,cam,me,foe)\n')

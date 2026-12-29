@@ -24,7 +24,7 @@ void main(){
 }`
 export const composite=`
 uniform sampler2D albedo,field;
-uniform vec2 pixel;
+uniform vec2 pixel,extent;
 uniform float enter,grouped;
 
 uniform float radius,flowTime,ride,clock,spacing,ink,zoom;
@@ -48,7 +48,7 @@ float stroke(vec2 uv,vec2 off,vec4 a,vec4 f){
  return edge;
 }
 void main(){
- vec2 world=(v-.5)*vec2(3.55556,2.)/zoom;
+ vec2 world=(v-.5)*vec2(3.55556,2.)*extent/zoom;
  vec2 p=axis(vec2(-world.x,world.y));
  float speed=-flowTime*.86;;
  vec3 bg=mix(vec3(.064,.15,.49),vec3(.05,.68,.96),.5+.45*sin(p.y*4.+speed*.36));

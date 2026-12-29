@@ -1,3 +1,4 @@
+import {stagePoint} from '../../client/viewport.js'
 import * as T from 'three'
 import rig from './rider-joints.json'
 
@@ -96,7 +97,8 @@ export function damageOverlay(g,cam,b,h,index){
  if(t>1.45)return
  const screen=(x,y,z)=>{
   const p=vec(x,y,z).applyMatrix4(b.matrixWorld).project(cam)
-  return [(1+p.x)*800,(1-p.y)*450]
+  const pt=stagePoint(p)
+  return [pt.x,pt.y]
  }
  const [cx,cy]=screen(0,1.25,0)
  g.save()
@@ -123,7 +125,7 @@ export function damageOverlay(g,cam,b,h,index){
  g.globalCompositeOperation='source-over'
  g.globalAlpha=fade
  const [u,v]=screen(0,2.14,0)
- g.translate(T.MathUtils.clamp(u+(index?1:-1)*(cam.fov<40?192:95),142,1458),Math.max(223,v-50*smooth(t,.1,1.34)))
+ g.translate(T.MathUtils.clamp(u+(index?1:-1)*(cam.fov<40?192:95),142,1458),T.MathUtils.clamp(v-50*smooth(t,.1,1.34),223,828))
  const k=.85+.34*wave(t,.01,.17,.35)+.17*f
  g.scale(k,k);g.transform(1,0,-.13,1,0,0)
  g.textAlign='center';g.font='900 46px Arial';g.lineJoin='round'

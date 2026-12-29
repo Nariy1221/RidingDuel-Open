@@ -1,3 +1,4 @@
+import {stagePoint} from '../../client/viewport.js'
 import {impactMs} from '../../racing/beats.mjs'
 import * as T from 'three'
 import joints from './joints.json'
@@ -45,7 +46,8 @@ export function paintStrike(g,cam,s,cards,me,foe){
  if(!d.src||!d.dest)return
  const screen=v=>{
   const n=v.clone().project(cam)
-  return [(n.x+1)*800,(1-n.y)*450]
+  const pt=stagePoint(n)
+  return [pt.x,pt.y]
  }
  const [x,y]=screen(d.src),[tx,ty]=screen(d.dest)
  const dx=tx-x,dy=ty-y,L=Math.hypot(dx,dy),angle=Math.atan2(dy,dx)

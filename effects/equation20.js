@@ -1,7 +1,7 @@
+import {viewport} from '../client/viewport.js'
 export function equation(host,toggle,dock){
  const el=document.createElement('div')
  el.className='equation'
- host.style.overflow='hidden'
  host.append(el)
  let key='',terms=[],latest,offset=0,range=0,layout
  el.hidden=true
@@ -11,7 +11,7 @@ export function equation(host,toggle,dock){
   const gap=dock&&!dock.hidden?Math.max(0,box.bottom-dock.getBoundingClientRect().top+7):0
   el.style.fontSize=Math.min(box.height*.08,box.width/Math.max(9,terms.length*2.42))+'px'
   el.hidden=false
-  range=(box.width+el.offsetWidth)/2+12
+  range=(viewport().width+el.offsetWidth)/2+12
   layout={height:box.height,base:Math.max(box.height*.068,gap),size:el.offsetHeight}
  }
  function place(safe){

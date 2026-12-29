@@ -193,7 +193,9 @@ const wind=document.querySelector('#wind').getContext('2d')
 import {sprintGate} from './sprint-gate.js'
 const {arch,place:placeGate}=sprintGate(scene,cube,part)
 const step=(x,y,k)=>x+(y-x)*(1-Math.exp(-k))
+import {expandCamera} from './expand-camera.js'
 export function road(dt,state){
+ expandCamera(cam)
  pass.stats.removed=0
  const {phase,drawTime,action,steer}=state
  const race=phase==='race',stand=phase==='ready',r=state.race

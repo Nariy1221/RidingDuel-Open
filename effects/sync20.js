@@ -1,4 +1,6 @@
 import {respectFlightFloor} from './entry-floor.js'
+import {viewport} from '../client/viewport.js'
+import {expandCamera} from '../racing/expand-camera.js'
 import {makePillar} from './sync-pillar.js'
 import {formationPlan,ringTrain,MIN_RADIUS} from './sync-layout.mjs'
 import {bodyAnchor} from './body-anchor.js'
@@ -191,11 +193,21 @@ const target=new T.WebGLRenderTarget(W,H,{count:2,type:T.HalfFloatType,minFilter
 const scene=new T.Scene(),cam=new T.OrthographicCamera(-16/9,16/9,1,-1,.1,20)
 cam.position.z=6
 const output=new T.Scene(),screen=new T.OrthographicCamera(-1,1,1,-1,0,2)
-const params={albedo:target.textures[0],field:target.textures[1],pixel:new T.Vector2(1/W,1/H),radius:0,flowTime:0,ride:0,clock:0,spacing:0,ink:1,zoom:1,rings:3,stars:5,flow:true,grouped:0,enter:1}
+const params={extent:new T.Vector2(1,1),albedo:target.textures[0],field:target.textures[1],pixel:new T.Vector2(1/W,1/H),radius:0,flowTime:0,ride:0,clock:0,spacing:0,ink:1,zoom:1,rings:3,stars:5,flow:true,grouped:0,enter:1}
 const u=Object.fromEntries(Object.entries(params).map(([k,value])=>[k,{value}]))
 output.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,uniforms:u,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:composite})))
 
  return (ren,active,ride,rings,stars,cut,transition)=>{
+  const view=viewport()
+  expandCamera(cam,view)
+  const extent=u.extent.value.set(view.width/1600,view.height/900)
+  // Retain the original render budget without stretching the outline pass.
+  const factor=Math.sqrt(extent.x*extent.y)
+  const w=Math.max(1,Math.round(W*extent.x/factor)),h=Math.max(1,Math.round(H*extent.y/factor))
+  if(target.width!==w||target.height!==h){
+   target.setSize(w,h)
+   u.pixel.value.set(1/w,1/h)
+  }
   u.enter.value=transition.enter
   scene.clear()
   const c=clockAt(ride),role=c<2.28?0:1
@@ -413,8 +425,9 @@ let cutSide=1,inShot=false,shotCamera
   const half=depth*Math.tan(cam.fov*Math.PI/360)
   const scale=lerp(1,Math.min(1,half*1.05/size.y,half*cam.aspect*1.14/size.x),k)
   const center=point.copy(at).project(cam)
-  center.y=lerp(center.y,T.MathUtils.clamp(center.y,.04,.25),k)
-  center.x=lerp(center.x,T.MathUtils.clamp(center.x,-.44,.44),k)
+  const {width,height}=viewport()
+  center.y=lerp(center.y,T.MathUtils.clamp(center.y,.04*900/height,.25*900/height),k)
+  center.x=lerp(center.x,T.MathUtils.clamp(center.x,-.44*1600/width,.44*1600/width),k)
   center.unproject(cam)
   center.y=Math.max(center.y,size.y*scale*.5+.06)
   o.position.sub(at).multiplyScalar(scale).add(center)
@@ -566,6 +579,8 @@ let cutSide=1,inShot=false,shotCamera
   // Use the live rider camera once, before any optional cut-in.
   cam.updateMatrixWorld()
   const vp=new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
+  const view=viewport()
+  vp.premultiply(new T.Matrix4().makeScale(view.width/1600,view.height/900,1))
   const project=(d,x,y)=>{
    const yaw=Math.PI+Math.atan((curve(-d+1)-curve(-d-1))*.5)
    return new T.Vector4(root.position.x+curve(-d)+x*Math.cos(yaw),y,z0-d-x*Math.sin(yaw),1).applyMatrix4(vp)
@@ -619,9 +634,10 @@ let cutSide=1,inShot=false,shotCamera
    a.root.visible=false
    if(age<=hit){
     const center=a.root.position.clone().add(root.position).applyMatrix4(cam.matrixWorldInverse)
-    const factor=cam.projectionMatrix.elements[5]/Math.max(.1,-center.z)
+    const view=viewport()
+    const factor=cam.projectionMatrix.elements[5]*(view.height/900)/Math.max(.1,-center.z)
     center.applyMatrix4(cam.projectionMatrix)
-    a.handoff={pivot:new T.Vector3(center.x*16/9,center.y,0),scale:a.root.scale.clone().multiplyScalar(factor),
+    a.handoff={pivot:new T.Vector3(center.x*view.width/900,center.y*view.height/900,0),scale:a.root.scale.clone().multiplyScalar(factor),
      q:cam.quaternion.clone().invert().multiply(a.root.quaternion),progress:ss(age,.49,hit-.11)}
    }
   }
@@ -688,7 +704,7 @@ let cutSide=1,inShot=false,shotCamera
  active.reveal=delta>=0
  active.cover=active.choice==='ride'?0:ss(delta,-.25,-.045)*(1-ss(delta,.035,.33))
  if(active.cover>0){
-  if(blue)line.set(-.287*16/9,.958,0)
+  if(blue)line.set(-.287*viewport().aspect,.958,0)
   else{
    cam.updateMatrixWorld()
    const depth=insert?middle:12
