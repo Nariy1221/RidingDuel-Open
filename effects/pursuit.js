@@ -1,3 +1,4 @@
+import {breathLead,cueStrike} from './shot-cue.js'
 import {shot983} from './shot983.js'
 import {tracers} from './pair930.js'
 import {surface} from './warrior923.js'
@@ -196,7 +197,7 @@ function strike(cross,radius70,anchor70,state){
  else if(g.perform983?.axis)shot983(light,g,goal,t)
  else if(g.muzzle&&Math.abs(t)<.37){
   const p=g.muzzle()
-  const strength=S(-.18,-.024,t)*(1-S(.105,.31,t)),q=p.clone().lerp(goal,S(-.15,0,t))
+  const strength=S(-.18,-.024,t)*(1-S(.105,.31,t)),q=p.clone().lerp(goal,S(-breathLead,0,t))
   light.glow(p,.56,S(-.34,-.14,t)*(1-S(.1,.33,t)))
   for(const [r,c,f] of [[.48,col,.22],[.22,col,.75],[.08,0xffffff,1]])light.ray(p,q,r,c,f*strength)
  }
@@ -238,6 +239,7 @@ function strike(cross,radius70,anchor70,state){
   ;({start,launch,hit,finish,returned,span}=first)
   const last=first.lastHit
   const lead=Math.min(d.impact,last-start)
+  if(from&&!first.volley)cueStrike(d,from,lead/(last-start))
   time=last+t-d.impact
   if(t<d.impact&&lead<last-start)time=T.MathUtils.lerp(start,last,clamp(t/d.impact))
   // Lock the path for the exchange so idle bobbing cannot switch routes.

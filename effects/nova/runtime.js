@@ -1,3 +1,4 @@
+import {impact,release} from './strike900.mjs'
 import {novaFinish} from '../material947.js'
 import {finish944} from '../surface.js'
 import {socket} from '../socket.js'
@@ -67,12 +68,13 @@ export function attach(o,asset){
   }
   let gun=age('gun',now)
   if(active){
-   gun=d.hit?2.49+Math.max(0,s.attackTime-d.impact):2.49*Math.min(.999,s.attackTime/d.impact)
+   d.shotCue??={kind:'beam',release:d.impact*release/impact}
+   gun=d.hit?impact+Math.max(0,s.attackTime-d.impact):impact*Math.min(.999,s.attackTime/d.impact)
    ages.gun=now-gun
    if(victim?.parent)goal=victim.localToWorld(V(0,victim.dimensions?.y*.56||victim.height*.56,0))
    else if(s.target<0)goal=bike.position.clone().add(V(0,1.25,0))
    if(goal)d.contact=goal.clone()
-  }else if(gun>=0&&gun<2.49){gun=-100;ages.gun=null}
+  }else if(gun>=0&&gun<impact){gun=-100;ages.gun=null}
   const target=goal??o.position.clone().add(V(0,0,1))
  const scale=o.scale.x*.1
  const dir=target.clone().sub(o.position).addScaledVector(V(0,1,0),-6.2*scale)

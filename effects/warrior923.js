@@ -1,5 +1,6 @@
 import * as T from 'three'
 const S=(a,b,t)=>T.MathUtils.smoothstep(t,a,b)
+const thrustLead=.145
 export function warrior(root,tracks){
  const data=root.actor
  const fx=new T.Group()
@@ -53,7 +54,7 @@ export function warrior(root,tracks){
   root.rotateX(T.MathUtils.clamp(aim,-.28,.55)*w)
   reach.lerp(fist(),S(-.012,0,t)*(1-S(.05,.135,t)))
   const end=goal.clone().sub(reach.multiplyScalar(size).applyQuaternion(root.quaternion))
-  const push=1-S(-.145,0,t)+S(.045,.36,t)
+  const push=1-S(-thrustLead,0,t)+S(.045,.36,t)
   end.add(new T.Vector3(0,.06,-.24).applyQuaternion(root.quaternion).multiplyScalar(push*size))
   root.position.lerp(end,w)
   root.clearRoad(.03)
@@ -94,7 +95,7 @@ export function warrior(root,tracks){
   }
   return mats
  }
- return {apply,step,reset,map,fist,finish,contact,dispose,get phase(){return phase}}
+ return {thrustLead,apply,step,reset,map,fist,finish,contact,dispose,get phase(){return phase}}
 }
 
  // Pick one indexed point on the visible defender. Follow its deformation

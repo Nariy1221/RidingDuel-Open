@@ -1,3 +1,4 @@
+import {breathLead,pairedLead,cueStrike} from './shot-cue.js'
 import {shot983} from './shot983.js'
 import {tracers} from './pair930.js'
 import {aim921} from './quasar921.js'
@@ -25,12 +26,12 @@ const contacts={0:.61,5:.68,14:.52,1:.58,9:.66,4:.54,3:.68,8:.47,2:.58,189:.45,1
 const beams={0:0x55dfff,5:0xff5219,14:0xf95094,8:0xc379ff}
 export function breath(light,p,goal,t,col,defense,lost){
  if(defense){
-  const strength=S(-.18,-.024,t)*(1-S(.105,.31,t)),q=p.clone().lerp(goal,S(-.15,0,t))
+  const strength=S(-.18,-.024,t)*(1-S(.105,.31,t)),q=p.clone().lerp(goal,S(-breathLead,0,t))
   light.glow(p,.56,S(-.34,-.14,t)*(1-S(.1,.33,t)))
   for(const [r,c,f] of [[.48,col,.22],[.22,col,.75],[.08,0xffffff,1]])light.ray(p,q,r,c,f*strength)
  }else{
   const energy=S(-.2,-.02,t)*(1-S(.03,lost?.14:.33,t))
-  const q=p.clone().lerp(goal,S(-.16,0,t))
+  const q=p.clone().lerp(goal,S(-pairedLead,0,t))
   light.glow(p,.46,energy)
   for(const [r,c,f] of [[.47,col,.22],[.21,col,.84],[.072,0xffffff,1]])light.ray(p,q,r,c,f*energy)
  }
@@ -263,7 +264,11 @@ function bodyBox(b){
  return (cards,s,me,foe,t)=>{
   light.clear();chase.clear()
   const d=s.strike
-  if(!d||s.action<0)return
+  if(!d)return
+  if(s.action<0){
+   if(d.shotCue)delete d.shotCue
+   return
+  }
   const find=slot=>cards.children.find(o=>o.userData.p*10+o.userData.i===slot)
   const from=find(s.action),to=find(s.target)
   if(from?.nova){
@@ -295,6 +300,7 @@ function bodyBox(b){
    followAttacker(from,s,me,foe)
    return
   }
+  cueStrike(d,from,1,d.exchange?.pair?pairedLead:breathLead)
   const bike=s.action<10?foe:me
   a.copy(from.position);a.y+=from.height*from.scale.x*.48
   b.copy(to?.position??bike.position);b.y+=to?to.height*to.scale.x*.48:s.target<0?1:1.26
