@@ -19,10 +19,10 @@ export function stabilizeCruise(o,dt,extent=null){
 
 // Bind the neutral torso once per actor, before the cruise offset. The
 // sample set is shared with body targeting, excluding wing and tail extremes.
-export function fitFlight(o,line,space,speed,dt){
+export function fitFlight(o,line,space,speed,dt,stabilize=true){
  const fresh=!o.flightHull||o.flightHull.actor!==o.actor||o.flightHull.size!==line.size
  const extent=fresh?{axis:new Vector3(0,1,0).applyQuaternion(o.quaternion),low:Infinity,high:-Infinity}:null
- if(!o.perform983)stabilizeCruise(o,dt,extent)
+ if(stabilize&&!o.perform983)stabilizeCruise(o,dt,extent)
  else if(fresh&&bodyAnchor(o,point,extent))o.worldToLocal(point)
  if(fresh){
   const sample=Number.isFinite(extent.high)
@@ -43,4 +43,16 @@ export function fitFlight(o,line,space,speed,dt){
   o.position.y-=drop
   if(o.roadAnchor)o.roadAnchor.y-=drop
  }
+}
+
+// Only a local position owner can take the actor out of the escort frame.
+// A pose cue may own the torso, but the ceiling still belongs to its station.
+export function fitEscort(o,line,space,speed,dt,detached,posing){
+ if(!line?.big||detached||o.pendingEntry||o.transfer||o.guard){
+  o.cruiseDatum=null
+  o.flightDrop=0
+  return
+ }
+ if(posing)o.cruiseDatum=null
+ fitFlight(o,line,space,speed,dt,!posing)
 }

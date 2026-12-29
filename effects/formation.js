@@ -10,7 +10,7 @@ import {bodySize} from './procession.js'
 import {battleWindow} from '../client/window70.js'
 import {updateCrossing} from './crossing.js'
 import {backlight} from './backlight70.js'
-import {fitFlight} from './cruise-body.js'
+import {fitEscort} from './cruise-body.js'
 import {flightEntry,flightEntryHeight,respectFlightFloor,ENTRY_MARGIN} from './entry-floor.js'
 import {plan70,align70} from './escort70.js'
 import {order58} from './procession.js'
@@ -504,8 +504,8 @@ export function formation(scene,renderer){
   const count=Math.max(...teams.map(team=>team.length))
   const crowd=teams[0].length+teams[1].length>=6
   poseFrame++
-  const cues=crowd?[s.scarCues,s.riseCues,s.speedCues,s.tunerCues,s.resCues,s.formulaCues,
-   s.junkGains,s.redSkills,s.cometCues,s.qCues,s.dustStart].filter(c=>c?.size):[]
+  const cues=[s.scarCues,s.riseCues,s.speedCues,s.tunerCues,s.resCues,s.formulaCues,
+   s.junkGains,s.redSkills,s.cometCues,s.qCues,s.dustStart].filter(c=>c?.size)
   const chaining=crowd&&s.layers&&Object.keys(s.layers).length>0
   s.flight=T.MathUtils.damp(s.flight??0,flight?1:0,4,dt)
   s.rackMix=T.MathUtils.damp(s.rackMix??0,Math.min(1,loaded*.22),5,dt)
@@ -649,7 +649,7 @@ export function formation(scene,renderer){
     }
     if(o.actor){
      const key=p*10+i
-     const signalled=crowd&&cues.some(c=>c.has(key))
+     const signalled=cues.some(c=>c.has(key))
      const entering=events.find(e=>e.o===o&&e.type==='in')
      if(entering&&active)entering.cancelled=true
      o.entering=!!entering&&!active
@@ -737,13 +737,8 @@ export function formation(scene,renderer){
        if(!lastPose)idlePoses.set(o,stamp)
       }
      }
-     if(v70&&line?.big&&!active&&!entering&&!changing&&!power&&!o.pendingEntry&&
-        !o.transfer&&!o.guard&&!s.cast&&!s.flip&&!s.duelWindow70&&!signalled&&!s.hits?.some(Boolean)){
-      fitFlight(o,line,road.space,speed,dt)
-     }else{
-      o.cruiseDatum=null
-      o.flightDrop=0
-     }
+     fitEscort(o,v70&&line,road.space,speed,dt,active||entering||changing||power,
+      signalled||s.action>=0&&s.target===key)
      if(!air&&!active&&!entering&&!(slot&&course?.surface))o.clearRoad()
      if(o.slot70?.rise>.3&&s.wiiHeight<11.85){
       o.tag.visible=false
