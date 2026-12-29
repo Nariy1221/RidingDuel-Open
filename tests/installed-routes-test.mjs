@@ -11,6 +11,11 @@ assert.ok(!skipped.includes('pack')&&!skipped.includes('enhanced'),'赛道素材
 const ids=['classic',...catalog.routes.map(r=>r.id)]
 for(const i of catalog.courses?.packed.keys()??[])ids.push(wiiIdentity(i).id)
 if(catalog.anime&&ids.includes('wrgp-circuit'))ids.push('wrgp-anime')
+if(process.argv.includes('--full-pack')){
+ assert.deepEqual(skipped,[],'完整包中存在未能加载的素材')
+ assert.ok(ids.includes('wrgp-anime'),'完整包未载入动画版赛道')
+ assert.equal(catalog.courses?.packed.length,13,'增强赛道方向不全')
+}
 const specs=getBuiltinTrackSpecs()
 assert.deepEqual(specs.map(t=>t.id).sort(),ids.sort())
 assert.equal(new Set(specs.map(t=>t.hash)).size,ids.length)

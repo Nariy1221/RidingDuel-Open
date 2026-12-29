@@ -23,6 +23,15 @@
 
 ## 发布检查
 
+在项目根目录执行以下命令。第一条检查源码和常规回归，第二条单独检查待发布的完整素材包。请将路径替换为本次实际解压的 Pack 目录。
+
+    npm run check
+    npm run check:pack -- ../Pack
+
+完整包检查包含演出配置、模型解码、定标、精修路径和已安装赛道。定标独立构造原始第零帧，巡航时的高度偏移只用于游戏中的动作。若校验失败，先核实模型、选区和加载路径，保留已批准的尺寸和摘要。
+
+只检查模型或对照增量时仍可使用以下命令。
+
     node tools/check-actors.mjs ../Candidate
     node tools/check-actors.mjs ../Old ../Overlay
 
