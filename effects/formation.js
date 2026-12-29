@@ -488,6 +488,8 @@ export function formation(scene,renderer){
   s.staged58=!!modern
   if(modern)s.tierHeight=7
   const v70=modern&&s.escort70
+  // Lock the route for this exchange even if the riders pass each other.
+  if(s.strike&&s.action>=0)s.strike.remote??=Math.abs(s.motion?.gap??foe.position.z-me.position.z)>18
   updateCrossing(s,road.course,packed.line,dt,aperture)
   road.space=roadSpace(road,s)
   if(v70)plan70(packed.line,me,foe,road,s,clearance,width,dt)
@@ -607,7 +609,7 @@ export function formation(scene,renderer){
       o.rotation.x*=1-o.slot70.tight
       if(o.slot70.tight>.01&&!o.slot70.column)o.position.y=Math.min(o.position.y,Math.max(.5,clearance-.32-(o.slot70.height??o.height*scale)))
      }else o.position.y=Math.min(o.position.y,Math.max(.12,clearance-.32-o.height*scale))
-     if(course?.surface&&!active){
+     if(course?.surface&&(!active||s.strike?.remote)){
       const z=o.position.z
       const frame=line?.big&&course.flightSurface?course.flightSurface(z):course.surface(z)
       const x=anchor.x-road.xAt(z)
@@ -620,11 +622,11 @@ export function formation(scene,renderer){
      }
      o.followX=o.position.x-b.position.x;o.followZ=o.position.z-b.position.z
     }
-    if(line&&!active&&!course?.surface){
+    if(line&&(!active||s.strike?.remote)&&!course?.surface){
      if(road.pavement)o.position.y+=road.pavement(o.position.x,o.position.z)
      groundAnchor(o,road.space,o.position.z)
     }
-    if(s.duelWindow70&&line&&active&&(!s.strike?.cross70||line.big)){
+    if(s.duelWindow70&&line&&active&&!s.strike.remote&&(!s.strike?.cross70||line.big)){
      const blend=s.duelWindow70
      const cross=s.strike?.cross70
      o.position.lerp(_rackOut.set(sign*(cross?7.4:10),o.position.y,cross?-16:-21),blend)

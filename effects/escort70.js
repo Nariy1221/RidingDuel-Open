@@ -13,7 +13,7 @@ function column(groups,space,s,speed){
  let front=-1
  for(const [index,r] of queue.entries()){
   const extent=Math.max(4,r.d*.51,r.w*.35)
-  r.station=front+extent
+  r.station=front+extent-r.ownerShift
   front+=2*extent+1.3
   const half=Math.max(2.4,space.width(-r.station)-.32)
   const offset=queue.length===1?0:Math.min(index%3===2?.2:1.38,half*.3)
@@ -29,6 +29,9 @@ export function plan70(lines,me,foe,road,s,roof,width,dt){
  const groups=[[],[]]
  const gap=foe.position.z-me.position.z
  const speed=(s.motion?.v??145)/3.6
+ // Only overlap the two short-range queues while the riders share a lane.
+ // At distance both shelter sampling and placement follow the owning rider.
+ const shared=1-M.smoothstep(Math.abs(gap),8,18)
  const close=1-M.smoothstep(Math.abs(gap),2,12)
  const space=road.space??roadSpace(road,s)
  const sides=[me,foe]
@@ -36,6 +39,7 @@ export function plan70(lines,me,foe,road,s,roof,width,dt){
   const p=o.userData.p
   const w=o.dimensions.x*r.size,d=o.dimensions.z*r.size
   r.big=r.air||(!r.ground&&w>6)
+  r.ownerShift=sides[p].position.z*(1-shared)
   r.w=w;r.d=d
   if(r.big)groups[p].push(r)
  }
@@ -71,7 +75,7 @@ export function plan70(lines,me,foe,road,s,roof,width,dt){
   const reserve=bike.chaseX!=null&&road.course?.escortFrame?railMargin(width):0
   const outside=Math.max(reserve?2.4:3.4,Math.min(width-reserve,6.7))
   const trailer=Math.max(0,bz)
-  const lag=.93*trailer*M.smoothstep(trailer,0,4)
+  const lag=.93*shared*trailer*M.smoothstep(trailer,0,4)
   if(r.big){
    const wave=r.layer
    const giant=Math.max(0,r.h-14)
@@ -80,7 +84,7 @@ export function plan70(lines,me,foe,road,s,roof,width,dt){
    const c=r.column
    const h=1.65+Math.min(1.8,r.h*.08)+.32*(wave%2)
    const z=r.openZ+(p?3.6:0)*close+lag+(s.ravine70?7:0)
-   const queue=r.station+bz-Math.min(0,gap)*.3
+   const queue=r.station+bz-Math.min(0,gap)*.3*shared
    r.goal.set(sign*M.lerp(clearX,c.offset,mix),M.lerp(h+.44*close,c.lift,mix),-M.lerp(z,queue,mix))
    slot.inner=M.lerp(Math.max(5.5,clearX-.95),c.half+c.offset,mix)
    slot.outer=M.lerp(s.ravine70?6.8:Math.max(24,r.w*.63),c.half-c.offset,mix)

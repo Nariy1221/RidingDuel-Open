@@ -73,10 +73,10 @@ export function combat(scene){
   if(blend>.18)o.tag.visible=false
   stage.copy(goal)
   const close=o.actor?.reach&&!distance&&!o.flight
-  const face=distance?firingLine(stage,style,side,goal,o.height*o.scale.x,false,profile(o.actor.code)?.range):Math.atan2(goal.x-home.x,goal.z-home.z)
+  const face=distance&&!d.remote?firingLine(stage,style,side,goal,o.height*o.scale.x,false,profile(o.actor.code)?.range):Math.atan2(goal.x-home.x,goal.z-home.z)
   const angle=distance||close?Math.atan2(Math.sin(face-r.y),Math.cos(face-r.y)):Math.atan2(home.x-goal.x,home.z-goal.z)
   const prev=turn.angle??angle
-  if(!d.hit)turn.angle=prev+Math.atan2(Math.sin(angle-prev),Math.cos(angle-prev))
+  if(!d.hit||d.remote)turn.angle=prev+Math.atan2(Math.sin(angle-prev),Math.cos(angle-prev))
   r.y+=(turn.angle??prev)*blend
   if(close){
    stage.sub(V(...o.actor.reach).multiplyScalar(o.scale.x).applyQuaternion(o.quaternion))
@@ -92,11 +92,11 @@ export function combat(scene){
   bendRoute(o,style,side,go,back,age,t,{launch:0,span:style===162?impact/.848:impact})
   o.position.lerp(pos,1-blend)
   r.x=rot.x+(r.x-rot.x)*blend;r.y=rot.y+(r.y-rot.y)*blend;r.z=rot.z+(r.z-rot.z)*blend
-  if(distance&&(turn.verticalAim??=(!!d.cross70||Math.abs(home.y-goal.y)>1.5))){
+  if(distance&&(turn.verticalAim??=(d.remote||!!d.cross70||Math.abs(home.y-goal.y)>1.5))){
    o.position.copy(home);o.position.y-=o.height*o.scale.x*.48
    const aim=Math.atan2(goal.x-o.position.x,goal.z-o.position.z)
-   r.y=rot.y+Math.atan2(Math.sin(aim-rot.y),Math.cos(aim-rot.y))*blend
-   r.x=blend*Math.atan2(home.y-goal.y,Math.hypot(goal.x-home.x,goal.z-home.z))
+   r.y=d.remote?rot.y:rot.y+Math.atan2(Math.sin(aim-rot.y),Math.cos(aim-rot.y))*blend
+   r.x=(d.remote?rot.x*(1-blend):0)+blend*Math.atan2(home.y-goal.y,Math.hypot(goal.x-home.x,goal.z-home.z))
   }
   if(o.actor?.red918&&s.target<0){
    // Leave room for the native neck extension. Aim at the rider without moving it.
@@ -225,7 +225,8 @@ function bodyBox(b){
   box.setFromObject(o.children[0],true)
   const dx=side>0?goal.x-box.max.x:goal.x-box.min.x
   const push=o.junk||o.formula||o.punch||o.resonator?0:side*dx<0?dx:dx*S(-.18,0,age)*(1-S(.02,.23,age))
-  o.position.x+=push;box.translate(V(push,0,0))
+  const adjust=d.remote?push*S(-.5,-.18,age)*(1-S(.23,.55,age)):push
+  o.position.x+=adjust;box.translate(V(adjust,0,0))
   if(flank){
    const sweep=S(-1.74,-.84,age)*(1-S(-.82,-.23,age))+S(.21,.77,age)*(1-S(.8,1.82,age))
    const offset=-(4.6+o.scale.x*.38)*sweep
@@ -257,7 +258,7 @@ function bodyBox(b){
  function followAttacker(o,s,me,foe){
   const owner=o.userData.p?foe:me
   o.followX=o.position.x-owner.position.x;o.followZ=o.position.z-owner.position.z
-  if(!s.duelWindow70&&s.wiiRoof>0&&!(o.slot70?.rise>.05))o.position.y=Math.min(o.position.y,Math.max(.3,s.wiiHeight-o.height*o.scale.x-.35))
+  if(!s.strike?.remote&&!s.duelWindow70&&s.wiiRoof>0&&!(o.slot70?.rise>.05))o.position.y=Math.min(o.position.y,Math.max(.3,s.wiiHeight-o.height*o.scale.x-.35))
  }
  return (cards,s,me,foe,t)=>{
   light.clear();chase.clear()
@@ -298,9 +299,9 @@ function bodyBox(b){
   a.copy(from.position);a.y+=from.height*from.scale.x*.48
   b.copy(to?.position??bike.position);b.y+=to?to.height*to.scale.x*.48:s.target<0?1:1.26
   hit.copy(b)
-  if(!d.hit||!d.contact||from.dual&&Math.abs(s.attackTime-d.impact)<.021)d.contact=hit.clone()
+  if(d.remote&&(to||s.target<0)||!d.hit||!d.contact||from.dual&&Math.abs(s.attackTime-d.impact)<.021)d.contact=hit.clone()
   if(d.cross70&&s.target<0)d.contact.copy(hit)
-  const goal=d.hit?d.contact:hit
+  const goal=d.hit||d.remote?d.contact:hit
   if(style===162)d.beats=[.274,.438,.602,.848].map(u=>u*d.impact/.848)
   d.time=t+from.userData.i*.63
   // The flying body and its echoes share the same rider-relative frame.

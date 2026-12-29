@@ -117,26 +117,37 @@ function strike(cross,radius70,anchor70,state){
   stage.y=Math.max(.18,aim.y-A.reach.y*A.c.size+.36)
  }
  const face=Math.atan2(-side,-.47)
- const look=A.ranged?firingLine(stage,A.id,side,goal,A.d.y,false,profile(A.code)?.range):face
- const base=g.rotation.y,turn=Math.atan2(Math.sin(look-base),Math.cos(look-base))
+ const look=A.ranged&&!state.remote?firingLine(stage,A.id,side,goal,A.d.y,false,profile(A.code)?.range):face
+ const pitch=g.rotation.x,base=g.rotation.y,turn=Math.atan2(Math.sin(look-base),Math.cos(look-base))
  g.rotation.y=base+turn*w;g.rotation.z*=1-w;g.rotation.x*=1-w
  g.position.lerp(stage,w)
  g.position.y+=Math.sin(Math.PI*go)*.78+Math.sin(Math.PI*back)*(fly?.95:1.28)
  g.position.z+=Math.sin(Math.PI*back)*.95
- if(cross&&A.ranged){
+ if((cross||state.remote)&&A.ranged){
   g.position.copy(origin)
   const heading=Math.atan2(goal.x-origin.x,goal.z-origin.z)
-  g.rotation.y=base+Math.atan2(Math.sin(heading-base),Math.cos(heading-base))*w
-  g.rotation.x=w*Math.atan2(origin.y+A.d.y*.48-goal.y,Math.hypot(goal.x-origin.x,goal.z-origin.z))
+  const prev=state.remote?state.aimTurn??0:0
+  const delta=heading-base-prev
+  const yaw=prev+Math.atan2(Math.sin(delta),Math.cos(delta))
+  if(state.remote)state.aimTurn=yaw
+  g.rotation.y=base+yaw*w
+  g.rotation.x=(state.remote?pitch*(1-w):0)+w*Math.atan2(origin.y+A.d.y*.48-goal.y,Math.hypot(goal.x-origin.x,goal.z-origin.z))
  }else if(cross){
   // Spring off the road, meet the near side of the shield, then land back in formation.
-  const leap=S(-.93,-.08,t),land=S(.13,1.06,t)
+  const leap=S(state.remote?start:-.93,-.08,t),land=S(.13,state.remote?returned:1.06,t)
   const progress=leap*(1-land)
   const tip=A.reach.clone().multiplyScalar(A.c.size).applyQuaternion(g.quaternion)
   g.position.copy(origin).lerp(goal.clone().sub(tip),progress)
   g.position.x+=side*Math.sin(Math.PI*progress)*2.35
   g.position.y+=Math.sin(Math.PI*progress)*1.4
   g.rotation.z+=side*.31*Math.sin(Math.PI*progress)
+ }else if(state.remote&&A.refine){
+  // Preserve the local strike. Spread excess travel over the approach
+  // and recovery with both endpoints sampled in the moving frame.
+  const leg=stage.clone().sub(origin);leg.y=0
+  leg.setLength(Math.max(0,leg.length()-9))
+  pursuitRoute(A,stage.clone().sub(leg),first,time,true)
+  g.position.addScaledVector(leg,S(start,-.32,t)*(1-S(.35,returned,t)))
  }else if(A.refine)pursuitRoute(A,stage,first,time,true)
  const thrust=S(-.245,0,t)*(1-S(.068,.37,t))
  if(!A.ranged&&thrust&&!g.scar&&!g.rise&&!g.perform983?.melee){
@@ -232,7 +243,7 @@ function strike(cross,radius70,anchor70,state){
   // Lock the path for the exchange so idle bobbing cannot switch routes.
   const cross=d.verticalExchange??=(!!d.cross70||Math.abs(center(A).y-center(D).y)>1.5)
   strike(cross,d.guardRadius70,d.guardAnchor70,d)
-  if(!d.hit||!d.contact||(A.g.perform983||A.g.junk||A.g.formula||A.g.dual||A.g.punch||A.g.resonator)&&Math.abs(time-hit)<.02)d.contact=goal
+  if(d.remote||!d.hit||!d.contact||(A.g.perform983||A.g.junk||A.g.formula||A.g.dual||A.g.punch||A.g.resonator)&&Math.abs(time-hit)<.02)d.contact=goal
   d.beats=first.volley?times.map(u=>d.impact-lead+(launch+u*span-start)/(last-start)*lead):[d.impact]
   d.returnTime=returned-last
  }

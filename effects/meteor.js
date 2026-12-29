@@ -74,7 +74,7 @@ export function flightPath(origin,destination,i,u,returning,unit=1,smooth=true,c
      const theta=r*Math.PI*2,arc=.5-.5*Math.cos(theta),k=S(.195,.805,r)
      const p=contact.clone().lerp(start,k)
      p.z+=.355*Math.sin(theta)
-     p.y+=arc*(1.01+.14*Math.min(1,contact.z))
+     p.y+=arc*(1.01+.14*Math.max(-1,Math.min(1,contact.z)))
      p.x+=(smooth?.43:.31)*arc+.115*Math.sin(theta)
      return p
     }
