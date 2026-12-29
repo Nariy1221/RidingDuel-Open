@@ -1,3 +1,4 @@
+import {stagePoint} from '../client/viewport.js'
 import {riderView,followChase,setChaseTrack} from './rider-view.js'
 import {startArt,lightArt} from './art-style.js'
 import {mapPass} from './visibility.js'
@@ -165,7 +166,7 @@ export function aimPoints(){
   if(i<5)v.y+=c.height*c.scale.x*.52
   v.project(cam)
   if(Math.abs(v.z)>1)continue
-  list.push({p,i,x:(v.x+1)*800,y:(1-v.y)*450})
+  list.push({p,i,...stagePoint(v)})
  }
  const at=foe.visible&&riderAnchor(1)
  if(at)list.push({p:1,i:-1,...at})
@@ -175,7 +176,7 @@ const pointerRay=new T.Raycaster()
 export function riderAnchor(p){
  const v=(p?foe:me).getWorldPosition(_projVec)
  v.y+=1.1;v.project(cam)
- return v.z>=-1&&v.z<=1?{x:(1+v.x)*800,y:(1-v.y)*450}:null
+ return v.z>=-1&&v.z<=1?stagePoint(v):null
 }
 export function fieldAnchor({p,i}){
  const o=cards.children.find(o=>o.visible&&o.userData.p===p&&o.userData.i===i)
@@ -184,7 +185,7 @@ export function fieldAnchor({p,i}){
  v.y+=i<5?Math.max(.95,(o.height??1)*o.scale.x*.8):.53
  v.project(cam)
  if(v.z>1||v.z< -1)return null
- return {x:(1+v.x)*800,y:(1-v.y)*450}
+ return stagePoint(v)
 }
 import {fieldHit} from './field-hit.js'
 export function pickField(x,y){return fieldHit(pointerRay,cam,cards,_projVec,x,y)}

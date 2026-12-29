@@ -1,3 +1,4 @@
+import {pointerNDC,stagePoint} from './viewport.js'
 import {bindHandHover} from './hand-hover.js'
 import {syncHandLayout} from './sync-hand.js'
 import {opponentAction} from './opponent-action.js'
@@ -795,8 +796,7 @@ const ui=interaction({seat,names,detail:()=>activation,card:preview,lookup:code=
   choices.push([timing.action(q,r),()=>choose(q,j)])
  })
  if(choices.length&&q?.multi&&validSum(q.multi,[...multi]))choices.push(['确定选择',()=>answer([...multi])])
- const rect=$('world').getBoundingClientRect()
- const point=event?.currentTarget===$('world')?{x:(event.clientX-rect.left)*1600/rect.width,y:(event.clientY-rect.top)*900/rect.height}:null
+ const point=event?.currentTarget===$('world')?stagePoint(pointerNDC(event,$('world').getBoundingClientRect())):null
  ui.menu(event?.currentTarget?.closest?.('.tableCard')||{p,i,point},name(code),choices)
 }})
 // These two permanent field cards never enter a player's hand or deck.
@@ -881,8 +881,8 @@ const drag=handDrag({card,seat,onSlot:(q,index,slot)=>{
 // presented board, never the pending result or a private opponent card.
 $('world').addEventListener('pointermove',e=>{
  if(!busy||!activation||!visibleBoard||table?.visible)return
- const r=$('world').getBoundingClientRect()
- const hit=pickField((e.clientX-r.left)*2/r.width-1,1-(e.clientY-r.top)*2/r.height)
+ const {x,y}=pointerNDC(e,$('world').getBoundingClientRect())
+ const hit=pickField(x,y)
  const c=hit&&visibleBoard.sides[hit.p^seat].field[hit.i]
  if(c?.code&&(!hit.p||c.position&5))ui.show(c.code,c)
  else ui.show(activation)

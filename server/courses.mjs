@@ -92,6 +92,9 @@ export function loadCourses(get,skipped,art=new Map()){
    if(art.has("duel-district.js"))anime=readAnime(get,skipped)
    for(const [name,bytes] of art)if(name.endsWith('.js'))modules.set(resolve(base,'racing',name),bytes)
   }
+  // Verify the whole generation first. The app sizes the canvas; the
+  // verified scene pipeline still supplies its antialias and width budget.
+  modules.delete(resolve(base,'racing/quality.js'))
   // Both verified variants must expose the same tunnel and visibility hooks.
   const roadKey=resolve(base,'racing/road.js'),sceneKey=resolve(base,'racing/wii-scene.js')
   // Use the district's own section boundaries and station units for escorts.
@@ -146,6 +149,11 @@ export function loadCourses(get,skipped,art=new Map()){
    })
    build.onLoad({filter:/.*/,namespace:'verified-course'},({path})=>({
     contents:path===roadKey?modules.get(path).toString()
+     // Keep the approved external road's field, rider and aiming points in
+     // the same stage coordinates as the built-in road, after verification.
+     .replace('export function aimPoints()', "import {stagePoint} from '../client/viewport.js'\nexport function aimPoints()")
+     .replace('p,i,x:(v.x+1)*800,y:(1-v.y)*450','p,i,...stagePoint(v)')
+     .replaceAll('{x:(1+v.x)*800,y:(1-v.y)*450}','stagePoint(v)')
      // Verified course bundles carry their own older copy of the field raycast.
      .replace(/export function pickField\(x,y\)\{[\s\S]*?\n\}/,
       "import {fieldHit} from './field-hit.js'\nexport function pickField(x,y){return fieldHit(pointerRay,cam,cards,_projVec,x,y)}")
