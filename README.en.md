@@ -2,157 +2,101 @@
 
 [简体中文](README.md) · **English**
 
-Race for the first turn, then duel while you ride. Play against the computer or share a screen with a friend. Choose from six starter decks or build your own.
+In a Riding Duel, your monsters can be trading blows while you and your opponent are still taking the same corner.
 
-**Version 0.14.0** · [Release notes in Chinese](RELEASE.md) · [Releases](https://github.com/Nariy1221/RidingDuel-Open/releases)
+Riding Duel Open is an unofficial, open-source 3D game inspired by *Yu-Gi-Oh! 5D’s*. Race for the first turn on a Duel Runner, then draw cards, summon monsters and build Chains without leaving the track. Play against the computer or share a PC with a friend in split-screen mode.
 
-## Download and upgrade
+[Download the latest release](https://github.com/Nariy1221/RidingDuel-Open/releases/latest) · [Quick start](#quick-start) · [Setup and troubleshooting](docs/setup.md) · [Contributing](CONTRIBUTING.md)
 
-Download the source ZIP for the version you want from the releases page. The first launch on Windows needs internet access to prepare the runtime and rules. The base game works without an asset pack.
+![A rider enters a bend as Synchro rings form ahead on the starting circuit](docs/preview.jpg)
 
-For 0.14.0, extract the source into a new folder. To use the full pack, extract the matching **0.14.0** pack there so that `Pack` sits next to `StartPack.cmd`. Check both versions in the lobby. Keep your old installation, export custom decks as YDK and back up recordings before upgrading.
+## Quick start
 
-[Alternate download on Lanzou](https://wwarn.lanzouw.com/b0waabwta) · Access code `1234`
+1. On Windows, download and extract the source ZIP. Double-click `Start.cmd`. The first launch needs an internet connection to set up the runtime, card databases and rule scripts.
+2. When the launcher says **游戏已就绪** (ready), open the **单人游玩** (solo) or **本机双人** (local multiplayer) URL in Chrome or Edge. Keep the launcher window open.
+3. Pick a deck and a Speed World, then click **准备起跑** (Ready). In split-screen mode, both players must ready up. Accelerate when the countdown ends. The first rider across the line takes the first turn.
 
-## Start playing
-
-1. Extract the archive and double-click `Start.cmd`, or use `StartPack.cmd` if you installed an asset pack. When the window says **游戏已就绪** (ready), open the **单人游玩** (solo) or **本机双人** (local multiplayer) link in Chrome or Edge. Keep the launcher window open.
-2. Choose a track, Speed World and graphics quality on the pre-race screen. In solo mode, select your rider and deck separately and choose a deck and difficulty for the computer. Choose **组卡** to open the deck editor.
-3. Select **准备起跑** (ready). In split-screen mode, the left player chooses the track. Riders are tied to seats. Each player picks a deck and confirms readiness.
-
-![A Synchro Summon in the base game](docs/preview.jpg)
-
-## Asset packs and tracks
-
-The base game includes one circuit, 逐光环道, and supports full duels. A matching expansion adds **eight tracks for a total of nine**. The optional enhanced pack adds seven circuits and six reverse layouts, bringing the total to **22 choices**. Adding the anime WRGP course brings the total to **17 tracks and 23 layouts**, including six reverse layouts. It requires a build that supports `maps/enhanced`. Asset packs are separate from the source download.
-
-**Optional WRGP coast** — The original 9.6 km circuit supports enhanced bridge, waterfront and harbor scenery. Add the matching `art/coast/` directory under `Pack/art/` without replacing the parent files, then restart and refresh. If the add-on is missing or invalid, the original scenery remains available.
-
-**Optional WRGP course** — With compatible enhanced tracks and artwork installed, place the separate course folder at `Pack/maps/wrgp-anime/`, restart and refresh. Choose the 5.70 km waterfront course under WRGP. The original circuit remains available. Press F or use the top-right button to cycle through four chase views. Incomplete or mismatched files leave the existing tracks available.
-
-| What you have | How to install it |
+| Default controls | Action |
 | --- | --- |
-| Full pack with tracks | Extract it into the game folder. The `Pack` folder should sit beside `StartPack.cmd`. |
-| An older pack and a tracks-only update | Keep your existing `Pack` folder. Extract the update into the game folder and merge matching folders. |
+| W / S and A / D | Accelerate, brake and steer. The player on the right uses the arrow keys |
+| Mouse | Select cards in your hand or on the field and choose attack targets |
+| Space | Hide your hand |
+| F | Cycle through chase cameras |
+| Z | Open or close the cockpit |
 
-Restart with `StartPack.cmd`. Select a track on the pre-race screen and choose a direction where available. To import or export custom routes, open **设置** (settings) before the race.
+## How a Riding Duel works
 
-**Update one track** — Install the matching game and enhanced pack first. Copy the supplied track folder into `Pack/maps/tracks/`, keeping its exact folder name. For example, `wii-mountain-rev` updates only the reverse mountain course. Restart with `StartPack.cmd` and refresh the page. Both players should use the same files for the selected track.
+### Riding and Speed World
 
-Each folder contains `map.json` and an optional `preview.jpg`. The menu uses the track preview first, then looks in `Pack/local/lobby/` for a fallback. Rider portraits also live there. You can still race without previews.
+Both Duel Runners keep moving after the race for the first turn. Steer to overtake your opponent or release the driving keys to let the game handle the road while you choose your next card.
 
-Still seeing one track? Check that `Pack/maps/` contains matching copies of `routes.json` and `themes.js`. Watch for an extra `Pack` folder inside the first one. [Asset pack guide in Chinese](PACKS.md)
+In Speed World I, you lose one Speed Counter (SPC) for every 1,000 damage taken in a single hit. In Speed World II, you keep your counters when you take damage. Spend 4 SPC to reveal Speed Spells in your hand and deal 800 damage per card, 7 to draw a card, or 10 to destroy a card on the field.
 
-## Controls and decks
+### Monster movement and formation
 
-- **Drive** with **W** to accelerate, **S** to brake and **A / D** to steer. The right player uses the arrow keys. Release the controls during a duel for automatic driving.
-- **Play cards** by clicking them in your hand or on the field. Press **Space** to hide your hand.
-- **Build decks** by opening `/decks` on the local multiplayer address. Import or export YDK files there. Export your decks before switching browsers or ports.
+The game builds its basic monsters procedurally. It places ground units and low- and high-flying monsters at different heights according to their size and movement. The formation follows the curve of the road and descends when overhead clearance drops.
 
-## What's new in 0.14.0
+The animation system supports skeletal and vertex animation. When an attack is interrupted, the monster can transition from its current pose into a hit reaction, an exit or a recovery.
 
-- **Solo play** — Pick Easy, Normal or Hard before the race. Normal and Hard compare alternative plays before summoning, attacking or responding.
-- **Cockpit** — Press **Z** to switch between the chase camera and two duel disks. Drag a card to choose a slot. The road preview stays visible during effects.
-- **Combat** — Distant attackers get a close-up when needed. The view returns to you for impact. Back rows separate as riders pass, and set cards flip in place.
-- **Deck editor** — Filter by model or artwork availability. Import images individually or in batches, or configure a source for the local server to fetch and cache missing artwork.
-- **Settings** — Remap controls, adjust four audio channels and manage local music. Automatic recording is on by default under 设置 → 录像. A recording limit removes the oldest games first. Keep the original game version for playback.
+### Synchro Summoning
 
-<details>
-<summary>Earlier versions through 0.13.0</summary>
+Tuners turn into rings. Stars represent the Levels of the other materials. The materials pass through the rings, a column of light opens up and the Synchro Monster appears. Each successive Summon uses its own set of materials to build the sequence.
 
-### 0.13.0 · What changed since 0.9.0?
+Under **设置 → 演出** (Settings → Presentation), choose **骑乘视角** to stay with the rider, **赛道特写** for a trackside close-up of the rings, or **动画专场** for a dedicated Summon scene.
 
-These highlights cover 0.9.1 through 0.13.0. The base game supports full duels. Individual monster models, extra tracks and some sound effects require [optional assets](#asset-packs-and-tracks).
+### Combat against moving targets
 
-1. **Monster models and animation.** All 31 monster cards in 废二强化 and all 22 in 红莲魔强化 have matching models. Stardust Warrior rotates its hips to drive a punch, Quickdraw Synchron recoils after firing, and Trishula fires from all three heads. Monsters Special Summoned together enter one by one with voice cues, preserving Chain timing. A full list of supported monsters will follow in the online documentation.
-2. **Scale and formation.** Body size now depends less on wingspan and tail length. Grounded, hovering and large flying monsters travel at different heights. Attackers close the height gap while defenders stay on course. Attack markers follow both torsos.
-3. **Synchro Summons.** Rings scale to the summoned monster and sound cues follow the action. Other monsters keep their size. Under Settings → Battle presentation → Synchro Summon, choose the riding view (骑行原视角), a trackside close-up (赛道穿环特写) or the anime sequence (动画专场).
-4. **Riders, D-Wheels and lighting.** Refined riders and bikes respond to changes in light at tunnel entrances and exits. The original 9.6 km WRGP course features a more detailed bay, harbor and bridge. The redesigned settings panel offers four art styles (original, anime recreation, modern anime and semi-realistic), with separate controls for monster materials and track lighting.
-5. **New anime-inspired WRGP course.** Choose WRGP → 新童实野大奖赛·动画版 for a 5.70 km run from the waterfront stadium through blue and gold rings, elevated city roads and a sea bridge. The original circuit remains available.
-6. **Smoother riding and cameras.** Both bikes follow smoother lines through corners. Chase cameras handle slopes and tunnels better, and wing beats cause less camera shake in the monster overview.
-7. **A stronger sense of speed.** Air trails stretch under acceleration, shift during lane changes and fade under braking. Listen for passing bikes and echoes near pillars and gantries. Bikes keep moving during the final attack, and the losing rider enters the crash at their current speed.
-8. **Camera controls.** Press **F** or click the top-right camera button to cycle through high chase, low rear-quarter, centered rear and rider close-up views. Select 怪兽全景 to see the formation and 返回追车 to return.
-9. **Replays, logs and debugging.** Open 设置 → 本地录像 to watch the race start and duel from either seat, jump to a turn or inspect a key play. Export a diagnostic report from Settings or run `StartDev.cmd` to reproduce a scene in the developer console.
+The target keeps moving after an attack declaration. A melee attacker closes the gap and adjusts its height while the defender stays with its rider. A beam can originate at a moving point on the attacker's skeleton and track the target at the other end.
 
-<details>
-<summary>Version details and fixes (0.9.1–0.13.0)</summary>
+When a distant opponent attacks from behind, the camera shows the attacking monster winding up, then cuts back to your side for the hit. Both riders keep their positions on the track.
 
-#### 0.13.0 · Riding, battle visuals, settings and local replays
+### Card movement and Chains
 
-- **Settings**　The panel uses two columns on wide screens and one on narrow screens. Short lists now use radio buttons. Dropdowns for quality, track and monster style support keyboard navigation.
-- Switch between four chase distances. The overview camera uses a stable pose to reduce movement from wing beats.
-- Support two WRGP routes and refine starts, lane changes, braking, passing sounds and echoes.
-- Improve Synchro framing and keep unrelated monsters at their usual size. Set cards use 80% opacity until hovered or playable. Playable cards glow gold.
-- Attack markers now follow the torso of each monster as it moves, keeping the rings off raised wings and horns.
-- Review key moments from either seat in local replays. Add a separate debugging console, diagnostics export and validation of monster scale and model selection.
-- [Profile checks](docs/profile-audit.md) flag missing persistent effects and other unreviewed changes when models are replaced.
+You can follow a card as it moves between the Deck, hand, field, Graveyard and banishment. Set cards travel behind the rider and flip in place along their short edge. When the riders draw level, the two back rows move apart so you can pick the intended target.
 
-#### 0.12.0 · Animations for 52 monsters and a wider camera view
+The rules engine and the animation sequence run on separate timelines. Monsters summoned simultaneously can enter one at a time on screen while still counting as a single Summon event. Chains resolve in reverse order. If an effect destroys several monsters, they leave the scene before the next attack plays.
 
-- **Attacks**　52 monsters now have individual animations and effect cues. Trishula fires three beams at once. Drill Warrior uses its wrist drill in close combat and launches it for direct attacks.
-- **Formation and revival**　Grounded, hovering and large flying monsters take positions based on their size. Fixed an issue where Speed Warrior and its DEF could move out of view after Junk Synchron revived it.
-- **Monster overview**　With monsters on the field, select 怪兽全景 to frame the formation, including monsters overhead and on the flanks. Select 返回追车 to return to the chase camera.
+### Cockpit and Duel Disks
 
-#### 0.11.0 · Individual animations for 28 monsters
+Press **Z** to see both Duel Disks. Drag a card from your hand to a zone or use a zone shortcut. The field stays visible and updates during Summons and Chains, with a live inset showing both riders on the road.
 
-- **Full-body movement**　28 monsters across the two enhanced decks now have individual animations. Stardust Warrior turns its hips and drives its shoulder into a punch. Quickdraw Synchron takes aim and recoils after firing. Bodies, wings and tails respond as riders accelerate, brake and turn.
-- **Attack contact**　Melee effects follow the striking fist, claw or wrist blade. Ranged effects start at the muzzle, palm or other firing point. Attackers adjust for height differences while defenders stay in formation.
-- **Transitions**　When a monster takes a hit, is destroyed or becomes Synchro Material during an attack, the next animation starts from its current pose. Cancelled attacks ease back into idle.
+## Race and duel options
 
-#### 0.10.0 · Monster movement and group summons
+### Track and cameras
 
-- **Formation** uses body size to place monsters so long wings and tails have less influence on scale. Monsters adjust their poses and spacing as riders accelerate, brake, turn and enter tunnels.
-- **Combat and effects** keep defenders in formation while attackers adjust to the height difference. Melee impacts follow contact, and beam origins follow animated joints. Tributes, banishment and returns follow duel resolution.
-- **Lighting** varies highlights across skin, armor and metal while preserving Defense Position colors and hit flashes. Riders and bikes adapt to changes in tunnel lighting.
-- **Simultaneous Special Summons** show monsters one by one. Each named call plays with its entrance when available. Generic lines play once per group. Zone selection, Chains and triggers retain their original timing.
+The game includes the 逐光环道 circuit and supports importing and exporting custom routes. Both vehicles and the chase camera follow the road geometry. Air trails stretch as you accelerate and shift with the bike as you change lanes.
 
-#### 0.9.1 · Final attack and crash
+Press **F** to cycle through high chase, low rear quarter, centered rear and rider close-up views. Select **怪兽全景** (Monster Overview) to frame the formation. The camera uses stable reference poses so a wingbeat doesn't make it zoom in and out.
 
-- Both bikes and the road keep moving during the winning attack. The crash animation starts at the losing rider’s last speed, so the transition stays smooth from either viewpoint.
+### Computer opponents and deck building
 
-</details>
+Choose Easy, Normal or Hard. On Normal and Hard, the computer simulates alternative lines of play, weighing the resulting field, cards spent and available follow-ups before deciding how to play, attack or respond.
 
-### 0.9.0 · Monster formations, combat and Synchro selection
+Pick separate decks for yourself and the computer from six presets. Open **组卡** (Deck Editor) to combine search filters, build a deck and import or export YDK files.
 
-- **Formation and visibility** — Monsters spread around the bike at different heights. Crowded fields and low ceilings now trigger adjustments to spacing, camera position and nameplates. Pose and lighting updates take less work when the field is full.
-- **Battle animations** — Destruction, banishment and changes of control have distinct transitions. Cancelling an attack during a replay or interrupting the Battle Phase clears the attacking copy.
-- **Summons** — Raised summon rings above the road. Revived monsters use the monster animation and display a single icon when their effects are negated.
-- **Synchro selection** — When the rules allow cards in hand as Synchro Materials, you can now select them in the preview.
+### Display, sound and controls
 
-### 0.8.1 · Chain prompts and draws
+The 3D view and control layout adapt separately to narrow windows, ultrawide displays and split-screen play. Automatic graphics quality adjusts rendering resolution based on window size and recent frame rates.
 
-- Chain cards move out of the way when a choice is required. Your hand stays visible during draws, and new cards appear in sequence. Controls unlock once the animation ends.
+Adjust voice, combat, driving and music volumes independently. You can rebind driving and duel controls. The game checks for conflicts before saving.
 
-### 0.8.0 · Deck building and Speed World
+### Replays and debugging
 
-- **Decks** — Choose from 2,563 additional Normal, Quick-Play, Continuous, Equip and Ritual Spells. Speed World reserves the Field Zone. All six presets are unchanged.
-- **Damage** — Activating a non-Speed Spell Card deals 2,000 damage to you under either Speed World. Setting it or using the effect of an already face-up card does not trigger this damage.
-- **Field card details** — Hover over a Speed World before the race or its name during a duel to inspect the field card.
-- **Duel controls** — Search by name or ID when declaring a card. The field summary shows cards revealed by ongoing effects. Keep the original game version for old replays.
+Duels are recorded locally by default. Open **设置 → 录像** (Settings → Replays) to turn off automatic recording, set a retention limit or browse saved games. Switch perspectives during playback and jump to a turn or key action.
 
-### 0.7.0 · Pre-race setup, duel controls and track updates
+To reproduce a Chain or inspect an animation, run `StartDev.cmd` to open the separate development console. Set up a field, play a batch of scenarios and export feedback with markers.
 
-- **Track loading** — The game loads track data separately, so routes, directions and previews can be updated independently for each circuit.
-- **Before the race** — Choose a rider independently of your deck in solo mode. Check the track direction, Speed World rules and graphics quality before starting.
-- **Hands and selection** — Browse long hands with the mouse wheel or side arrows. Switch long lists between a single row and four columns. Click outside the Extra Deck to close it unless a choice is required.
-- **Card zones** — Open the Extra Deck, Graveyard or banished cards beside your hand. Select a highlighted card to activate its effect. Triggered effects have separate prompts. When reviving a monster, check whether the prompt asks for a card from your hand or a revival target.
-- **Card details** — Hover over a card to check its monster type and Tuner status. Move into the panel to scroll through the text. During a duel, open **设置** and select **查看场况** for the field summary. Solo players can also switch to **本地双人** from this menu.
+## Contributing
 
-**Older replays** — Replay data now includes banished cards. Keep the version you used to record older matches and use it for playback to avoid a version mismatch.
+Node.js runs the local server, Three.js draws the track and combat in the browser, and OCGCore handles duel rules and card effects. To trace an attack from a rules event to the screen, start with these modules.
 
-**0.6.0 · Field controls, driving controls and audio**
+| Module | Responsibility |
+| --- | --- |
+| [engine](engine/) | Interface with the duel core, handle legal actions and read results |
+| [client](client/) | Process player input, update the field and sequence events |
+| [effects](effects/) | Position monsters, animate them and calculate attack contact points |
+| [racing](racing/) | Calculate track positions, vehicle motion and camera framing |
 
-- **Playing and attacking** — Drag a card from your hand onto an action and release to confirm. Normal Summons allow face-up Attack or Defense Position. Click an attack target directly on the field.
-- **Synchro Summons and chains** — Pick a monster from the Extra Deck. Quick mode confirms a single valid material combination automatically and lets you choose when several are available. Effect prompts, chain displays and recovery after cancelling a selection have been improved.
-- **Driving controls** — Held driving controls carry over when you cross the first-turn line.
-- **Audio** — Drawing through an effect no longer interrupts the voice line explaining it. Background music transitions more smoothly through the countdown.
+[Contribution guide](CONTRIBUTING.md) · [Report an issue](https://github.com/Nariy1221/RidingDuel-Open/issues) · [Third-party notices](THIRD_PARTY.md)
 
-**0.5.0** adds track selection, custom routes and a distance indicator for the first-turn line. The game now tries to reconnect automatically. Rider transitions are smoother and draw animations better match voice cues.
-
-</details>
-
-Further reading in Chinese · [Advanced setup](docs/setup.md) · [Contributing](CONTRIBUTING.md) · [Third-party notices](THIRD_PARTY.md)
-
-## Disclaimer
-
-This independent community project is unaffiliated with the game publishers and does not speak for them. The project's own code is licensed under [AGPL-3.0-only](LICENSE). Third-party trademarks, characters, card art and audio belong to their respective owners. Only use or share assets you have permission to use or distribute. Rules and card effects may differ from the official game.
+This independent community project is unaffiliated with the publishers. The project's own code is licensed under [AGPL-3.0-only](LICENSE). Third-party trademarks and works belong to their respective owners. Rules and card effects may differ from the official game.
